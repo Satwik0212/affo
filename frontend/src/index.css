@@ -1,0 +1,94 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --forest: #14612A;
+    --forest-deep: #0B3D1A;
+    --leaf: #4FA52A;
+    --lime: #A6CE39;
+    --red: #D62828;
+    --cream: #FAFAF3;
+    --mint: #EAF4E4;
+    --ink: #1F2A22;
+    --muted: #6B7A6F;
+    --line: #DDE6D6;
+
+    /* Legacy mapping */
+    --primary: #14612A;
+    --primary-dark: #0B3D1A;
+    --brand-red: #D62828;
+    --marigold: #F5A524;
+    --app-text: #1F2A22;
+    --border: #DDE6D6;
+
+    /* Conveyor & UI components support */
+    --color-background: #FAFAF3;
+    --color-foreground: #1F2A22;
+    --color-muted-foreground: #6B7A6F;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #FAFAF3;
+    color: #1F2A22;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  .font-heading {
+    font-family: 'Fraunces', serif;
+    font-optical-sizing: auto;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .font-hindi {
+    font-family: 'Noto Sans Devanagari', 'Tiro Devanagari Hindi', sans-serif;
+  }
+
+  /* Numbers in tables, prices, metrics */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+}
+
+/* Pause marquee on hover */
+.pause-on-hover:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* Custom Hide Scrollbar Utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Mobile Safe Bottom Padding */
+.safe-bottom {
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
