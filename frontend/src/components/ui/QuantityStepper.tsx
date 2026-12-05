@@ -4,7 +4,7 @@ import { cn } from '../../lib/utils';
 
 export interface QuantityStepperProps {
   quantity: number;
-  max: number;
+  max?: number;
   min?: number;
   onChange: (newQuantity: number) => void;
   size?: 'sm' | 'md' | 'lg';
@@ -22,7 +22,7 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   disabled = false,
 }) => {
   const isMin = quantity <= min;
-  const isMax = quantity >= max;
+  const isMax = max !== undefined && quantity >= max;
 
   const handleDecrement = (e: React.MouseEvent) => {
     e.stopPropagation();

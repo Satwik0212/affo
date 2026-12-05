@@ -127,11 +127,8 @@ export const ProductDetailPage: React.FC = () => {
     price: (selectedVariant?.price.amount_minor ?? 0) / 100,
     compareAtPrice: undefined as number | undefined,
     unitLabel: selectedVariant?.unit || selectedVariant?.label || '',
-    stockQuantity: selectedVariant?.available ? 999 : 0,
     image: apiProduct.images[0]?.url || '',
     sku: selectedVariant?.sku || apiProduct.id,
-    isFeatured: false,
-    isOrganicCertified: false,
     origin: '',
     shelfLife: '',
     storageTip: '',
@@ -143,7 +140,6 @@ export const ProductDetailPage: React.FC = () => {
     slug: apiProduct.category.slug,
   };
   const isOutOfStock = !selectedVariant?.available;
-  const isLowStock = false;
   const discountPercent =
     product.compareAtPrice && product.compareAtPrice > product.price
       ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
@@ -172,7 +168,7 @@ export const ProductDetailPage: React.FC = () => {
   };
 
   const handleBuyNow = () => {
-    if (isOutOfStock) return;
+    if (isOutOfStock || !isDemoMode()) return;
     addToCart(product.id, quantity);
     navigate('/cart');
   };
@@ -315,10 +311,6 @@ export const ProductDetailPage: React.FC = () => {
               <span className="text-xs font-semibold text-red bg-red/10 px-2.5 py-1 rounded-[6px]">
                 Sold out in today&apos;s batch
               </span>
-            ) : isLowStock ? (
-              <span className="text-xs font-semibold text-marigold-dark bg-marigold-light px-2.5 py-1 rounded-[6px]">
-                Low stock: {product.stockQuantity} units left
-              </span>
             ) : (
               <span className="text-xs font-semibold text-forest bg-mint px-2.5 py-1 rounded-[6px]">
                 In stock for morning dispatch
@@ -368,7 +360,6 @@ export const ProductDetailPage: React.FC = () => {
                 </span>
                 <QuantityStepper
                   quantity={quantity}
-                  max={99}
                   min={1}
                   onChange={(qty) => setQuantity(qty)}
                   size="md"
@@ -399,9 +390,10 @@ export const ProductDetailPage: React.FC = () => {
                   variant="secondary"
                   size="md"
                   onClick={handleBuyNow}
+                  disabled={!isDemoMode()}
                   className="flex-1"
                 >
-                  Buy now
+                  {isDemoMode() ? 'Buy now' : 'Unavailable in API mode'}
                 </Button>
               </div>
             </div>

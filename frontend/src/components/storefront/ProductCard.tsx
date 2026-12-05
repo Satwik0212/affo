@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Product } from '../../types';
 import { useAppStore } from '../../store/AppStoreContext';
+import { isDemoMode } from '../../lib/api/config';
 import { formatCurrency } from '../../lib/utils';
 import { QuantityStepper } from '../ui/QuantityStepper';
 import { Button } from '../ui/Button';
@@ -11,12 +12,20 @@ import { useToast } from '../ui/Toast';
 import { Eye, Plus, Check, Sparkles, Sun, ShieldCheck } from 'lucide-react';
 import { getProductImageUrl } from '../../lib/images';
 
+export type StorefrontCardProduct = Omit<Product, 'stockQuantity' | 'price'> & {
+  price?: number;
+  stockQuantity?: number;
+};
+
 export interface ProductCardProps {
-  product: Product;
+  product: StorefrontCardProduct;
   layout?: 'grid' | 'list' | 'compact';
   isSelected?: boolean;
-  onSelect?: (product: Product) => void;
+  onSelect?: (product: StorefrontCardProduct) => void;
   priceLabel?: string;
+  isAvailable?: boolean;
+  categoryName?: string;
+  hasMultipleVariants?: boolean;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
@@ -25,6 +34,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   isSelected = false,
   onSelect,
   priceLabel,
+  isAvailable,
+  categoryName,
+  hasMultipleVariants,
 }) => {
   const navigate = useNavigate();
   const { cart, addToCart, updateCartQty, removeFromCart, getCategoryById } = useAppStore();
@@ -34,16 +46,34 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const [isTouchedExpanded, setIsTouchedExpanded] = useState(false);
   const [justAddedPulse, setJustAddedPulse] = useState(false);
 
+  const requiresVariantSelection =
+    Boolean(hasMultipleVariants) || priceLabel === 'View options';
+  const demoMode = isDemoMode();
+  const canQuickAdd = demoMode && !requiresVariantSelection;
+
   const cartItem = cart.find((i) => i.productId === product.id);
-  const cartQty = cartItem?.quantity || 0;
-  const isOutOfStock = product.stockQuantity <= 0;
-  const isLowStock = !isOutOfStock && product.stockQuantity <= 10;
-  const category = getCategoryById(product.categoryId);
+  const cartQty = canQuickAdd ? (cartItem?.quantity || 0) : 0;
+  const isOutOfStock =
+    isAvailable !== undefined ? !isAvailable : (product.stockQuantity ?? 0) <= 0;
+  const isLowStock =
+    isAvailable !== undefined
+      ? false
+      : !isOutOfStock && (product.stockQuantity ?? 0) <= 10;
+  const category =
+    categoryName !== undefined
+      ? { name: categoryName }
+      : getCategoryById(product.categoryId);
 
   const discountPercent =
-    product.compareAtPrice && product.compareAtPrice > product.price
+    product.compareAtPrice &&
+    product.price !== undefined &&
+    product.compareAtPrice > product.price
       ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
       : null;
+
+  const displayPrice =
+    priceLabel ??
+    (product.price !== undefined ? formatCurrency(product.price) : 'View options');
 
   const imageUrl = getProductImageUrl(product.id, product.image);
 
@@ -51,6 +81,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     e.preventDefault();
     e.stopPropagation();
     if (isOutOfStock) return;
+    if (requiresVariantSelection) {
+      navigate(`/product/${product.id}`);
+      return;
+    }
+    if (!demoMode) return;
 
     addToCart(product.id, 1);
     setJustAddedPulse(true);
@@ -173,7 +208,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-3 pt-3 sm:pt-0 border-t sm:border-t-0 border-line/80 shrink-0">
             <div className="text-left sm:text-right">
               <div className="text-lg sm:text-xl font-semibold text-ink tabular-nums">
-                {priceLabel ?? formatCurrency(product.price)}
+                {priceLabel ?? (product.price !== undefined ? formatCurrency(product.price) : 'View options')}
               </div>
               {product.compareAtPrice && (
                 <div className="text-xs text-muted line-through tabular-nums">
@@ -186,6 +221,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               {isOutOfStock ? (
                 <span className="px-3.5 py-1.5 text-xs text-muted bg-cream rounded-lg border border-line select-none font-medium">
                   Sold out
+                </span>
+              ) : requiresVariantSelection ? (
+                <Link
+                  to={`/product/${product.id}`}
+                  className="px-4 py-2 bg-forest hover:bg-forest/90 text-white rounded-lg text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5"
+                >
+                  View options
+                </Link>
+              ) : !demoMode ? (
+                <span
+                  className="px-3 py-1.5 text-xs text-muted bg-cream rounded-lg border border-line select-none font-medium"
+                  title="Live cart requires variant-aware cart integration"
+                >
+                  Cart unavailable
                 </span>
               ) : cartQty > 0 ? (
                 <QuantityStepper
@@ -293,7 +342,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           >
             <div>
               <div className="text-xs sm:text-sm font-semibold text-ink tabular-nums">
-                {priceLabel ?? formatCurrency(product.price)}
+                {priceLabel ?? (product.price !== undefined ? formatCurrency(product.price) : 'View options')}
               </div>
               {product.compareAtPrice && (
                 <div className="text-[10px] text-muted line-through tabular-nums">
@@ -305,6 +354,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <div>
               {isOutOfStock ? (
                 <span className="text-[10px] text-muted font-medium">Sold out</span>
+              ) : requiresVariantSelection ? (
+                <Link
+                  to={`/product/${product.id}`}
+                  className="px-2.5 py-1 bg-forest hover:bg-forest/90 text-white rounded-md text-xs font-semibold shadow-2xs transition-colors inline-block"
+                >
+                  Options
+                </Link>
+              ) : !demoMode ? (
+                <span className="text-[10px] text-muted font-medium">Unavailable</span>
               ) : cartQty > 0 ? (
                 <QuantityStepper
                   quantity={cartQty}
@@ -422,7 +480,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
             <div className="flex items-center justify-between text-xs text-muted mt-1">
               <span className="font-mono">{product.unitLabel}</span>
-              {product.compareAtPrice && !isOutOfStock && (
+              {product.compareAtPrice && product.price !== undefined && !isOutOfStock && (
                 <span className="text-[11px] text-forest font-medium">
                   Save {formatCurrency(product.compareAtPrice - product.price)}
                 </span>
@@ -450,7 +508,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         >
           <div>
             <div className="text-base sm:text-lg font-semibold text-ink tabular-nums leading-none">
-              {priceLabel ?? formatCurrency(product.price)}
+              {priceLabel ?? (product.price !== undefined ? formatCurrency(product.price) : 'View options')}
             </div>
             {product.compareAtPrice && (
               <div className="text-[11px] text-muted line-through tabular-nums mt-0.5">
@@ -463,6 +521,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             {isOutOfStock ? (
               <span className="px-3 py-1.5 text-xs text-muted font-medium bg-cream rounded-lg border border-line select-none">
                 Sold out
+              </span>
+            ) : requiresVariantSelection ? (
+              <Link
+                to={`/product/${product.id}`}
+                className="px-3.5 py-1.5 bg-forest hover:bg-forest/90 text-white rounded-[9px] text-xs font-semibold shadow-2xs transition-all inline-flex items-center gap-1.5"
+              >
+                View options
+              </Link>
+            ) : !demoMode ? (
+              <span
+                className="px-3 py-1.5 text-xs text-muted font-medium bg-cream rounded-lg border border-line select-none"
+                title="Live cart requires variant-aware cart integration"
+              >
+                Cart unavailable
               </span>
             ) : cartQty > 0 ? (
               <QuantityStepper
@@ -550,7 +622,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
             <div className="flex items-baseline gap-2 pt-1">
               <span className="text-2xl font-semibold text-ink tabular-nums">
-                {priceLabel ?? formatCurrency(product.price)}
+                {priceLabel ?? (product.price !== undefined ? formatCurrency(product.price) : 'View options')}
               </span>
               {product.compareAtPrice && (
                 <span className="text-sm text-muted line-through tabular-nums">
@@ -564,6 +636,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 <span className="text-xs text-muted font-medium bg-cream px-4 py-2 rounded-lg border border-line inline-block">
                   Currently out of stock
                 </span>
+              ) : requiresVariantSelection ? (
+                <Button
+                  variant="primary"
+                  size="md"
+                  fullWidth
+                  onClick={() => {
+                    setIsQuickViewOpen(false);
+                    navigate(`/product/${product.id}`);
+                  }}
+                >
+                  View options
+                </Button>
+              ) : !demoMode ? (
+                <Button
+                  variant="primary"
+                  size="md"
+                  fullWidth
+                  disabled
+                >
+                  Cart unavailable in API mode
+                </Button>
               ) : cartQty > 0 ? (
                 <div className="flex items-center gap-3">
                   <QuantityStepper
@@ -584,7 +677,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   onClick={handleAddToCart}
                   icon={<Plus className="w-4 h-4 stroke-[2.5]" />}
                 >
-                  Add to basket ({formatCurrency(product.price)})
+                  Add to basket ({displayPrice})
                 </Button>
               )}
             </div>
