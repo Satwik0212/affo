@@ -138,13 +138,11 @@ def test_s4_orm_metadata_scope_and_naming_conventions() -> None:
 
     for deferred_table in (
         "inventory",
-        "inventory_reservations",
-        "checkout_quotes",
-        "checkout_quote_items",
         "delivery_zones",
         "delivery_slots",
-        "orders",
         "payments",
+        "refunds",
+        "coupons",
         "wallet",
         "referrals",
         "audit_events",

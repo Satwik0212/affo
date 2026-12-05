@@ -1,4 +1,4 @@
-"""Alembic configuration, target-separation safety, and S2/S3/S4 migration lifecycle tests."""
+"""Alembic configuration, target-separation safety, and S2–S5 migration lifecycle tests."""
 
 from pathlib import Path
 
@@ -17,16 +17,25 @@ ALEMBIC_INI = BACKEND_DIR / "alembic.ini"
 CATALOGUE_TABLES = {"categories", "products", "product_variants", "product_media"}
 IDENTITY_TABLES = {"users", "addresses", "user_sessions", "deletion_requests"}
 CART_INVENTORY_TABLES = {"carts", "cart_items", "inventory_balances", "inventory_movements"}
+S5_TABLES = {
+    "checkout_quotes",
+    "checkout_quote_items",
+    "orders",
+    "order_items",
+    "order_status_events",
+    "inventory_reservations",
+    "payment_attempts",
+    "payment_events",
+    "idempotency_records",
+}
 DEFERRED_TABLES = {
     "otp_challenges",
     "delivery_zones",
     "delivery_slots",
     "inventory",
-    "inventory_reservations",
-    "checkout_quotes",
-    "checkout_quote_items",
-    "orders",
     "payments",
+    "refunds",
+    "coupons",
     "wallet",
     "referrals",
     "audit_events",
@@ -62,10 +71,14 @@ def _make_alembic_config(db_url: str | None = None) -> Config:
     return cfg
 
 
-def test_alembic_has_single_cart_inventory_head() -> None:
+def test_alembic_has_single_orders_payments_head() -> None:
     cfg = _make_alembic_config()
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0004_cart_inventory_schema"]
+    assert script.get_heads() == ["0005_checkout_orders_payments_schema"]
+
+    orders_payments_revision = script.get_revision("0005_checkout_orders_payments_schema")
+    assert orders_payments_revision is not None
+    assert orders_payments_revision.down_revision == "0004_cart_inventory_schema"
 
     cart_inventory_revision = script.get_revision("0004_cart_inventory_schema")
     assert cart_inventory_revision is not None
@@ -152,6 +165,7 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             assert CATALOGUE_TABLES.isdisjoint(baseline_tables)
             assert IDENTITY_TABLES.isdisjoint(baseline_tables)
             assert CART_INVENTORY_TABLES.isdisjoint(baseline_tables)
+            assert S5_TABLES.isdisjoint(baseline_tables)
 
             command.upgrade(cfg, "0002_catalogue_schema")
 
@@ -166,6 +180,7 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             assert CATALOGUE_TABLES.issubset(table_names)
             assert IDENTITY_TABLES.isdisjoint(table_names)
             assert CART_INVENTORY_TABLES.isdisjoint(table_names)
+            assert S5_TABLES.isdisjoint(table_names)
 
             expected_columns = {
                 "categories": {
@@ -361,6 +376,7 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             s3_table_names = set(s3_inspector.get_table_names())
             assert (CATALOGUE_TABLES | IDENTITY_TABLES).issubset(s3_table_names)
             assert CART_INVENTORY_TABLES.isdisjoint(s3_table_names)
+            assert S5_TABLES.isdisjoint(s3_table_names)
             assert DEFERRED_TABLES.isdisjoint(s3_table_names)
 
             expected_identity_columns = {
@@ -580,6 +596,7 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             assert (
                 CATALOGUE_TABLES | IDENTITY_TABLES | CART_INVENTORY_TABLES
             ).issubset(s4_table_names)
+            assert S5_TABLES.isdisjoint(s4_table_names)
             assert DEFERRED_TABLES.isdisjoint(s4_table_names)
 
             expected_s4_columns = {
@@ -743,15 +760,398 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             assert (CATALOGUE_TABLES | IDENTITY_TABLES).issubset(post_s4_downgrade_tables)
             assert remaining_s4_indexes == []
 
+            command.upgrade(cfg, "0004_cart_inventory_schema")
+            command.upgrade(cfg, "0005_checkout_orders_payments_schema")
+
+            with engine.connect() as conn:
+                s5_version = conn.execute(
+                    text("SELECT version_num FROM alembic_version")
+                ).scalar_one()
+            assert s5_version == "0005_checkout_orders_payments_schema"
+
+            s5_inspector = inspect(engine)
+            s5_table_names = set(s5_inspector.get_table_names())
+            assert (
+                CATALOGUE_TABLES | IDENTITY_TABLES | CART_INVENTORY_TABLES | S5_TABLES
+            ).issubset(s5_table_names)
+            assert DEFERRED_TABLES.isdisjoint(s5_table_names)
+
+            expected_s5_columns = {
+                "checkout_quotes": {
+                    "id",
+                    "user_id",
+                    "address_id",
+                    "currency",
+                    "subtotal_minor",
+                    "discount_minor",
+                    "delivery_fee_minor",
+                    "tax_minor",
+                    "total_minor",
+                    "wallet_applied_minor",
+                    "amount_due_minor",
+                    "issues",
+                    "expires_at",
+                    "created_at",
+                },
+                "checkout_quote_items": {
+                    "id",
+                    "quote_id",
+                    "variant_id",
+                    "name_snapshot",
+                    "quantity",
+                    "unit_price_minor",
+                    "line_total_minor",
+                    "currency",
+                },
+                "orders": {
+                    "id",
+                    "order_number",
+                    "user_id",
+                    "quote_id",
+                    "status",
+                    "payment_status",
+                    "payment_method",
+                    "currency",
+                    "subtotal_minor",
+                    "discount_minor",
+                    "delivery_fee_minor",
+                    "tax_minor",
+                    "total_minor",
+                    "wallet_applied_minor",
+                    "amount_due_minor",
+                    "address_snapshot",
+                    "cancellation_reason",
+                    "created_at",
+                    "updated_at",
+                },
+                "order_items": {
+                    "id",
+                    "order_id",
+                    "variant_id",
+                    "name_snapshot",
+                    "sku_snapshot",
+                    "unit_snapshot",
+                    "quantity",
+                    "unit_price_minor",
+                    "line_total_minor",
+                    "currency",
+                },
+                "order_status_events": {
+                    "id",
+                    "order_id",
+                    "from_status",
+                    "to_status",
+                    "reason",
+                    "actor_user_id",
+                    "created_at",
+                },
+                "inventory_reservations": {
+                    "id",
+                    "order_id",
+                    "variant_id",
+                    "quantity",
+                    "status",
+                    "expires_at",
+                    "resolved_at",
+                    "created_at",
+                    "updated_at",
+                },
+                "payment_attempts": {
+                    "id",
+                    "order_id",
+                    "provider",
+                    "provider_order_id",
+                    "payment_method",
+                    "amount_minor",
+                    "currency",
+                    "status",
+                    "payment_action",
+                    "created_at",
+                    "updated_at",
+                },
+                "payment_events": {
+                    "id",
+                    "payment_attempt_id",
+                    "provider",
+                    "provider_event_id",
+                    "event_type",
+                    "payload",
+                    "processed_at",
+                    "created_at",
+                },
+                "idempotency_records": {
+                    "id",
+                    "user_id",
+                    "scope",
+                    "idempotency_key",
+                    "request_hash",
+                    "response_status",
+                    "response_body",
+                    "expires_at",
+                    "created_at",
+                },
+            }
+            for table_name, cols in expected_s5_columns.items():
+                actual_cols = {col["name"] for col in s5_inspector.get_columns(table_name)}
+                assert actual_cols == cols
+            assert "slot_snapshot" not in expected_s5_columns["orders"]
+            assert "slot_snapshot" not in expected_s5_columns["checkout_quotes"]
+
+            with engine.connect() as conn:
+                s5_constraint_rows = conn.execute(
+                    text(
+                        """
+                        SELECT c.relname AS table_name,
+                               con.conname AS constraint_name,
+                               con.contype AS constraint_type,
+                               con.confdeltype AS fk_delete_action
+                        FROM pg_constraint con
+                        JOIN pg_class c ON c.oid = con.conrelid
+                        JOIN pg_namespace n ON n.oid = c.relnamespace
+                        WHERE n.nspname = current_schema()
+                          AND c.relname = ANY(:tables)
+                          AND con.contype IN ('p', 'u', 'f', 'c')
+                        """
+                    ),
+                    {"tables": sorted(S5_TABLES)},
+                ).mappings()
+                s5_constraints: dict[str, dict[str, tuple[str, str | None]]] = {}
+                for row in s5_constraint_rows:
+                    ctype = row["constraint_type"]
+                    if isinstance(ctype, bytes):
+                        ctype = ctype.decode()
+                    del_action = row["fk_delete_action"]
+                    if isinstance(del_action, bytes):
+                        del_action = del_action.decode()
+                    normalized_del = del_action if ctype == "f" else None
+                    s5_constraints.setdefault(row["table_name"], {})[
+                        row["constraint_name"]
+                    ] = (ctype, normalized_del)
+
+                s5_index_rows = conn.execute(
+                    text(
+                        """
+                        SELECT tablename, indexname, indexdef
+                        FROM pg_indexes
+                        WHERE schemaname = current_schema()
+                          AND tablename = ANY(:tables)
+                        """
+                    ),
+                    {"tables": sorted(S5_TABLES)},
+                ).mappings()
+                s5_indexes: dict[str, dict[str, str]] = {}
+                for row in s5_index_rows:
+                    s5_indexes.setdefault(row["tablename"], {})[row["indexname"]] = row[
+                        "indexdef"
+                    ]
+
+            assert s5_constraints["checkout_quotes"] == {
+                "pk_checkout_quotes": ("p", None),
+                "fk_checkout_quotes_user_id_users": ("f", "c"),
+                "fk_checkout_quotes_address_id_addresses": ("f", "r"),
+                "ck_checkout_quotes_currency_iso_upper": ("c", None),
+                "ck_checkout_quotes_subtotal_minor_non_negative": ("c", None),
+                "ck_checkout_quotes_discount_minor_non_negative": ("c", None),
+                "ck_checkout_quotes_delivery_fee_minor_non_negative": ("c", None),
+                "ck_checkout_quotes_tax_minor_non_negative": ("c", None),
+                "ck_checkout_quotes_total_minor_non_negative": ("c", None),
+                "ck_checkout_quotes_wallet_applied_minor_non_negative": ("c", None),
+                "ck_checkout_quotes_amount_due_minor_non_negative": ("c", None),
+                "ck_checkout_quotes_issues_array": ("c", None),
+            }
+            assert s5_constraints["checkout_quote_items"] == {
+                "pk_checkout_quote_items": ("p", None),
+                "uq_checkout_quote_items_quote_id_variant_id": ("u", None),
+                "fk_checkout_quote_items_quote_id_checkout_quotes": ("f", "c"),
+                "fk_checkout_quote_items_variant_id_product_variants": ("f", "r"),
+                "ck_checkout_quote_items_name_snapshot_non_empty": ("c", None),
+                "ck_checkout_quote_items_quantity_positive": ("c", None),
+                "ck_checkout_quote_items_unit_price_minor_non_negative": ("c", None),
+                "ck_checkout_quote_items_line_total_minor_non_negative": ("c", None),
+                "ck_checkout_quote_items_currency_iso_upper": ("c", None),
+            }
+            assert s5_constraints["orders"] == {
+                "pk_orders": ("p", None),
+                "uq_orders_order_number": ("u", None),
+                "fk_orders_user_id_users": ("f", "r"),
+                "fk_orders_quote_id_checkout_quotes": ("f", "n"),
+                "ck_orders_order_number_non_empty": ("c", None),
+                "ck_orders_status_valid": ("c", None),
+                "ck_orders_payment_status_valid": ("c", None),
+                "ck_orders_payment_method_non_empty": ("c", None),
+                "ck_orders_currency_iso_upper": ("c", None),
+                "ck_orders_subtotal_minor_non_negative": ("c", None),
+                "ck_orders_discount_minor_non_negative": ("c", None),
+                "ck_orders_delivery_fee_minor_non_negative": ("c", None),
+                "ck_orders_tax_minor_non_negative": ("c", None),
+                "ck_orders_total_minor_non_negative": ("c", None),
+                "ck_orders_wallet_applied_minor_non_negative": ("c", None),
+                "ck_orders_amount_due_minor_non_negative": ("c", None),
+                "ck_orders_address_snapshot_object": ("c", None),
+                "ck_orders_cancellation_reason_non_empty": ("c", None),
+            }
+            assert s5_constraints["order_items"] == {
+                "pk_order_items": ("p", None),
+                "fk_order_items_order_id_orders": ("f", "c"),
+                "fk_order_items_variant_id_product_variants": ("f", "r"),
+                "ck_order_items_name_snapshot_non_empty": ("c", None),
+                "ck_order_items_sku_snapshot_non_empty": ("c", None),
+                "ck_order_items_unit_snapshot_non_empty": ("c", None),
+                "ck_order_items_quantity_positive": ("c", None),
+                "ck_order_items_unit_price_minor_non_negative": ("c", None),
+                "ck_order_items_line_total_minor_non_negative": ("c", None),
+                "ck_order_items_currency_iso_upper": ("c", None),
+            }
+            assert s5_constraints["order_status_events"] == {
+                "pk_order_status_events": ("p", None),
+                "fk_order_status_events_order_id_orders": ("f", "c"),
+                "fk_order_status_events_actor_user_id_users": ("f", "r"),
+                "ck_order_status_events_from_status_valid": ("c", None),
+                "ck_order_status_events_to_status_valid": ("c", None),
+                "ck_order_status_events_reason_non_empty": ("c", None),
+            }
+            assert s5_constraints["inventory_reservations"] == {
+                "pk_inventory_reservations": ("p", None),
+                "fk_inventory_reservations_order_id_orders": ("f", "r"),
+                "fk_inventory_reservations_variant_id_product_variants": ("f", "r"),
+                "ck_inventory_reservations_quantity_positive": ("c", None),
+                "ck_inventory_reservations_status_valid": ("c", None),
+            }
+            assert s5_constraints["payment_attempts"] == {
+                "pk_payment_attempts": ("p", None),
+                "fk_payment_attempts_order_id_orders": ("f", "r"),
+                "ck_payment_attempts_provider_non_empty": ("c", None),
+                "ck_payment_attempts_provider_order_id_non_empty": ("c", None),
+                "ck_payment_attempts_payment_method_non_empty": ("c", None),
+                "ck_payment_attempts_amount_minor_non_negative": ("c", None),
+                "ck_payment_attempts_currency_iso_upper": ("c", None),
+                "ck_payment_attempts_status_valid": ("c", None),
+            }
+            assert s5_constraints["payment_events"] == {
+                "pk_payment_events": ("p", None),
+                "uq_payment_events_provider_provider_event_id": ("u", None),
+                "fk_payment_events_payment_attempt_id_payment_attempts": ("f", "n"),
+                "ck_payment_events_provider_non_empty": ("c", None),
+                "ck_payment_events_provider_event_id_non_empty": ("c", None),
+                "ck_payment_events_event_type_non_empty": ("c", None),
+            }
+            assert s5_constraints["idempotency_records"] == {
+                "pk_idempotency_records": ("p", None),
+                "uq_idempotency_records_user_id_scope_idempotency_key": ("u", None),
+                "fk_idempotency_records_user_id_users": ("f", "c"),
+                "ck_idempotency_records_scope_non_empty": ("c", None),
+                "ck_idempotency_records_idempotency_key_non_empty": ("c", None),
+                "ck_idempotency_records_request_hash_non_empty": ("c", None),
+                "ck_idempotency_records_response_status_valid": ("c", None),
+            }
+
+            expected_s5_indexes_by_table = {
+                "checkout_quotes": {
+                    "ix_checkout_quotes_user_id_created_at",
+                    "ix_checkout_quotes_expires_at",
+                    "ix_checkout_quotes_address_id",
+                },
+                "checkout_quote_items": {
+                    "uq_checkout_quote_items_quote_id_variant_id",
+                    "ix_checkout_quote_items_variant_id",
+                },
+                "orders": {
+                    "uq_orders_order_number",
+                    "ix_orders_user_id_created_at_id",
+                    "ix_orders_status_created_at_id",
+                    "ix_orders_quote_id",
+                },
+                "order_items": {
+                    "ix_order_items_order_id",
+                    "ix_order_items_variant_id",
+                },
+                "order_status_events": {
+                    "ix_order_status_events_order_id_created_at_id",
+                    "ix_order_status_events_actor_user_id",
+                },
+                "inventory_reservations": {
+                    "uq_inventory_reservations_order_variant",
+                    "ix_inventory_reservations_status_expires_at",
+                    "ix_inventory_reservations_variant_id",
+                },
+                "payment_attempts": {
+                    "uq_payment_attempts_provider_provider_order_id",
+                    "ix_payment_attempts_order_id_created_at",
+                    "ix_payment_attempts_status_created_at",
+                },
+                "payment_events": {
+                    "uq_payment_events_provider_provider_event_id",
+                    "ix_payment_events_payment_attempt_id",
+                    "ix_payment_events_processed_at",
+                },
+                "idempotency_records": {
+                    "uq_idempotency_records_user_id_scope_idempotency_key",
+                    "ix_idempotency_records_expires_at",
+                },
+            }
+            for table_name, expected_ixs in expected_s5_indexes_by_table.items():
+                assert expected_ixs.issubset(s5_indexes[table_name].keys())
+
+            res_partial_idx = s5_indexes["inventory_reservations"][
+                "uq_inventory_reservations_order_variant"
+            ].lower()
+            assert "create unique index" in res_partial_idx
+            assert "where" in res_partial_idx
+            assert "status" in res_partial_idx
+            assert "'active'" in res_partial_idx
+
+            pay_partial_idx = s5_indexes["payment_attempts"][
+                "uq_payment_attempts_provider_provider_order_id"
+            ].lower()
+            assert "create unique index" in pay_partial_idx
+            assert "where" in pay_partial_idx
+            assert "provider is not null" in pay_partial_idx
+            assert "provider_order_id is not null" in pay_partial_idx
+
+            command.downgrade(cfg, "0004_cart_inventory_schema")
+
+            expected_s5_index_names = sorted(
+                {
+                    ix_name
+                    for ixs in expected_s5_indexes_by_table.values()
+                    for ix_name in ixs
+                }
+            )
+            with engine.connect() as conn:
+                downgraded_s5_version = conn.execute(
+                    text("SELECT version_num FROM alembic_version")
+                ).scalar_one()
+                remaining_s5_indexes = conn.execute(
+                    text(
+                        """
+                        SELECT indexname
+                        FROM pg_indexes
+                        WHERE schemaname = current_schema()
+                          AND (tablename = ANY(:tables) OR indexname = ANY(:index_names))
+                        """
+                    ),
+                    {
+                        "tables": sorted(S5_TABLES),
+                        "index_names": expected_s5_index_names,
+                    },
+                ).scalars().all()
+            assert downgraded_s5_version == "0004_cart_inventory_schema"
+            post_s5_downgrade_tables = set(inspect(engine).get_table_names())
+            assert S5_TABLES.isdisjoint(post_s5_downgrade_tables)
+            assert (
+                CATALOGUE_TABLES | IDENTITY_TABLES | CART_INVENTORY_TABLES
+            ).issubset(post_s5_downgrade_tables)
+            assert remaining_s5_indexes == []
+
             command.upgrade(cfg, "head")
             with engine.connect() as conn:
                 reupgraded_version = conn.execute(
                     text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
-            assert reupgraded_version == "0004_cart_inventory_schema"
+            assert reupgraded_version == "0005_checkout_orders_payments_schema"
             final_tables = set(inspect(engine).get_table_names())
             assert (
-                CATALOGUE_TABLES | IDENTITY_TABLES | CART_INVENTORY_TABLES
+                CATALOGUE_TABLES | IDENTITY_TABLES | CART_INVENTORY_TABLES | S5_TABLES
             ).issubset(final_tables)
         finally:
             command.upgrade(cfg, "head")

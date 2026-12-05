@@ -1,0 +1,623 @@
+"""Domain services for checkout quotes, idempotent execution, and order creation."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.config import Settings, get_settings
+from app.core.errors import (
+    AuthorizationError,
+    ConflictError,
+    IdempotencyConflictError,
+    InsufficientStockError,
+    NotFoundError,
+    ValidationDomainError,
+)
+from app.models.address import Address
+from app.models.cart import Cart, CartItem
+from app.models.checkout_quote import CheckoutQuote, CheckoutQuoteItem
+from app.models.idempotency import IdempotencyRecord
+from app.models.inventory import InventoryBalance
+from app.models.inventory_movement import InventoryMovement
+from app.models.inventory_reservation import InventoryReservation
+from app.models.order import Order
+from app.models.order_event import OrderStatusEvent
+from app.models.order_item import OrderItem
+from app.models.payment import PaymentAttempt
+from app.models.product import Product
+from app.models.product_variant import ProductVariant
+from app.models.user import User
+
+_IDEMPOTENCY_SCOPE_MAX_LEN = 64
+_IDEMPOTENCY_KEY_MAX_LEN = 128
+_REQUEST_HASH_MAX_LEN = 128
+_PAYMENT_METHOD_MAX_LEN = 32
+_PROVIDER_MAX_LEN = 64
+
+
+@dataclass(frozen=True)
+class IdempotentResult:
+    """Outcome of executing or replaying an idempotent operation."""
+
+    status_code: int
+    body: dict[str, Any]
+    replayed: bool
+
+
+@dataclass(frozen=True)
+class OrderCreationResult:
+    """Outcome of creating or replaying an order from the user's cart."""
+
+    order: Order
+    replayed: bool
+    response_status: int
+    response_body: dict[str, Any]
+
+
+def _resolve_now(now: datetime | None) -> datetime:
+    if now is None:
+        return datetime.now(UTC)
+    if now.tzinfo is None:
+        return now.replace(tzinfo=UTC)
+    return now
+
+
+def compute_request_hash(payload: Mapping[str, Any]) -> str:
+    """Compute a deterministic SHA-256 hex digest over canonical JSON request parameters."""
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def execute_idempotent(
+    session: Session,
+    *,
+    user_id: uuid.UUID,
+    scope: str,
+    idempotency_key: str,
+    request_hash: str,
+    handler: Callable[[], tuple[int, dict[str, Any]]],
+    ttl: timedelta | None = None,
+    now: datetime | None = None,
+) -> IdempotentResult:
+    """Execute handler once per active idempotency key, replaying or raising 409 on conflict."""
+    clean_scope = scope.strip()
+    clean_key = idempotency_key.strip()
+    clean_hash = request_hash.strip()
+    if not clean_scope or len(clean_scope) > _IDEMPOTENCY_SCOPE_MAX_LEN:
+        raise ValidationDomainError(
+            f"Idempotency scope must be between 1 and {_IDEMPOTENCY_SCOPE_MAX_LEN} characters."
+        )
+    if not clean_key or len(clean_key) > _IDEMPOTENCY_KEY_MAX_LEN:
+        raise ValidationDomainError(
+            f"Idempotency key must be between 1 and {_IDEMPOTENCY_KEY_MAX_LEN} characters."
+        )
+    if not clean_hash or len(clean_hash) > _REQUEST_HASH_MAX_LEN:
+        raise ValidationDomainError(
+            f"Request hash must be between 1 and {_REQUEST_HASH_MAX_LEN} characters."
+        )
+
+    current_now = _resolve_now(now)
+    effective_ttl = ttl if ttl is not None else get_settings().idempotency_ttl
+
+    existing_record = session.scalar(
+        select(IdempotencyRecord)
+        .where(
+            IdempotencyRecord.user_id == user_id,
+            IdempotencyRecord.scope == clean_scope,
+            IdempotencyRecord.idempotency_key == clean_key,
+        )
+        .with_for_update()
+    )
+
+    if existing_record is not None:
+        if existing_record.expires_at > current_now:
+            if existing_record.request_hash == clean_hash:
+                return IdempotentResult(
+                    status_code=existing_record.response_status,
+                    body=dict(existing_record.response_body),
+                    replayed=True,
+                )
+            raise IdempotencyConflictError(
+                "Idempotency key reused with a different request payload."
+            )
+
+        status_code, body = handler()
+        existing_record.request_hash = clean_hash
+        existing_record.response_status = status_code
+        existing_record.response_body = body
+        existing_record.expires_at = current_now + effective_ttl
+        session.flush()
+        return IdempotentResult(status_code=status_code, body=body, replayed=False)
+
+    try:
+        with session.begin_nested():
+            status_code, body = handler()
+            record = IdempotencyRecord(
+                user_id=user_id,
+                scope=clean_scope,
+                idempotency_key=clean_key,
+                request_hash=clean_hash,
+                response_status=status_code,
+                response_body=body,
+                expires_at=current_now + effective_ttl,
+                created_at=current_now,
+            )
+            session.add(record)
+            session.flush()
+        return IdempotentResult(status_code=status_code, body=body, replayed=False)
+    except IntegrityError:
+        concurrent_record = session.scalar(
+            select(IdempotencyRecord).where(
+                IdempotencyRecord.user_id == user_id,
+                IdempotencyRecord.scope == clean_scope,
+                IdempotencyRecord.idempotency_key == clean_key,
+            )
+        )
+        if concurrent_record is None:
+            raise
+        if concurrent_record.request_hash == clean_hash:
+            return IdempotentResult(
+                status_code=concurrent_record.response_status,
+                body=dict(concurrent_record.response_body),
+                replayed=True,
+            )
+        raise IdempotencyConflictError(
+            "Idempotency key reused with a different request payload."
+        ) from None
+
+
+def _validate_active_user_and_address(
+    session: Session,
+    *,
+    user_id: uuid.UUID,
+    address_id: uuid.UUID,
+) -> tuple[User, Address]:
+    user = session.get(User, user_id)
+    if user is None:
+        raise NotFoundError(f"User {user_id} was not found.")
+    if user.status != "active":
+        raise AuthorizationError("User account is not active.")
+
+    address = session.get(Address, address_id)
+    if address is None:
+        raise NotFoundError(f"Address {address_id} was not found.")
+    if address.user_id != user_id:
+        raise AuthorizationError("Address does not belong to user.")
+
+    return user, address
+
+
+def create_checkout_quote(
+    session: Session,
+    *,
+    user_id: uuid.UUID,
+    address_id: uuid.UUID,
+    now: datetime | None = None,
+    settings: Settings | None = None,
+) -> CheckoutQuote:
+    """Create an advisory checkout quote snapshot without reserving inventory."""
+    current_now = _resolve_now(now)
+    effective_settings = settings or get_settings()
+
+    _validate_active_user_and_address(session, user_id=user_id, address_id=address_id)
+
+    cart = session.scalar(select(Cart).where(Cart.user_id == user_id))
+    if cart is None:
+        raise ValidationDomainError("Cart is empty.")
+
+    cart_items = list(
+        session.scalars(
+            select(CartItem)
+            .where(CartItem.cart_id == cart.id)
+            .order_by(CartItem.variant_id.asc(), CartItem.id.asc())
+        )
+    )
+    if not cart_items:
+        raise ValidationDomainError("Cart is empty.")
+
+    variant_ids = [item.variant_id for item in cart_items]
+    variants = {
+        variant.id: variant
+        for variant in session.scalars(
+            select(ProductVariant)
+            .where(ProductVariant.id.in_(variant_ids))
+            .options(joinedload(ProductVariant.product).joinedload(Product.category))
+        )
+    }
+    balances = {
+        balance.variant_id: balance
+        for balance in session.scalars(
+            select(InventoryBalance).where(InventoryBalance.variant_id.in_(variant_ids))
+        )
+    }
+
+    issues: list[str] = []
+    subtotal_minor = 0
+    quote_items: list[CheckoutQuoteItem] = []
+
+    for item in cart_items:
+        variant = variants.get(item.variant_id)
+        if variant is None:
+            raise NotFoundError(f"Product variant {item.variant_id} was not found.")
+
+        product = variant.product
+        category = product.category
+
+        if not variant.is_active:
+            issues.append(
+                f"Variant {variant.sku} ({product.name} - {variant.label}) is inactive."
+            )
+        elif product.status != "active":
+            issues.append(f"Product {product.name} ({variant.sku}) is not active.")
+        elif not category.is_active:
+            issues.append(
+                f"Category {category.name} for {product.name} ({variant.sku}) is inactive."
+            )
+
+        if variant.currency != "INR":
+            issues.append(
+                f"Variant {variant.sku} uses unsupported currency {variant.currency}."
+            )
+
+        balance = balances.get(variant.id)
+        available = (balance.on_hand - balance.reserved) if balance is not None else 0
+        if available < item.quantity:
+            issues.append(
+                f"Insufficient stock for {product.name} ({variant.sku}): "
+                f"requested {item.quantity}, available {max(available, 0)}."
+            )
+
+        unit_price_minor = variant.price_minor
+        line_total_minor = unit_price_minor * item.quantity
+        subtotal_minor += line_total_minor
+
+        name_snapshot = f"{product.name.strip()} - {variant.label.strip()}"[:200]
+        quote_items.append(
+            CheckoutQuoteItem(
+                variant_id=variant.id,
+                name_snapshot=name_snapshot,
+                quantity=item.quantity,
+                unit_price_minor=unit_price_minor,
+                line_total_minor=line_total_minor,
+                currency=variant.currency,
+            )
+        )
+
+    quote = CheckoutQuote(
+        user_id=user_id,
+        address_id=address_id,
+        currency="INR",
+        subtotal_minor=subtotal_minor,
+        discount_minor=0,
+        delivery_fee_minor=0,
+        tax_minor=0,
+        total_minor=subtotal_minor,
+        wallet_applied_minor=0,
+        amount_due_minor=subtotal_minor,
+        issues=issues,
+        expires_at=current_now + effective_settings.quote_ttl,
+        created_at=current_now,
+        items=quote_items,
+    )
+    session.add(quote)
+    session.flush()
+    return quote
+
+
+def create_order_from_cart(
+    session: Session,
+    *,
+    user_id: uuid.UUID,
+    address_id: uuid.UUID,
+    payment_method: str,
+    idempotency_key: str,
+    quote_id: uuid.UUID | None = None,
+    provider: str | None = None,
+    now: datetime | None = None,
+    settings: Settings | None = None,
+) -> OrderCreationResult:
+    """Atomically validate cart, reserve inventory, and create an idempotent order."""
+    current_now = _resolve_now(now)
+    effective_settings = settings or get_settings()
+
+    normalized_method = payment_method.strip().lower()
+    if not normalized_method or len(normalized_method) > _PAYMENT_METHOD_MAX_LEN:
+        raise ValidationDomainError(
+            f"Payment method must be between 1 and {_PAYMENT_METHOD_MAX_LEN} characters."
+        )
+
+    clean_provider: str | None = None
+    if provider is not None:
+        clean_provider = provider.strip() or None
+        if clean_provider is not None and len(clean_provider) > _PROVIDER_MAX_LEN:
+            raise ValidationDomainError(
+                f"Payment provider must not exceed {_PROVIDER_MAX_LEN} characters."
+            )
+
+    clean_key = idempotency_key.strip()
+    if not clean_key or len(clean_key) > _IDEMPOTENCY_KEY_MAX_LEN:
+        raise ValidationDomainError(
+            f"Idempotency key must be between 1 and {_IDEMPOTENCY_KEY_MAX_LEN} characters."
+        )
+
+    request_hash = compute_request_hash(
+        {
+            "user_id": str(user_id),
+            "address_id": str(address_id),
+            "payment_method": normalized_method,
+            "quote_id": str(quote_id) if quote_id is not None else None,
+        }
+    )
+
+    def _create_handler() -> tuple[int, dict[str, Any]]:
+        _, address = _validate_active_user_and_address(
+            session,
+            user_id=user_id,
+            address_id=address_id,
+        )
+
+        if quote_id is not None:
+            quote = session.get(CheckoutQuote, quote_id)
+            if quote is None:
+                raise NotFoundError(f"Checkout quote {quote_id} was not found.")
+            if quote.user_id != user_id:
+                raise AuthorizationError("Checkout quote does not belong to user.")
+            if quote.expires_at <= current_now:
+                raise ConflictError("Checkout quote has expired.")
+
+        cart = session.scalar(
+            select(Cart).where(Cart.user_id == user_id).with_for_update()
+        )
+        cart_items = (
+            list(
+                session.scalars(
+                    select(CartItem)
+                    .where(CartItem.cart_id == cart.id)
+                    .order_by(CartItem.variant_id.asc(), CartItem.id.asc())
+                )
+            )
+            if cart is not None
+            else []
+        )
+        if not cart_items:
+            committed = session.scalar(
+                select(IdempotencyRecord).where(
+                    IdempotencyRecord.user_id == user_id,
+                    IdempotencyRecord.scope == "orders:create",
+                    IdempotencyRecord.idempotency_key == clean_key,
+                    IdempotencyRecord.expires_at > current_now,
+                )
+            )
+            if committed is not None:
+                if committed.request_hash == request_hash:
+                    return committed.response_status, dict(committed.response_body)
+                raise IdempotencyConflictError(
+                    "Idempotency key reused with a different request payload."
+                )
+            raise ValidationDomainError("Cart is empty.")
+
+        ordered_variant_ids = sorted({item.variant_id for item in cart_items})
+        variants = {
+            variant.id: variant
+            for variant in session.scalars(
+                select(ProductVariant)
+                .where(ProductVariant.id.in_(ordered_variant_ids))
+                .options(joinedload(ProductVariant.product).joinedload(Product.category))
+            )
+        }
+        for item in cart_items:
+            variant = variants.get(item.variant_id)
+            if variant is None:
+                raise NotFoundError(f"Product variant {item.variant_id} was not found.")
+            product = variant.product
+            category = product.category
+            if not variant.is_active or product.status != "active" or not category.is_active:
+                raise ConflictError(
+                    f"Product {product.name} ({variant.sku}) is unavailable for checkout."
+                )
+            if variant.currency != "INR":
+                raise ConflictError(
+                    f"Variant {variant.sku} has unsupported currency {variant.currency}."
+                )
+
+        balances = {
+            balance.variant_id: balance
+            for balance in session.scalars(
+                select(InventoryBalance)
+                .where(InventoryBalance.variant_id.in_(ordered_variant_ids))
+                .order_by(InventoryBalance.variant_id.asc())
+                .with_for_update()
+            )
+        }
+        for item in cart_items:
+            balance = balances.get(item.variant_id)
+            available = (balance.on_hand - balance.reserved) if balance is not None else 0
+            if balance is None or available < item.quantity:
+                variant = variants[item.variant_id]
+                raise InsufficientStockError(
+                    f"Insufficient stock for {variant.sku}: "
+                    f"requested {item.quantity}, available {max(available, 0)}."
+                )
+
+        is_cod = normalized_method == "cod"
+        initial_status = "confirmed" if is_cod else "pending_payment"
+        initial_payment_status = "cod_pending" if is_cod else "pending"
+        subtotal_minor = sum(
+            variants[item.variant_id].price_minor * item.quantity for item in cart_items
+        )
+        order_number = (
+            f"ORD-{current_now.astimezone(UTC).strftime('%Y%m%d')}-"
+            f"{uuid.uuid4().hex[:12].upper()}"
+        )
+        address_snapshot = {
+            "address_id": str(address.id),
+            "recipient_name": address.recipient_name,
+            "phone": address.phone,
+            "line1": address.line1,
+            "locality": address.locality,
+            "city": address.city,
+            "pincode": address.pincode,
+            "delivery_note": address.delivery_note,
+        }
+
+        order = Order(
+            order_number=order_number,
+            user_id=user_id,
+            quote_id=quote_id,
+            status=initial_status,
+            payment_status=initial_payment_status,
+            payment_method=normalized_method,
+            currency="INR",
+            subtotal_minor=subtotal_minor,
+            discount_minor=0,
+            delivery_fee_minor=0,
+            tax_minor=0,
+            total_minor=subtotal_minor,
+            wallet_applied_minor=0,
+            amount_due_minor=subtotal_minor,
+            address_snapshot=address_snapshot,
+            created_at=current_now,
+            updated_at=current_now,
+        )
+        session.add(order)
+        session.flush()
+
+        reservation_expires_at = current_now + effective_settings.reservation_ttl
+        serialized_items: list[dict[str, Any]] = []
+        for item in cart_items:
+            variant = variants[item.variant_id]
+            product = variant.product
+            unit_price_minor = variant.price_minor
+            line_total_minor = unit_price_minor * item.quantity
+
+            session.add(
+                OrderItem(
+                    order_id=order.id,
+                    variant_id=variant.id,
+                    name_snapshot=product.name,
+                    sku_snapshot=variant.sku,
+                    unit_snapshot=variant.unit,
+                    quantity=item.quantity,
+                    unit_price_minor=unit_price_minor,
+                    line_total_minor=line_total_minor,
+                    currency=variant.currency,
+                )
+            )
+
+            balance = balances[variant.id]
+            balance.reserved += item.quantity
+            balance.updated_at = current_now
+
+            session.add(
+                InventoryReservation(
+                    order_id=order.id,
+                    variant_id=variant.id,
+                    quantity=item.quantity,
+                    status="active",
+                    expires_at=reservation_expires_at,
+                    created_at=current_now,
+                    updated_at=current_now,
+                )
+            )
+            session.add(
+                InventoryMovement(
+                    variant_id=variant.id,
+                    movement_type="reserve",
+                    delta_on_hand=0,
+                    delta_reserved=item.quantity,
+                    resulting_on_hand=balance.on_hand,
+                    resulting_reserved=balance.reserved,
+                    reason=f"Reserved for order {order.order_number}"[:255],
+                    actor_user_id=user_id,
+                    reference_type="order",
+                    reference_id=order.id,
+                    created_at=current_now,
+                )
+            )
+
+            serialized_items.append(
+                {
+                    "variant_id": str(variant.id),
+                    "name_snapshot": product.name,
+                    "sku_snapshot": variant.sku,
+                    "unit_snapshot": variant.unit,
+                    "quantity": item.quantity,
+                    "unit_price_minor": unit_price_minor,
+                    "line_total_minor": line_total_minor,
+                    "currency": variant.currency,
+                }
+            )
+
+        session.add(
+            OrderStatusEvent(
+                order_id=order.id,
+                from_status=None,
+                to_status=order.status,
+                reason="Order created",
+                actor_user_id=user_id,
+                created_at=current_now,
+            )
+        )
+        session.add(
+            PaymentAttempt(
+                order_id=order.id,
+                provider=clean_provider,
+                payment_method=normalized_method,
+                amount_minor=order.amount_due_minor,
+                currency=order.currency,
+                status=order.payment_status,
+                created_at=current_now,
+                updated_at=current_now,
+            )
+        )
+
+        for cart_item in cart_items:
+            session.delete(cart_item)
+
+        session.flush()
+        response_body: dict[str, Any] = {
+            "id": str(order.id),
+            "order_number": order.order_number,
+            "status": order.status,
+            "payment_status": order.payment_status,
+            "payment_method": order.payment_method,
+            "total_minor": order.total_minor,
+            "amount_due_minor": order.amount_due_minor,
+            "currency": order.currency,
+            "items": serialized_items,
+            "created_at": current_now.isoformat(),
+        }
+        return 201, response_body
+
+    idem_result = execute_idempotent(
+        session,
+        user_id=user_id,
+        scope="orders:create",
+        idempotency_key=clean_key,
+        request_hash=request_hash,
+        handler=_create_handler,
+        ttl=effective_settings.idempotency_ttl,
+        now=current_now,
+    )
+
+    order_id = uuid.UUID(idem_result.body["id"])
+    order = session.get(Order, order_id)
+    if order is None:
+        raise NotFoundError(f"Order {order_id} was not found.")
+
+    return OrderCreationResult(
+        order=order,
+        replayed=idem_result.replayed,
+        response_status=idem_result.status_code,
+        response_body=idem_result.body,
+    )
