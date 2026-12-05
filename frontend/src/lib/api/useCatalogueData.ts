@@ -6,6 +6,7 @@ import type { CatalogueCategory, CatalogueProduct } from './types';
 export interface UseCatalogueResult {
   products: CatalogueProduct[];
   categories: CatalogueCategory[];
+  nextCursor: string | null;
   loading: boolean;
   error: string | null;
   retry: () => void;
@@ -21,6 +22,7 @@ export function useCatalogueData(
 ): UseCatalogueResult {
   const [products, setProducts] = useState<CatalogueProduct[]>([]);
   const [categories, setCategories] = useState<CatalogueCategory[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(!isDemoMode());
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -33,6 +35,7 @@ export function useCatalogueData(
     async function load() {
       setLoading(true);
       setError(null);
+      setNextCursor(null);
       try {
         const [catsRes, prodsRes] = await Promise.all([
           catalogueApi.getCategories(),
@@ -41,6 +44,7 @@ export function useCatalogueData(
         if (!cancelled) {
           setCategories(catsRes.items);
           setProducts(prodsRes.items);
+          setNextCursor(prodsRes.next_cursor);
         }
       } catch (err) {
         if (!cancelled) {
@@ -61,5 +65,5 @@ export function useCatalogueData(
     };
   }, [params?.q, params?.category_id, params?.available_only, params?.sort, params?.cursor, params?.limit, tick]);
 
-  return { products, categories, loading, error, retry };
+  return { products, categories, nextCursor, loading, error, retry };
 }
