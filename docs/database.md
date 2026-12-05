@@ -1,8 +1,8 @@
-# Annapurna Farm Fresh & Organics — Database Reference (S2 Catalogue & S3 Identity)
+# Annapurna Farm Fresh & Organics — Database Reference (S2 Catalogue, S3 Identity & S4 Cart/Inventory)
 
-**Scope:** S2 PostgreSQL and SQLAlchemy Catalogue Persistence Foundation (`categories`, `products`, `product_variants`, `product_media`) and S3 Identity & Customer Persistence Foundation (`users`, `addresses`, `user_sessions`, `deletion_requests`).
+**Scope:** S2 PostgreSQL and SQLAlchemy Catalogue Persistence Foundation (`categories`, `products`, `product_variants`, `product_media`), S3 Identity & Customer Persistence Foundation (`users`, `addresses`, `user_sessions`, `deletion_requests`), and S4 Cart & Inventory Persistence Foundation (`carts`, `cart_items`, `inventory_balances`, `inventory_movements`).
 
-**Status:** Reflects delivered S2 ORM models and Alembic migration `0002_catalogue_schema`, plus S3 ORM models and Alembic migration `0003_identity_schema`. Deferred domains (`otp_challenges`, `delivery_zones`, `delivery_slots`, `carts`, `inventory`, `orders`, `payments`, `wallet`, `referrals`, `audit_events`, and backend API routes) are intentionally excluded and not yet created.
+**Status:** Reflects delivered S2 ORM models and Alembic migration `0002_catalogue_schema`, S3 ORM models and Alembic migration `0003_identity_schema`, and S4 ORM models and Alembic migration `0004_cart_inventory_schema`. Deferred domains (`inventory_reservations`, `checkout_quotes`, `checkout_quote_items`, `delivery_zones`, `delivery_slots`, `orders`, `payments`, `wallet`, `referrals`, `audit_events`, `otp_challenges`, tax, coupons, guest carts / guest-cart tokens, and backend API routes) are intentionally excluded and not yet created.
 
 ---
 
@@ -23,6 +23,7 @@
 - `backend/migrations/versions/20261205_0001_baseline.py` — S1 baseline revision (`0001_baseline`).
 - `backend/migrations/versions/20261205_0002_catalogue_schema.py` — S2 catalogue revision (`0002_catalogue_schema`).
 - `backend/migrations/versions/20261205_0003_identity_schema.py` — S3 identity revision (`0003_identity_schema`).
+- `backend/migrations/versions/20261205_0004_cart_inventory_schema.py` — S4 cart and inventory revision (`0004_cart_inventory_schema`).
 
 ### Referenced documents absent from repository
 - `docs/API contracts.md` (referenced in `docs/architecture.md`) — substituted by `docs/backend_frontend_coordination_guide.md` §3–§8 and `frontend/src/lib/api/*.ts`.
@@ -59,12 +60,15 @@ Defined in `backend/app/db/base.py`:
 | `0001_baseline` | `None` | `backend/migrations/versions/20261205_0001_baseline.py` | S1 baseline head without domain tables |
 | `0002_catalogue_schema` | `0001_baseline` | `backend/migrations/versions/20261205_0002_catalogue_schema.py` | Creates `categories`, `products`, `product_variants`, `product_media` and all constraints/indexes |
 | `0003_identity_schema` | `0002_catalogue_schema` | `backend/migrations/versions/20261205_0003_identity_schema.py` | Creates `users`, `addresses`, `user_sessions`, `deletion_requests` and all constraints/indexes |
+| `0004_cart_inventory_schema` | `0003_identity_schema` | `backend/migrations/versions/20261205_0004_cart_inventory_schema.py` | Creates `carts`, `cart_items`, `inventory_balances`, `inventory_movements` and all constraints/indexes |
 
 - **S2 Upgrade (`0001_baseline` → `0002_catalogue_schema`):** Creates tables in dependency order (`categories` → `products` → `product_variants` → `product_media`) with explicit `pk_*`, `fk_*`, `uq_*`, `ck_*`, `ix_*`, and partial unique index `uq_product_media_primary_per_product`.
 - **S2 Downgrade (`0002_catalogue_schema` → `0001_baseline`):** Drops indexes and tables in strict reverse dependency order (`product_media` → `product_variants` → `products` → `categories`).
 - **S3 Upgrade (`0002_catalogue_schema` → `0003_identity_schema`):** Creates tables in dependency order (`users` → `addresses` → `user_sessions` → `deletion_requests`) with explicit `pk_*`, `fk_*`, `uq_*`, `ck_*`, `ix_*`, and partial/functional unique indexes (`uq_users_email_lower`, `uq_addresses_default_per_user`, `uq_deletion_requests_pending_per_user`).
 - **S3 Downgrade (`0003_identity_schema` → `0002_catalogue_schema`):** Drops explicit indexes (`uq_deletion_requests_pending_per_user`, `ix_user_sessions_user_id_expires_at`, `uq_addresses_default_per_user`, `ix_addresses_user_id`, `ix_users_role_status`, `uq_users_email_lower`) and tables in strict reverse dependency order (`deletion_requests` → `user_sessions` → `addresses` → `users`), leaving S2 catalogue tables intact.
-- **Single-head invariant:** `alembic heads` reports only `0003_identity_schema (head)`.
+- **S4 Upgrade (`0003_identity_schema` → `0004_cart_inventory_schema`):** Creates tables in dependency order (`carts` → `cart_items` → `inventory_balances` → `inventory_movements`) with explicit `pk_*`, `fk_*`, `uq_*`, `ck_*`, and `ix_*` (`ix_cart_items_variant_id`, `ix_inventory_movements_variant_id_created_at_id`, `ix_inventory_movements_reference_type_reference_id`).
+- **S4 Downgrade (`0004_cart_inventory_schema` → `0003_identity_schema`):** Drops explicit indexes and tables in strict reverse dependency order (`inventory_movements` → `inventory_balances` → `cart_items` → `carts`), leaving S2 catalogue and S3 identity tables intact.
+- **Single-head invariant:** `alembic heads` reports only `0004_cart_inventory_schema (head)`.
 
 ---
 
@@ -296,9 +300,118 @@ All S3 identifiers are at most 37 characters (`ck_addresses_recipient_name_non_e
 
 ---
 
-## 6. Public vs. Private Field Mapping, Session Transport & Security
+## 6. S4 Schema Reference
 
-### 6.1 S2 Catalogue DTO Mapping (`frontend/src/lib/api/types.ts`)
+All S4 identifiers are at most 54 characters (`ck_inventory_movements_resulting_reserved_non_negative`), well under PostgreSQL's 63-byte limit.
+
+### 6.1 `carts` (`backend/app/models/cart.py` → `Cart`)
+
+Authenticated customer carts only (one persistent cart per user; guest carts / guest-cart tokens are deferred).
+
+| Column | ORM / SQL Type | Nullable | Default / Server Default | Notes / Constraints |
+|---|---|---|---|---|
+| `id` | `Uuid(as_uuid=True)` / `UUID` | `False` | `default=uuid.uuid4` | `pk_carts` |
+| `user_id` | `Uuid(as_uuid=True)` / `UUID` | `False` | — | `fk_carts_user_id_users` (`users.id`, `ON DELETE CASCADE`), `uq_carts_user_id` |
+| `created_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()` | — |
+| `updated_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()`, `onupdate=lambda: datetime.now(UTC)` | — |
+
+- **Constraints:**
+  - `pk_carts`: `PRIMARY KEY (id)`
+  - `fk_carts_user_id_users`: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+  - `uq_carts_user_id`: `UNIQUE (user_id)`
+- **Indexes:** None beyond `pk_carts` and `uq_carts_user_id`.
+- **Delete & Concurrency Behavior:**
+  - Deleting a `users` row cascades to delete its `carts` row (`ON DELETE CASCADE`) and, transitively, its `cart_items` rows (`ON DELETE CASCADE`).
+  - **Safe `ON CONFLICT` get-or-create cart creation:** Concurrent requests initializing a user's cart must use `INSERT INTO carts (id, user_id) VALUES (:id, :user_id) ON CONFLICT (user_id) DO NOTHING` followed by `SELECT ... FROM carts WHERE user_id = :user_id` (under PostgreSQL `READ COMMITTED` isolation, or `ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id RETURNING id`) to avoid race-condition `UniqueViolation` failures.
+
+### 6.2 `cart_items` (`backend/app/models/cart.py` → `CartItem`)
+
+| Column | ORM / SQL Type | Nullable | Default / Server Default | Notes / Constraints |
+|---|---|---|---|---|
+| `id` | `Uuid(as_uuid=True)` / `UUID` | `False` | `default=uuid.uuid4` | `pk_cart_items` |
+| `cart_id` | `Uuid(as_uuid=True)` / `UUID` | `False` | — | `fk_cart_items_cart_id_carts` (`carts.id`, `ON DELETE CASCADE`) |
+| `variant_id` | `Uuid(as_uuid=True)` / `UUID` | `False` | — | `fk_cart_items_variant_id_product_variants` (`product_variants.id`, `ON DELETE RESTRICT`) |
+| `quantity` | `Integer` / `INTEGER` | `False` | — | `ck_cart_items_quantity_positive` (`quantity >= 1`) |
+| `created_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()` | — |
+| `updated_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()`, `onupdate=lambda: datetime.now(UTC)` | — |
+
+- **Constraints:**
+  - `pk_cart_items`: `PRIMARY KEY (id)`
+  - `fk_cart_items_cart_id_carts`: `FOREIGN KEY (cart_id) REFERENCES carts(id) ON DELETE CASCADE`
+  - `fk_cart_items_variant_id_product_variants`: `FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE RESTRICT`
+  - `uq_cart_items_cart_id_variant_id`: `UNIQUE (cart_id, variant_id)`
+  - `ck_cart_items_quantity_positive`: `quantity >= 1`
+- **Indexes:**
+  - `ix_cart_items_variant_id` on `(variant_id)`
+- **Delete & Service-Layer Rules:**
+  - Deleting a `carts` row cascades to delete its `cart_items` rows (`ON DELETE CASCADE`, `Cart.items` sets `cascade="all, delete-orphan", passive_deletes=True`).
+  - Deleting a `product_variants` row referenced by any `cart_items` row is blocked by `ON DELETE RESTRICT`.
+  - **Service-layer cart limits:** The service/API layer enforces at most **99** units per variant (`1 <= quantity <= 99`) and at most **50** distinct line items per cart, while the database enforces `ck_cart_items_quantity_positive` (`quantity >= 1`).
+
+### 6.3 `inventory_balances` (`backend/app/models/inventory.py` → `InventoryBalance`)
+
+One stock balance row per sellable variant (`variant_id` is both primary key and foreign key). Mutable balance table with `updated_at` and no `created_at`.
+
+| Column | ORM / SQL Type | Nullable | Default / Server Default | Notes / Constraints |
+|---|---|---|---|---|
+| `variant_id` | `Uuid(as_uuid=True)` / `UUID` | `False` | — | `pk_inventory_balances`, `fk_inventory_balances_variant_id_product_variants` (`product_variants.id`, `ON DELETE RESTRICT`) |
+| `on_hand` | `Integer` / `INTEGER` | `False` | `default=0`, `server_default=text("0")` | `ck_inventory_balances_on_hand_non_negative` |
+| `reserved` | `Integer` / `INTEGER` | `False` | `default=0`, `server_default=text("0")` | `ck_inventory_balances_reserved_non_negative`, `ck_inventory_balances_reserved_lte_on_hand` |
+| `updated_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()`, `onupdate=lambda: datetime.now(UTC)` | — |
+
+- **Constraints:**
+  - `pk_inventory_balances`: `PRIMARY KEY (variant_id)`
+  - `fk_inventory_balances_variant_id_product_variants`: `FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE RESTRICT`
+  - `ck_inventory_balances_on_hand_non_negative`: `on_hand >= 0`
+  - `ck_inventory_balances_reserved_non_negative`: `reserved >= 0`
+  - `ck_inventory_balances_reserved_lte_on_hand`: `reserved <= on_hand`
+- **Indexes:** None beyond `pk_inventory_balances`.
+- **Delete & Concurrency Invariants:**
+  - Deleting a `product_variants` row referenced by `inventory_balances` is blocked by `ON DELETE RESTRICT`.
+  - **Zero-oversell invariant:** Available sellable quantity is always `on_hand - reserved` (`>= 0`). Any stock reservation or capture transaction must lock the target `inventory_balances` row(s) with `FOR UPDATE`, verify `on_hand - reserved >= requested_qty`, update `on_hand` / `reserved`, and append a matching row to `inventory_movements` in the same database transaction.
+  - **Admin-only delta adjustments:** Administrative stock adjustments must execute atomically under `FOR UPDATE` (or conditional `UPDATE ... WHERE on_hand + :delta >= reserved`), rejecting any adjustment where `on_hand + delta < reserved` so available stock never becomes negative, and recording an append-only `inventory_movements` row (`movement_type = 'admin_adjustment'`, `actor_user_id`, `reason`) in the same transaction.
+  - **Deterministic ascending `variant_id` `FOR UPDATE` locking:** Any transaction locking multiple `inventory_balances` rows (e.g., multi-line cart reservation or capture) must sort target `variant_id` values in strict ascending order and acquire locks via `ORDER BY variant_id ASC FOR UPDATE` to eliminate circular lock waits and deadlocks.
+
+### 6.4 `inventory_movements` (`backend/app/models/inventory_movement.py` → `InventoryMovement`)
+
+Append-only stock ledger recording every mutation to `inventory_balances` (no `updated_at` column).
+
+| Column | ORM / SQL Type | Nullable | Default / Server Default | Notes / Constraints |
+|---|---|---|---|---|
+| `id` | `Uuid(as_uuid=True)` / `UUID` | `False` | `default=uuid.uuid4` | `pk_inventory_movements` |
+| `variant_id` | `Uuid(as_uuid=True)` / `UUID` | `False` | — | `fk_inventory_movements_variant_id_product_variants` (`product_variants.id`, `ON DELETE RESTRICT`) |
+| `movement_type` | `String(32)` / `VARCHAR(32)` | `False` | — | `ck_inventory_movements_movement_type_valid` |
+| `delta_on_hand` | `Integer` / `INTEGER` | `False` | — | Signed integer delta applied to `on_hand` |
+| `delta_reserved` | `Integer` / `INTEGER` | `False` | `default=0`, `server_default=text("0")` | Signed integer delta applied to `reserved` |
+| `resulting_on_hand` | `Integer` / `INTEGER` | `False` | — | `ck_inventory_movements_resulting_on_hand_non_negative` |
+| `resulting_reserved` | `Integer` / `INTEGER` | `False` | — | `ck_inventory_movements_resulting_reserved_non_negative`, `ck_inventory_movements_resulting_reserved_lte_on_hand` |
+| `reason` | `String(255)` / `VARCHAR(255)` | `False` | — | `ck_inventory_movements_reason_non_empty` |
+| `actor_user_id` | `Uuid(as_uuid=True)` / `UUID` | `True` | `None` | `fk_inventory_movements_actor_user_id_users` (`users.id`, `ON DELETE RESTRICT`) |
+| `reference_type` | `String(32)` / `VARCHAR(32)` | `True` | `None` | `ck_inventory_movements_reference_type_non_empty` |
+| `reference_id` | `Uuid(as_uuid=True)` / `UUID` | `True` | `None` | Optional reference UUID (e.g., future order/reservation) |
+| `created_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()` | Append-only ledger timestamp; no `updated_at` |
+
+- **Constraints:**
+  - `pk_inventory_movements`: `PRIMARY KEY (id)`
+  - `fk_inventory_movements_variant_id_product_variants`: `FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE RESTRICT`
+  - `fk_inventory_movements_actor_user_id_users`: `FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT`
+  - `ck_inventory_movements_movement_type_valid`: `movement_type IN ('admin_adjustment', 'reserve', 'release', 'capture', 'restock', 'expire')`
+  - `ck_inventory_movements_resulting_on_hand_non_negative`: `resulting_on_hand >= 0`
+  - `ck_inventory_movements_resulting_reserved_non_negative`: `resulting_reserved >= 0`
+  - `ck_inventory_movements_resulting_reserved_lte_on_hand`: `resulting_reserved <= resulting_on_hand`
+  - `ck_inventory_movements_reason_non_empty`: `reason ~ '\S'`
+  - `ck_inventory_movements_reference_type_non_empty`: `reference_type IS NULL OR reference_type ~ '\S'`
+- **Indexes:**
+  - `ix_inventory_movements_variant_id_created_at_id` on `(variant_id, created_at, id)`
+  - `ix_inventory_movements_reference_type_reference_id` on `(reference_type, reference_id)`
+- **Delete & Ledger Behavior:**
+  - Deleting a `product_variants` or `users` row referenced by `inventory_movements` is blocked by `ON DELETE RESTRICT` to preserve auditability of historical stock movements.
+
+---
+
+## 7. Public vs. Private Field Mapping, Session Transport & Security
+
+### 7.1 S2 Catalogue DTO Mapping (`frontend/src/lib/api/types.ts`)
 
 | Public DTO / Field | Database Source | Visibility / Transformation Notes |
 |---|---|---|
@@ -319,7 +432,7 @@ All S3 identifiers are at most 37 characters (`ck_addresses_recipient_name_non_e
 | `CatalogueProductVariant.label` | `product_variants.label` | Public |
 | `CatalogueProductVariant.unit` | `product_variants.unit` | Public |
 | `CatalogueProductVariant.price` | `product_variants.price_minor`, `currency` | Mapped to `Money { amount_minor, currency }` |
-| `CatalogueProductVariant.available` | Derived (`product_variants.is_active` + future S4 inventory) | S2 stores sellable `is_active`; real stock availability added in S4 |
+| `CatalogueProductVariant.available` | Derived (`product_variants.is_active` + `inventory_balances`) | S2 stores sellable `is_active`; S4 adds `inventory_balances` (`on_hand - reserved > 0`) |
 
 **Private / internal S2 columns (never returned directly in public storefront DTOs):**
 - `categories.sort_order`, `categories.is_active`, `categories.created_at`, `categories.updated_at`
@@ -327,7 +440,7 @@ All S3 identifiers are at most 37 characters (`ck_addresses_recipient_name_non_e
 - `product_variants.is_active` (mapped/combined into `available`), `product_variants.sort_order`, `product_variants.created_at`, `product_variants.updated_at`
 - `product_media.media_type`, `product_media.is_primary`, `product_media.sort_order`, `product_media.created_at`
 
-### 6.2 S3 Identity & Deletion DTO Mapping (`frontend/src/lib/api/auth.ts`)
+### 7.2 S3 Identity & Deletion DTO Mapping (`frontend/src/lib/api/auth.ts`)
 
 | Public DTO / Field | Database Source | Visibility / Transformation Notes |
 |---|---|---|
@@ -345,20 +458,20 @@ All S3 identifiers are at most 37 characters (`ck_addresses_recipient_name_non_e
 - Internal/privileged S3 columns (`users.role`, `users.status`, `users.phone_verified_at`, `users.email_verified_at`, `users.updated_at`, `user_sessions.*`, `deletion_requests.user_id`, `deletion_requests.resolved_at`) are never exposed directly in `AuthCustomer` or `DeletionRequestResponse`.
 - Profile updates (`PATCH /me`) must reject or ignore privileged fields such as `role` and `status`.
 
-### 6.3 Cookie-Based Session Transport, CORS & CSRF Coordination
+### 7.3 Cookie-Based Session Transport, CORS & CSRF Coordination
 
 - **Cookie-based session transport:** Browser sessions use `HttpOnly`, `Secure`, `SameSite=Lax` cookies backed by `user_sessions`. PostgreSQL persists only `token_hash` (never raw opaque session tokens) alongside `expires_at` and `revoked_at`.
 - **Frontend/CORS/CSRF coordination requirement:** `frontend/src/lib/api/client.ts` currently calls `fetch(url, ...)` without `credentials: 'include'`. Before cookie-based auth endpoints (`POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `POST /me/deletion-requests`) are integrated, the frontend client must add `credentials: 'include'` in coordination with backend CORS configuration using an explicit origin allowlist (never wildcard `*` when `allow_credentials=True`) and CSRF defense on state-changing requests.
 
 ---
 
-## 7. Deferred Domains & Unresolved Decisions
+## 8. Deferred Domains & Unresolved Decisions
 
-1. **Explicitly deferred domains not created in S3:** `otp_challenges`, `delivery_zones`, `delivery_slots`, `carts`, `inventory`, `orders`, `payments`, `wallet`, `referrals`, `audit_events`, and backend API routes/Pydantic schemas are intentionally excluded from `0003_identity_schema` and remain uncreated until their respective phases are approved.
+1. **Explicitly deferred domains not created in S4:** `inventory_reservations`, `checkout_quotes`, `checkout_quote_items`, `delivery_zones`, `delivery_slots`, `orders`, `payments`, `wallet`, `referrals`, `audit_events`, `otp_challenges`, tax, coupons, guest carts (guest-cart tokens), and backend API routes/Pydantic schemas are intentionally excluded from `0004_cart_inventory_schema` and remain uncreated until their respective phases are approved.
 2. **Phone/email verification & account deletion lifecycle:** Verification challenge flows (`otp_challenges`) and retention/anonymization steps after `deletion_requests` approval (`pending` → `approved` → `completed` / `rejected`) remain deferred pending product/legal approval.
 3. **Admin flat payload vs. normalized variants (`AdminProductPayload`):** `frontend/src/lib/api/catalogue.ts` defines a flat single-unit admin payload (`unit`, `price_minor`), whereas the database and public DTO (`CatalogueProduct.variants[]`) are normalized multi-variant. S2 preserves the normalized schema; API/admin mapping or coordinated frontend update remains pending.
 4. **`compare_at_price_minor`:** Omitted from S2 (`product_variants`) because it is absent from `frontend/src/lib/api/types.ts` (`CatalogueProductVariant`) and `AdminProductPayload` (present only in demo-only `frontend/src/types/index.ts`). Revisit only if approved in the shared API contract.
-5. **Inventory & stock tracking (S4):** Stock quantities, reservations, and `inventory_movements` are excluded from S2/S3 and deferred to S4.
+5. **Reservations, checkout quotes, delivery zones/slots, tax, coupons & guest carts (S5+):** Timed `inventory_reservations`, `checkout_quotes`, `checkout_quote_items`, `delivery_zones`, `delivery_slots`, tax/GST slabs, coupons, and guest-cart token flows are deferred beyond S4 (`0004_cart_inventory_schema`).
 6. **Category hierarchy depth & ancestor visibility rules:** DB enforces non-self-parenting (`parent_id IS NULL OR parent_id <> id`) and allows arbitrary nesting. Multi-hop cycle detection, maximum category depth (if any), and whether an inactive ancestor category hides descendant categories/products are deferred to the future service/query layer.
 7. **Currency, tax/GST, and rounding rules:** `INR` is the default ISO-4217 currency; multi-currency support, GST slabs, and rounding policies remain pending business confirmation.
 8. **Media hosting & YouTube allowlisting:** Storage provider (bundled assets vs. Cloudflare R2 or another object store) and YouTube URL/ID allowlisting/sanitization rules remain pending.

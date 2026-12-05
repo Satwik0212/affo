@@ -121,7 +121,7 @@ def _create_address(
 # ---------------------------------------------------------------------------
 
 
-def test_orm_metadata_scope_includes_catalogue_and_identity_tables_only() -> None:
+def test_orm_metadata_scope_includes_approved_tables_only() -> None:
     expected_tables = {
         "categories",
         "products",
@@ -131,6 +131,10 @@ def test_orm_metadata_scope_includes_catalogue_and_identity_tables_only() -> Non
         "addresses",
         "user_sessions",
         "deletion_requests",
+        "carts",
+        "cart_items",
+        "inventory_balances",
+        "inventory_movements",
     }
     assert set(Base.metadata.tables.keys()) == expected_tables
 
@@ -138,8 +142,10 @@ def test_orm_metadata_scope_includes_catalogue_and_identity_tables_only() -> Non
         "otp_challenges",
         "delivery_zones",
         "delivery_slots",
-        "carts",
         "inventory",
+        "inventory_reservations",
+        "checkout_quotes",
+        "checkout_quote_items",
         "orders",
         "payments",
         "wallet",

@@ -1,4 +1,4 @@
-"""Alembic configuration, target-separation safety, and S2/S3 migration lifecycle tests."""
+"""Alembic configuration, target-separation safety, and S2/S3/S4 migration lifecycle tests."""
 
 from pathlib import Path
 
@@ -16,12 +16,15 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 ALEMBIC_INI = BACKEND_DIR / "alembic.ini"
 CATALOGUE_TABLES = {"categories", "products", "product_variants", "product_media"}
 IDENTITY_TABLES = {"users", "addresses", "user_sessions", "deletion_requests"}
+CART_INVENTORY_TABLES = {"carts", "cart_items", "inventory_balances", "inventory_movements"}
 DEFERRED_TABLES = {
     "otp_challenges",
     "delivery_zones",
     "delivery_slots",
-    "carts",
     "inventory",
+    "inventory_reservations",
+    "checkout_quotes",
+    "checkout_quote_items",
     "orders",
     "payments",
     "wallet",
@@ -59,10 +62,14 @@ def _make_alembic_config(db_url: str | None = None) -> Config:
     return cfg
 
 
-def test_alembic_has_single_identity_head() -> None:
+def test_alembic_has_single_cart_inventory_head() -> None:
     cfg = _make_alembic_config()
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0003_identity_schema"]
+    assert script.get_heads() == ["0004_cart_inventory_schema"]
+
+    cart_inventory_revision = script.get_revision("0004_cart_inventory_schema")
+    assert cart_inventory_revision is not None
+    assert cart_inventory_revision.down_revision == "0003_identity_schema"
 
     identity_revision = script.get_revision("0003_identity_schema")
     assert identity_revision is not None
@@ -144,6 +151,7 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             baseline_tables = set(inspect(engine).get_table_names())
             assert CATALOGUE_TABLES.isdisjoint(baseline_tables)
             assert IDENTITY_TABLES.isdisjoint(baseline_tables)
+            assert CART_INVENTORY_TABLES.isdisjoint(baseline_tables)
 
             command.upgrade(cfg, "0002_catalogue_schema")
 
@@ -157,6 +165,7 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             table_names = set(inspector.get_table_names())
             assert CATALOGUE_TABLES.issubset(table_names)
             assert IDENTITY_TABLES.isdisjoint(table_names)
+            assert CART_INVENTORY_TABLES.isdisjoint(table_names)
 
             expected_columns = {
                 "categories": {
@@ -351,6 +360,7 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             s3_inspector = inspect(engine)
             s3_table_names = set(s3_inspector.get_table_names())
             assert (CATALOGUE_TABLES | IDENTITY_TABLES).issubset(s3_table_names)
+            assert CART_INVENTORY_TABLES.isdisjoint(s3_table_names)
             assert DEFERRED_TABLES.isdisjoint(s3_table_names)
 
             expected_identity_columns = {
@@ -547,14 +557,202 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             assert CATALOGUE_TABLES.issubset(post_s3_downgrade_tables)
             assert remaining_s3_indexes == []
 
+            command.upgrade(cfg, "0003_identity_schema")
+            with engine.connect() as conn:
+                reupgraded_s3_version = conn.execute(
+                    text("SELECT version_num FROM alembic_version")
+                ).scalar_one()
+            assert reupgraded_s3_version == "0003_identity_schema"
+            s3_reupgraded_tables = set(inspect(engine).get_table_names())
+            assert (CATALOGUE_TABLES | IDENTITY_TABLES).issubset(s3_reupgraded_tables)
+            assert CART_INVENTORY_TABLES.isdisjoint(s3_reupgraded_tables)
+
+            command.upgrade(cfg, "0004_cart_inventory_schema")
+
+            with engine.connect() as conn:
+                s4_version = conn.execute(
+                    text("SELECT version_num FROM alembic_version")
+                ).scalar_one()
+            assert s4_version == "0004_cart_inventory_schema"
+
+            s4_inspector = inspect(engine)
+            s4_table_names = set(s4_inspector.get_table_names())
+            assert (
+                CATALOGUE_TABLES | IDENTITY_TABLES | CART_INVENTORY_TABLES
+            ).issubset(s4_table_names)
+            assert DEFERRED_TABLES.isdisjoint(s4_table_names)
+
+            expected_s4_columns = {
+                "carts": {
+                    "id",
+                    "user_id",
+                    "created_at",
+                    "updated_at",
+                },
+                "cart_items": {
+                    "id",
+                    "cart_id",
+                    "variant_id",
+                    "quantity",
+                    "created_at",
+                    "updated_at",
+                },
+                "inventory_balances": {
+                    "variant_id",
+                    "on_hand",
+                    "reserved",
+                    "updated_at",
+                },
+                "inventory_movements": {
+                    "id",
+                    "variant_id",
+                    "movement_type",
+                    "delta_on_hand",
+                    "delta_reserved",
+                    "resulting_on_hand",
+                    "resulting_reserved",
+                    "reason",
+                    "actor_user_id",
+                    "reference_type",
+                    "reference_id",
+                    "created_at",
+                },
+            }
+            for table_name, cols in expected_s4_columns.items():
+                actual_cols = {col["name"] for col in s4_inspector.get_columns(table_name)}
+                assert actual_cols == cols
+
+            with engine.connect() as conn:
+                s4_constraint_rows = conn.execute(
+                    text(
+                        """
+                        SELECT c.relname AS table_name,
+                               con.conname AS constraint_name,
+                               con.contype AS constraint_type,
+                               con.confdeltype AS fk_delete_action
+                        FROM pg_constraint con
+                        JOIN pg_class c ON c.oid = con.conrelid
+                        JOIN pg_namespace n ON n.oid = c.relnamespace
+                        WHERE n.nspname = current_schema()
+                          AND c.relname = ANY(:tables)
+                          AND con.contype IN ('p', 'u', 'f', 'c')
+                        """
+                    ),
+                    {"tables": sorted(CART_INVENTORY_TABLES)},
+                ).mappings()
+                s4_constraints: dict[str, dict[str, tuple[str, str | None]]] = {}
+                for row in s4_constraint_rows:
+                    ctype = row["constraint_type"]
+                    if isinstance(ctype, bytes):
+                        ctype = ctype.decode()
+                    del_action = row["fk_delete_action"]
+                    if isinstance(del_action, bytes):
+                        del_action = del_action.decode()
+                    normalized_del = del_action if ctype == "f" else None
+                    s4_constraints.setdefault(row["table_name"], {})[
+                        row["constraint_name"]
+                    ] = (ctype, normalized_del)
+
+                s4_index_rows = conn.execute(
+                    text(
+                        """
+                        SELECT tablename, indexname, indexdef
+                        FROM pg_indexes
+                        WHERE schemaname = current_schema()
+                          AND tablename = ANY(:tables)
+                        """
+                    ),
+                    {"tables": sorted(CART_INVENTORY_TABLES)},
+                ).mappings()
+                s4_indexes: dict[str, dict[str, str]] = {}
+                for row in s4_index_rows:
+                    s4_indexes.setdefault(row["tablename"], {})[row["indexname"]] = row[
+                        "indexdef"
+                    ]
+
+            assert s4_constraints["carts"] == {
+                "pk_carts": ("p", None),
+                "uq_carts_user_id": ("u", None),
+                "fk_carts_user_id_users": ("f", "c"),
+            }
+            assert s4_constraints["cart_items"] == {
+                "pk_cart_items": ("p", None),
+                "uq_cart_items_cart_id_variant_id": ("u", None),
+                "fk_cart_items_cart_id_carts": ("f", "c"),
+                "fk_cart_items_variant_id_product_variants": ("f", "r"),
+                "ck_cart_items_quantity_positive": ("c", None),
+            }
+            assert s4_constraints["inventory_balances"] == {
+                "pk_inventory_balances": ("p", None),
+                "fk_inventory_balances_variant_id_product_variants": ("f", "r"),
+                "ck_inventory_balances_on_hand_non_negative": ("c", None),
+                "ck_inventory_balances_reserved_non_negative": ("c", None),
+                "ck_inventory_balances_reserved_lte_on_hand": ("c", None),
+            }
+            assert s4_constraints["inventory_movements"] == {
+                "pk_inventory_movements": ("p", None),
+                "fk_inventory_movements_variant_id_product_variants": ("f", "r"),
+                "fk_inventory_movements_actor_user_id_users": ("f", "r"),
+                "ck_inventory_movements_movement_type_valid": ("c", None),
+                "ck_inventory_movements_resulting_on_hand_non_negative": ("c", None),
+                "ck_inventory_movements_resulting_reserved_non_negative": ("c", None),
+                "ck_inventory_movements_resulting_reserved_lte_on_hand": ("c", None),
+                "ck_inventory_movements_reason_non_empty": ("c", None),
+                "ck_inventory_movements_reference_type_non_empty": ("c", None),
+            }
+
+            assert {"uq_carts_user_id"}.issubset(s4_indexes["carts"].keys())
+            assert {"uq_cart_items_cart_id_variant_id", "ix_cart_items_variant_id"}.issubset(
+                s4_indexes["cart_items"].keys()
+            )
+            assert {
+                "ix_inventory_movements_variant_id_created_at_id",
+                "ix_inventory_movements_reference_type_reference_id",
+            }.issubset(s4_indexes["inventory_movements"].keys())
+
+            command.downgrade(cfg, "0003_identity_schema")
+
+            expected_s4_index_names = [
+                "uq_carts_user_id",
+                "uq_cart_items_cart_id_variant_id",
+                "ix_cart_items_variant_id",
+                "ix_inventory_movements_variant_id_created_at_id",
+                "ix_inventory_movements_reference_type_reference_id",
+            ]
+            with engine.connect() as conn:
+                downgraded_s4_version = conn.execute(
+                    text("SELECT version_num FROM alembic_version")
+                ).scalar_one()
+                remaining_s4_indexes = conn.execute(
+                    text(
+                        """
+                        SELECT indexname
+                        FROM pg_indexes
+                        WHERE schemaname = current_schema()
+                          AND (tablename = ANY(:tables) OR indexname = ANY(:index_names))
+                        """
+                    ),
+                    {
+                        "tables": sorted(CART_INVENTORY_TABLES),
+                        "index_names": expected_s4_index_names,
+                    },
+                ).scalars().all()
+            assert downgraded_s4_version == "0003_identity_schema"
+            post_s4_downgrade_tables = set(inspect(engine).get_table_names())
+            assert CART_INVENTORY_TABLES.isdisjoint(post_s4_downgrade_tables)
+            assert (CATALOGUE_TABLES | IDENTITY_TABLES).issubset(post_s4_downgrade_tables)
+            assert remaining_s4_indexes == []
+
             command.upgrade(cfg, "head")
             with engine.connect() as conn:
                 reupgraded_version = conn.execute(
                     text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
-            assert reupgraded_version == "0003_identity_schema"
+            assert reupgraded_version == "0004_cart_inventory_schema"
             final_tables = set(inspect(engine).get_table_names())
-            assert (CATALOGUE_TABLES | IDENTITY_TABLES).issubset(final_tables)
+            assert (
+                CATALOGUE_TABLES | IDENTITY_TABLES | CART_INVENTORY_TABLES
+            ).issubset(final_tables)
         finally:
             command.upgrade(cfg, "head")
     finally:
