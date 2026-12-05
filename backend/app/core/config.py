@@ -1,8 +1,10 @@
 """Typed environment settings for the Annapurna backend."""
 
+from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -27,6 +29,25 @@ class Settings(BaseSettings):
     db_max_overflow: int = 10
     db_pool_timeout: int = 30
     db_echo: bool = False
+
+    inventory_reservation_ttl_minutes: int = Field(default=15, ge=1)
+    checkout_quote_ttl_minutes: int = Field(default=10, ge=1)
+    idempotency_ttl_hours: int = Field(default=24, ge=1)
+
+    @property
+    def reservation_ttl(self) -> timedelta:
+        """Return the configured inventory reservation TTL as a timedelta."""
+        return timedelta(minutes=self.inventory_reservation_ttl_minutes)
+
+    @property
+    def quote_ttl(self) -> timedelta:
+        """Return the configured advisory checkout quote TTL as a timedelta."""
+        return timedelta(minutes=self.checkout_quote_ttl_minutes)
+
+    @property
+    def idempotency_ttl(self) -> timedelta:
+        """Return the configured idempotency record TTL as a timedelta."""
+        return timedelta(hours=self.idempotency_ttl_hours)
 
     def require_database_url(self) -> str:
         """Return the configured database URL or raise a clear configuration error."""

@@ -4,9 +4,17 @@ from app.db.base import Base
 from app.models.address import Address
 from app.models.cart import Cart, CartItem
 from app.models.category import Category
+from app.models.checkout_quote import CheckoutQuote, CheckoutQuoteItem
 from app.models.deletion_request import DeletionRequest
+from app.models.idempotency import IdempotencyRecord
 from app.models.inventory import InventoryBalance
 from app.models.inventory_movement import InventoryMovement
+from app.models.inventory_reservation import InventoryReservation
+from app.models.order import Order
+from app.models.order_event import OrderStatusEvent
+from app.models.order_item import OrderItem
+from app.models.payment import PaymentAttempt
+from app.models.payment_event import PaymentEvent
 from app.models.product import Product
 from app.models.product_media import ProductMedia
 from app.models.product_variant import ProductVariant
@@ -27,4 +35,13 @@ __all__ = [
     "CartItem",
     "InventoryBalance",
     "InventoryMovement",
+    "CheckoutQuote",
+    "CheckoutQuoteItem",
+    "InventoryReservation",
+    "Order",
+    "OrderItem",
+    "OrderStatusEvent",
+    "PaymentAttempt",
+    "PaymentEvent",
+    "IdempotencyRecord",
 ]
