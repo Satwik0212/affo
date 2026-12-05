@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { useAppStore } from '../../store/AppStoreContext';
+import { useCatalogueData } from '../../lib/api/useCatalogueData';
+import type { CatalogueProduct } from '../../lib/api/types';
+import type { Product, Category } from '../../types';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { ProductCard } from '../../components/storefront/ProductCard';
 import { HeroSection } from '../../components/storefront/HeroSection';
 import { CategorySpotlightSection } from '../../components/storefront/CategorySpotlightSection';
@@ -27,11 +31,58 @@ import {
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
-  const { activeProducts, categories } = useAppStore();
+  const {
+    products: catalogueProducts,
+    categories: catalogueCategories,
+    loading: catalogueLoading,
+    error: catalogueError,
+    retry: retryCatalogue,
+  } = useCatalogueData();
+
+  const categories: Category[] = React.useMemo(
+    () =>
+      catalogueCategories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        description: '',
+        imageUrl: getCategoryImageUrl(c.slug),
+      })),
+    [catalogueCategories]
+  );
+
+  const activeProducts: Product[] = React.useMemo(
+    () =>
+      catalogueProducts.map((p: CatalogueProduct) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        categoryId: p.category.id,
+        description: p.description,
+        price: (p.variants[0]?.price.amount_minor ?? 0) / 100,
+        unitLabel: p.variants[0]?.unit || p.variants[0]?.label || '',
+        stockQuantity: p.variants.some((v) => v.available) ? 10 : 0,
+        image: p.images[0]?.url || getProductImageUrl(p.id),
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
+      })),
+    [catalogueProducts]
+  );
 
   const [activeTab, setActiveTab] = useState<'best-sellers' | 'new-arrivals' | 'offers'>('best-sellers');
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
+
+  const getPriceLabel = React.useCallback(
+    (productId: string): string | undefined => {
+      const item = catalogueProducts.find((p) => p.id === productId);
+      if (!item || item.variants.length === 0) return 'Unavailable';
+      if (item.variants.length > 1) return 'View options';
+      return undefined;
+    },
+    [catalogueProducts]
+  );
 
   // Tabbed products (8 products per grid per spec, no carousel)
   const tabProducts = React.useMemo(() => {
@@ -244,11 +295,26 @@ export const HomePage: React.FC = () => {
         </div>
 
         {/* 4-Column Product Grid (8 products) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-          {tabProducts.map((product) => (
-            <ProductCard key={product.id} product={product} layout="grid" />
-          ))}
-        </div>
+        {catalogueLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-72 w-full rounded-2xl" />
+            ))}
+          </div>
+        ) : catalogueError ? (
+          <ErrorState message={catalogueError} onRetry={retryCatalogue} />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {tabProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                layout="grid"
+                priceLabel={getPriceLabel(product.id)}
+              />
+            ))}
+          </div>
+        )}
 
         <div className="text-center mt-10">
           <Button

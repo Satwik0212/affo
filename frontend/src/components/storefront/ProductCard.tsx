@@ -16,6 +16,7 @@ export interface ProductCardProps {
   layout?: 'grid' | 'list' | 'compact';
   isSelected?: boolean;
   onSelect?: (product: Product) => void;
+  priceLabel?: string;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
@@ -23,6 +24,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   layout = 'grid',
   isSelected = false,
   onSelect,
+  priceLabel,
 }) => {
   const navigate = useNavigate();
   const { cart, addToCart, updateCartQty, removeFromCart, getCategoryById } = useAppStore();
@@ -171,7 +173,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-3 pt-3 sm:pt-0 border-t sm:border-t-0 border-line/80 shrink-0">
             <div className="text-left sm:text-right">
               <div className="text-lg sm:text-xl font-semibold text-ink tabular-nums">
-                {formatCurrency(product.price)}
+                {priceLabel ?? formatCurrency(product.price)}
               </div>
               {product.compareAtPrice && (
                 <div className="text-xs text-muted line-through tabular-nums">
@@ -291,7 +293,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           >
             <div>
               <div className="text-xs sm:text-sm font-semibold text-ink tabular-nums">
-                {formatCurrency(product.price)}
+                {priceLabel ?? formatCurrency(product.price)}
               </div>
               {product.compareAtPrice && (
                 <div className="text-[10px] text-muted line-through tabular-nums">
@@ -448,7 +450,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         >
           <div>
             <div className="text-base sm:text-lg font-semibold text-ink tabular-nums leading-none">
-              {formatCurrency(product.price)}
+              {priceLabel ?? formatCurrency(product.price)}
             </div>
             {product.compareAtPrice && (
               <div className="text-[11px] text-muted line-through tabular-nums mt-0.5">
@@ -548,7 +550,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
             <div className="flex items-baseline gap-2 pt-1">
               <span className="text-2xl font-semibold text-ink tabular-nums">
-                {formatCurrency(product.price)}
+                {priceLabel ?? formatCurrency(product.price)}
               </span>
               {product.compareAtPrice && (
                 <span className="text-sm text-muted line-through tabular-nums">

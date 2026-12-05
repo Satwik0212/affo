@@ -1,10 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { useAppStore } from '../../store/AppStoreContext';
+import { useCatalogueData } from '../../lib/api/useCatalogueData';
+import type { CatalogueProduct } from '../../lib/api/types';
+import type { Product, Category } from '../../types';
+import { getCategoryImageUrl, getProductImageUrl } from '../../lib/images';
 import { pricingConfig } from '../../config/pricing';
 import { ProductCard } from '../../components/storefront/ProductCard';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { Drawer } from '../../components/ui/Drawer';
 import { Button } from '../../components/ui/Button';
 import {
@@ -27,7 +32,54 @@ const LAYOUT_PREF_KEY = 'ANNAPURNA_SHOP_LAYOUT';
 
 export const ShopPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { activeProducts, categories } = useAppStore();
+  const {
+    products: catalogueProducts,
+    categories: catalogueCategories,
+    loading: catalogueLoading,
+    error: catalogueError,
+    retry: retryCatalogue,
+  } = useCatalogueData();
+
+  const getPriceLabel = React.useCallback(
+    (productId: string): string | undefined => {
+      const item = catalogueProducts.find((p) => p.id === productId);
+      if (!item || item.variants.length === 0) return 'Unavailable';
+      if (item.variants.length > 1) return 'View options';
+      return undefined;
+    },
+    [catalogueProducts]
+  );
+
+  const categories: Category[] = useMemo(
+    () =>
+      catalogueCategories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        description: '',
+        imageUrl: getCategoryImageUrl(c.slug),
+      })),
+    [catalogueCategories]
+  );
+
+  const activeProducts: Product[] = useMemo(
+    () =>
+      catalogueProducts.map((p: CatalogueProduct) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        categoryId: p.category.id,
+        description: p.description,
+        price: (p.variants[0]?.price.amount_minor ?? 0) / 100,
+        unitLabel: p.variants[0]?.unit || p.variants[0]?.label || '',
+        stockQuantity: p.variants.some((v) => v.available) ? 10 : 0,
+        image: p.images[0]?.url || getProductImageUrl(p.id),
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
+      })),
+    [catalogueProducts]
+  );
 
   const queryParam = searchParams.get('q') || '';
   const categoryParam = searchParams.get('category') || 'all';
@@ -428,7 +480,15 @@ export const ShopPage: React.FC = () => {
       {/* 3. PRODUCT COLLECTION                                        */}
       {/* 3-4 products per row desktop, 2-column mobile                */}
       {/* ============================================================ */}
-      {filteredProducts.length === 0 ? (
+      {catalogueLoading ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-72 w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : catalogueError ? (
+        <ErrorState message={catalogueError} onRetry={retryCatalogue} />
+      ) : filteredProducts.length === 0 ? (
         <div className="py-12 bg-white/70 rounded-2xl border border-line/70">
           <EmptyState
             title="No produce found matching your filters"
@@ -440,13 +500,13 @@ export const ShopPage: React.FC = () => {
       ) : layout === 'list' ? (
         <div className="space-y-4">
           {filteredProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="list" />
+            <ProductCard key={p.id} product={p} layout="list" priceLabel={getPriceLabel(p.id)} />
           ))}
         </div>
       ) : layout === 'compact' ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
           {filteredProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="compact" />
+            <ProductCard key={p.id} product={p} layout="compact" priceLabel={getPriceLabel(p.id)} />
           ))}
         </div>
       ) : (
@@ -485,7 +545,7 @@ export const ShopPage: React.FC = () => {
                     </Button>
                   </div>
                 )}
-                <ProductCard product={p} layout="grid" />
+                <ProductCard product={p} layout="grid" priceLabel={getPriceLabel(p.id)} />
               </React.Fragment>
             );
           })}

@@ -1,6 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useAppStore } from '../../store/AppStoreContext';
+import { useCatalogueData } from '../../lib/api/useCatalogueData';
+import type { CatalogueProduct } from '../../lib/api/types';
+import type { Product, Category } from '../../types';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { ProductCard } from '../../components/storefront/ProductCard';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Drawer } from '../../components/ui/Drawer';
@@ -27,9 +31,59 @@ export const CategoryPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { categories, activeProducts, getCategoryBySlug } = useAppStore();
+  const {
+    products: catalogueProducts,
+    categories: catalogueCategories,
+    loading: catalogueLoading,
+    error: catalogueError,
+    retry: retryCatalogue,
+  } = useCatalogueData();
 
-  const category = getCategoryBySlug(slug || '');
+  const categories: Category[] = useMemo(
+    () =>
+      catalogueCategories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        description: '',
+        imageUrl: getCategoryImageUrl(c.slug),
+      })),
+    [catalogueCategories]
+  );
+
+  const category = useMemo(
+    () => categories.find((c) => c.slug === (slug || '')),
+    [categories, slug]
+  );
+
+  const activeProducts: Product[] = useMemo(
+    () =>
+      catalogueProducts.map((p: CatalogueProduct) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        categoryId: p.category.id,
+        description: p.description,
+        price: (p.variants[0]?.price.amount_minor ?? 0) / 100,
+        unitLabel: p.variants[0]?.unit || p.variants[0]?.label || '',
+        stockQuantity: p.variants.some((v) => v.available) ? 10 : 0,
+        image: p.images[0]?.url || '',
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
+      })),
+    [catalogueProducts]
+  );
+
+  const getPriceLabel = React.useCallback(
+    (productId: string): string | undefined => {
+      const item = catalogueProducts.find((p) => p.id === productId);
+      if (!item || item.variants.length === 0) return 'Unavailable';
+      if (item.variants.length > 1) return 'View options';
+      return undefined;
+    },
+    [catalogueProducts]
+  );
 
   const queryParam = searchParams.get('q') || '';
   const sortParam = searchParams.get('sort') || 'featured';
@@ -335,7 +389,15 @@ export const CategoryPage: React.FC = () => {
       </div>
 
       {/* Product Grid / List */}
-      {categoryProducts.length === 0 ? (
+      {catalogueLoading ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-72 w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : catalogueError ? (
+        <ErrorState message={catalogueError} onRetry={retryCatalogue} />
+      ) : categoryProducts.length === 0 ? (
         <div className="py-12 bg-white/70 rounded-2xl border border-line/70">
           <EmptyState
             title="No produce currently matches these filters"
@@ -347,19 +409,19 @@ export const CategoryPage: React.FC = () => {
       ) : layout === 'list' ? (
         <div className="space-y-4">
           {categoryProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="list" />
+            <ProductCard key={p.id} product={p} layout="list" priceLabel={getPriceLabel(p.id)} />
           ))}
         </div>
       ) : layout === 'compact' ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
           {categoryProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="compact" />
+            <ProductCard key={p.id} product={p} layout="compact" priceLabel={getPriceLabel(p.id)} />
           ))}
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
           {categoryProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="grid" />
+            <ProductCard key={p.id} product={p} layout="grid" priceLabel={getPriceLabel(p.id)} />
           ))}
         </div>
       )}

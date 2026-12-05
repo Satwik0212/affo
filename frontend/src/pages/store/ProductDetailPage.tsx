@@ -1,6 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { catalogueApi } from '../../lib/api/catalogue';
+import { ApiClientError } from '../../lib/api/client';
+import type { CatalogueProduct } from '../../lib/api/types';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { ProductCard } from '../../components/storefront/ProductCard';
 import { QuantityStepper } from '../../components/ui/QuantityStepper';
 import { Button } from '../../components/ui/Button';
@@ -24,17 +29,78 @@ import {
 export const ProductDetailPage: React.FC = () => {
   const { productId } = useParams<{ productId: string }>();
   const navigate = useNavigate();
-  const { getProductById, getCategoryById, activeProducts, addToCart } = useAppStore();
+  const { getCategoryById, activeProducts, addToCart } = useAppStore();
   const toast = useToast();
 
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'desc' | 'details' | 'reviews'>('desc');
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [isZoomModalOpen, setIsZoomModalOpen] = useState(false);
+  const [apiProduct, setApiProduct] = useState<CatalogueProduct | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
-  const product = getProductById(productId || '');
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      if (!productId) {
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setNotFound(false);
+      setError(null);
+      try {
+        const res = await catalogueApi.getProductById(productId);
+        if (!cancelled) {
+          setApiProduct(res);
+          const firstAvail = res.variants.find((v) => v.available) ?? res.variants[0];
+          setSelectedVariantId(firstAvail?.id ?? null);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 404) {
+            setNotFound(true);
+          } else {
+            setError(err instanceof Error ? err.message : 'Failed to load product');
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [productId, retryTick]);
 
-  if (!product) {
+  if (loading) {
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 py-12">
+        <Skeleton className="h-96 w-full rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 py-20">
+        <ErrorState
+          message={error}
+          onRetry={() => setRetryTick((t) => t + 1)}
+        />
+      </div>
+    );
+  }
+
+  if (notFound || !apiProduct) {
     return (
       <div className="max-w-[1280px] mx-auto px-4 py-20 text-center">
         <EmptyState
@@ -46,6 +112,29 @@ export const ProductDetailPage: React.FC = () => {
       </div>
     );
   }
+
+  const selectedVariant =
+    apiProduct.variants.find((v) => v.id === selectedVariantId) ??
+    apiProduct.variants[0];
+
+  const product = {
+    id: apiProduct.id,
+    name: apiProduct.name,
+    slug: apiProduct.slug,
+    categoryId: apiProduct.category.id,
+    description: apiProduct.description,
+    price: (selectedVariant?.price.amount_minor ?? 0) / 100,
+    compareAtPrice: undefined as number | undefined,
+    unitLabel: selectedVariant?.unit || selectedVariant?.label || '',
+    stockQuantity: selectedVariant?.available ? 10 : 0,
+    image: apiProduct.images[0]?.url || '',
+    sku: selectedVariant?.sku || apiProduct.id,
+    isFeatured: false,
+    isOrganicCertified: true,
+    origin: '',
+    shelfLife: '',
+    storageTip: '',
+  };
 
   const category = getCategoryById(product.categoryId);
   const isOutOfStock = product.stockQuantity <= 0;
