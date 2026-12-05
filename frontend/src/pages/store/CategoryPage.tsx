@@ -66,7 +66,7 @@ export const CategoryPage: React.FC = () => {
         description: p.description,
         price: (p.variants[0]?.price.amount_minor ?? 0) / 100,
         unitLabel: p.variants[0]?.unit || p.variants[0]?.label || '',
-        stockQuantity: p.variants.some((v) => v.available) ? 10 : 0,
+        stockQuantity: p.variants.some((v) => v.available) ? 999 : 0,
         image: p.images[0]?.url || '',
         isActive: true,
         createdAt: '',
