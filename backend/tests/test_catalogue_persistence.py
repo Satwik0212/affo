@@ -139,8 +139,21 @@ def _create_variant(
 
 
 def test_orm_metadata_scope_and_no_deferred_columns() -> None:
-    expected_tables = {"categories", "products", "product_variants", "product_media"}
-    assert set(Base.metadata.tables.keys()) == expected_tables
+    catalogue_tables = {"categories", "products", "product_variants", "product_media"}
+    assert catalogue_tables.issubset(Base.metadata.tables.keys())
+    for deferred_table in (
+        "otp_challenges",
+        "delivery_zones",
+        "delivery_slots",
+        "carts",
+        "inventory",
+        "orders",
+        "payments",
+        "wallet",
+        "referrals",
+        "audit_events",
+    ):
+        assert deferred_table not in Base.metadata.tables
 
     products_cols = set(Product.__table__.columns.keys())
     variants_cols = set(ProductVariant.__table__.columns.keys())
@@ -213,7 +226,8 @@ def test_orm_naming_conventions_explicit_indexes_and_identifier_lengths() -> Non
         },
     }
 
-    for table_name, table in Base.metadata.tables.items():
+    for table_name in expected_pks:
+        table = Base.metadata.tables[table_name]
         pks = [c.name for c in table.constraints if isinstance(c, PrimaryKeyConstraint)]
         fks = {c.name for c in table.constraints if isinstance(c, ForeignKeyConstraint)}
         uqs = {c.name for c in table.constraints if isinstance(c, UniqueConstraint)}

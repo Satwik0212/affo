@@ -1,4 +1,4 @@
-"""Alembic configuration, target-separation safety, and S2 migration lifecycle tests."""
+"""Alembic configuration, target-separation safety, and S2/S3 migration lifecycle tests."""
 
 from pathlib import Path
 
@@ -15,6 +15,19 @@ from app.core.config import Settings, get_settings
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 ALEMBIC_INI = BACKEND_DIR / "alembic.ini"
 CATALOGUE_TABLES = {"categories", "products", "product_variants", "product_media"}
+IDENTITY_TABLES = {"users", "addresses", "user_sessions", "deletion_requests"}
+DEFERRED_TABLES = {
+    "otp_challenges",
+    "delivery_zones",
+    "delivery_slots",
+    "carts",
+    "inventory",
+    "orders",
+    "payments",
+    "wallet",
+    "referrals",
+    "audit_events",
+}
 
 
 def _normalize_target(raw_url: str) -> tuple[str, int, str]:
@@ -46,14 +59,18 @@ def _make_alembic_config(db_url: str | None = None) -> Config:
     return cfg
 
 
-def test_alembic_has_single_catalogue_head() -> None:
+def test_alembic_has_single_identity_head() -> None:
     cfg = _make_alembic_config()
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0002_catalogue_schema"]
+    assert script.get_heads() == ["0003_identity_schema"]
 
-    head_revision = script.get_revision("0002_catalogue_schema")
-    assert head_revision is not None
-    assert head_revision.down_revision == "0001_baseline"
+    identity_revision = script.get_revision("0003_identity_schema")
+    assert identity_revision is not None
+    assert identity_revision.down_revision == "0002_catalogue_schema"
+
+    catalogue_revision = script.get_revision("0002_catalogue_schema")
+    assert catalogue_revision is not None
+    assert catalogue_revision.down_revision == "0001_baseline"
 
     baseline_revision = script.get_revision("0001_baseline")
     assert baseline_revision is not None
@@ -124,7 +141,9 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
                     text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
             assert baseline_version == "0001_baseline"
-            assert CATALOGUE_TABLES.isdisjoint(set(inspect(engine).get_table_names()))
+            baseline_tables = set(inspect(engine).get_table_names())
+            assert CATALOGUE_TABLES.isdisjoint(baseline_tables)
+            assert IDENTITY_TABLES.isdisjoint(baseline_tables)
 
             command.upgrade(cfg, "0002_catalogue_schema")
 
@@ -137,6 +156,7 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             inspector = inspect(engine)
             table_names = set(inspector.get_table_names())
             assert CATALOGUE_TABLES.issubset(table_names)
+            assert IDENTITY_TABLES.isdisjoint(table_names)
 
             expected_columns = {
                 "categories": {
@@ -319,13 +339,222 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
             assert CATALOGUE_TABLES.isdisjoint(set(inspect(engine).get_table_names()))
             assert remaining_indexes == []
 
+            command.upgrade(cfg, "0002_catalogue_schema")
+            command.upgrade(cfg, "0003_identity_schema")
+
+            with engine.connect() as conn:
+                s3_version = conn.execute(
+                    text("SELECT version_num FROM alembic_version")
+                ).scalar_one()
+            assert s3_version == "0003_identity_schema"
+
+            s3_inspector = inspect(engine)
+            s3_table_names = set(s3_inspector.get_table_names())
+            assert (CATALOGUE_TABLES | IDENTITY_TABLES).issubset(s3_table_names)
+            assert DEFERRED_TABLES.isdisjoint(s3_table_names)
+
+            expected_identity_columns = {
+                "users": {
+                    "id",
+                    "name",
+                    "phone",
+                    "email",
+                    "password_hash",
+                    "role",
+                    "status",
+                    "phone_verified_at",
+                    "email_verified_at",
+                    "created_at",
+                    "updated_at",
+                },
+                "addresses": {
+                    "id",
+                    "user_id",
+                    "recipient_name",
+                    "phone",
+                    "line1",
+                    "locality",
+                    "city",
+                    "pincode",
+                    "delivery_note",
+                    "is_default",
+                    "created_at",
+                    "updated_at",
+                },
+                "user_sessions": {
+                    "id",
+                    "user_id",
+                    "token_hash",
+                    "expires_at",
+                    "revoked_at",
+                    "created_at",
+                },
+                "deletion_requests": {
+                    "id",
+                    "user_id",
+                    "status",
+                    "submitted_at",
+                    "resolved_at",
+                },
+            }
+            for table_name, cols in expected_identity_columns.items():
+                actual_cols = {col["name"] for col in s3_inspector.get_columns(table_name)}
+                assert actual_cols == cols
+
+            with engine.connect() as conn:
+                s3_constraint_rows = conn.execute(
+                    text(
+                        """
+                        SELECT c.relname AS table_name,
+                               con.conname AS constraint_name,
+                               con.contype AS constraint_type,
+                               con.confdeltype AS fk_delete_action
+                        FROM pg_constraint con
+                        JOIN pg_class c ON c.oid = con.conrelid
+                        JOIN pg_namespace n ON n.oid = c.relnamespace
+                        WHERE n.nspname = current_schema()
+                          AND c.relname = ANY(:tables)
+                          AND con.contype IN ('p', 'u', 'f', 'c')
+                        """
+                    ),
+                    {"tables": sorted(IDENTITY_TABLES)},
+                ).mappings()
+                identity_constraints: dict[str, dict[str, tuple[str, str | None]]] = {}
+                for row in s3_constraint_rows:
+                    ctype = row["constraint_type"]
+                    if isinstance(ctype, bytes):
+                        ctype = ctype.decode()
+                    del_action = row["fk_delete_action"]
+                    if isinstance(del_action, bytes):
+                        del_action = del_action.decode()
+                    normalized_del = del_action if ctype == "f" else None
+                    identity_constraints.setdefault(row["table_name"], {})[
+                        row["constraint_name"]
+                    ] = (ctype, normalized_del)
+
+                s3_index_rows = conn.execute(
+                    text(
+                        """
+                        SELECT tablename, indexname, indexdef
+                        FROM pg_indexes
+                        WHERE schemaname = current_schema()
+                          AND tablename = ANY(:tables)
+                        """
+                    ),
+                    {"tables": sorted(IDENTITY_TABLES)},
+                ).mappings()
+                identity_indexes: dict[str, dict[str, str]] = {}
+                for row in s3_index_rows:
+                    identity_indexes.setdefault(row["tablename"], {})[row["indexname"]] = row[
+                        "indexdef"
+                    ]
+
+            assert identity_constraints["users"] == {
+                "pk_users": ("p", None),
+                "uq_users_phone": ("u", None),
+                "ck_users_name_non_empty": ("c", None),
+                "ck_users_phone_non_empty": ("c", None),
+                "ck_users_password_hash_non_empty": ("c", None),
+                "ck_users_role_valid": ("c", None),
+                "ck_users_status_valid": ("c", None),
+            }
+            assert identity_constraints["addresses"] == {
+                "pk_addresses": ("p", None),
+                "fk_addresses_user_id_users": ("f", "c"),
+                "ck_addresses_recipient_name_non_empty": ("c", None),
+                "ck_addresses_phone_non_empty": ("c", None),
+                "ck_addresses_line1_non_empty": ("c", None),
+                "ck_addresses_locality_non_empty": ("c", None),
+                "ck_addresses_city_non_empty": ("c", None),
+                "ck_addresses_pincode_six_digits": ("c", None),
+            }
+            assert identity_constraints["user_sessions"] == {
+                "pk_user_sessions": ("p", None),
+                "uq_user_sessions_token_hash": ("u", None),
+                "fk_user_sessions_user_id_users": ("f", "c"),
+                "ck_user_sessions_token_hash_non_empty": ("c", None),
+            }
+            assert identity_constraints["deletion_requests"] == {
+                "pk_deletion_requests": ("p", None),
+                "fk_deletion_requests_user_id_users": ("f", "r"),
+                "ck_deletion_requests_status_valid": ("c", None),
+            }
+
+            assert {"uq_users_email_lower", "ix_users_role_status"}.issubset(
+                identity_indexes["users"].keys()
+            )
+            assert {"ix_addresses_user_id", "uq_addresses_default_per_user"}.issubset(
+                identity_indexes["addresses"].keys()
+            )
+            assert {"ix_user_sessions_user_id_expires_at"}.issubset(
+                identity_indexes["user_sessions"].keys()
+            )
+            assert {"uq_deletion_requests_pending_per_user"}.issubset(
+                identity_indexes["deletion_requests"].keys()
+            )
+
+            email_idx_def = identity_indexes["users"]["uq_users_email_lower"].lower()
+            assert "create unique index" in email_idx_def
+            assert "lower(" in email_idx_def
+            assert "email" in email_idx_def
+            assert "where (email is not null)" in email_idx_def
+
+            default_addr_idx_def = identity_indexes["addresses"][
+                "uq_addresses_default_per_user"
+            ].lower()
+            assert "create unique index" in default_addr_idx_def
+            assert "where (is_default = true)" in default_addr_idx_def
+
+            pending_del_idx_def = identity_indexes["deletion_requests"][
+                "uq_deletion_requests_pending_per_user"
+            ].lower()
+            assert "create unique index" in pending_del_idx_def
+            assert "where" in pending_del_idx_def
+            assert "status" in pending_del_idx_def
+            assert "'pending'" in pending_del_idx_def
+
+            command.downgrade(cfg, "0002_catalogue_schema")
+
+            expected_s3_index_names = [
+                "uq_users_email_lower",
+                "ix_users_role_status",
+                "ix_addresses_user_id",
+                "uq_addresses_default_per_user",
+                "ix_user_sessions_user_id_expires_at",
+                "uq_deletion_requests_pending_per_user",
+            ]
+            with engine.connect() as conn:
+                downgraded_s3_version = conn.execute(
+                    text("SELECT version_num FROM alembic_version")
+                ).scalar_one()
+                remaining_s3_indexes = conn.execute(
+                    text(
+                        """
+                        SELECT indexname
+                        FROM pg_indexes
+                        WHERE schemaname = current_schema()
+                          AND (tablename = ANY(:tables) OR indexname = ANY(:index_names))
+                        """
+                    ),
+                    {
+                        "tables": sorted(IDENTITY_TABLES),
+                        "index_names": expected_s3_index_names,
+                    },
+                ).scalars().all()
+            assert downgraded_s3_version == "0002_catalogue_schema"
+            post_s3_downgrade_tables = set(inspect(engine).get_table_names())
+            assert IDENTITY_TABLES.isdisjoint(post_s3_downgrade_tables)
+            assert CATALOGUE_TABLES.issubset(post_s3_downgrade_tables)
+            assert remaining_s3_indexes == []
+
             command.upgrade(cfg, "head")
             with engine.connect() as conn:
                 reupgraded_version = conn.execute(
                     text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
-            assert reupgraded_version == "0002_catalogue_schema"
-            assert CATALOGUE_TABLES.issubset(set(inspect(engine).get_table_names()))
+            assert reupgraded_version == "0003_identity_schema"
+            final_tables = set(inspect(engine).get_table_names())
+            assert (CATALOGUE_TABLES | IDENTITY_TABLES).issubset(final_tables)
         finally:
             command.upgrade(cfg, "head")
     finally:
