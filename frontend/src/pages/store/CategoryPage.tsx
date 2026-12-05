@@ -4,7 +4,7 @@ import { useCatalogueData } from '../../lib/api/useCatalogueData';
 import type { CatalogueProduct } from '../../lib/api/types';
 import type { Product, Category } from '../../types';
 import { ErrorState } from '../../components/ui/ErrorState';
-import { Skeleton } from '../../components/ui/Skeleton';
+import { GridSkeleton } from '../../components/ui/Skeleton';
 import { ProductCard } from '../../components/storefront/ProductCard';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Drawer } from '../../components/ui/Drawer';
@@ -390,11 +390,7 @@ export const CategoryPage: React.FC = () => {
 
       {/* Product Grid / List */}
       {catalogueLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-72 w-full rounded-2xl" />
-          ))}
-        </div>
+        <GridSkeleton count={8} />
       ) : catalogueError ? (
         <ErrorState message={catalogueError} onRetry={retryCatalogue} />
       ) : categoryProducts.length === 0 ? (

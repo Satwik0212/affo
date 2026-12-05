@@ -18,6 +18,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
 }) => {
   return (
     <div
+      role="alert"
       className={cn(
         'flex flex-col items-center justify-center p-8 text-center rounded-card bg-red-50/50 border border-brand-red/20 my-4',
         className

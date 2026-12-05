@@ -8,6 +8,7 @@ export interface SkeletonProps {
 export const Skeleton: React.FC<SkeletonProps> = ({ className }) => {
   return (
     <div
+      aria-hidden="true"
       className={cn(
         'relative overflow-hidden rounded-xl bg-mint/55 before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_1.6s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/70 before:to-transparent',
         className
@@ -49,7 +50,12 @@ export const TableRowSkeleton: React.FC<{ columns?: number }> = ({ columns = 6 }
 
 export const GridSkeleton: React.FC<{ count?: number }> = ({ count = 6 }) => {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading products"
+      className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"
+    >
       {Array.from({ length: count }).map((_, idx) => (
         <ProductCardSkeleton key={idx} />
       ))}
