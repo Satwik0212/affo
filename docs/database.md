@@ -1,23 +1,28 @@
-# Annapurna Farm Fresh & Organics — S2 Catalogue Database Reference
+# Annapurna Farm Fresh & Organics — Database Reference (S2 Catalogue & S3 Identity)
 
-**Scope:** S2 PostgreSQL and SQLAlchemy Catalogue Persistence Foundation (`categories`, `products`, `product_variants`, `product_media`).  
-**Status:** Reflects delivered S2 ORM models and Alembic migration `0002_catalogue_schema`. Unimplemented future-phase domains (inventory, identity/customers, carts, orders, payments, wallet, referrals, reviews, audit) are intentionally excluded and not yet created.
+**Scope:** S2 PostgreSQL and SQLAlchemy Catalogue Persistence Foundation (`categories`, `products`, `product_variants`, `product_media`) and S3 Identity & Customer Persistence Foundation (`users`, `addresses`, `user_sessions`, `deletion_requests`).
+
+**Status:** Reflects delivered S2 ORM models and Alembic migration `0002_catalogue_schema`, plus S3 ORM models and Alembic migration `0003_identity_schema`. Deferred domains (`otp_challenges`, `delivery_zones`, `delivery_slots`, `carts`, `inventory`, `orders`, `payments`, `wallet`, `referrals`, `audit_events`, and backend API routes) are intentionally excluded and not yet created.
 
 ---
 
 ## 1. Sources Verified & Missing Referenced Documents
 
 ### Sources present and verified in repository
-- `docs/satwik_rules.md` — Satwik role lane, S2 scope/boundaries, commit/PR naming (`feat(catalogue): add PostgreSQL catalogue schema`).
-- `docs/backend_frontend_coordination_guide.md` — Frontend/backend integration contracts (§3–§8), money minor units, and public vs. admin DTO mismatches.
+- `docs/satwik_rules.md` — Satwik role lane, S2/S3 scope and boundaries, commit/PR naming (`feat(catalogue): add PostgreSQL catalogue schema`, `feat(identity): add customer and address persistence`).
+- `docs/backend_frontend_coordination_guide.md` — Frontend/backend integration contracts (§3–§8), money minor units, auth/cookie transport blockers, and public vs. admin DTO mismatches.
 - `docs/features_implementation.md` — Catalogue feature specifications (`F01`–`F05`), visibility/filter expectations, and media/video rules.
 - `docs/concept_note_prd.md` — Product principles, server-authoritative pricing, and domain boundaries.
 - `docs/architecture.md` — Layered backend boundaries and PostgreSQL persistence principles (§4, §6).
 - `docs/Production Project.md` — Database scalability and security baselines (§3.4, §4.5).
 - `frontend/src/lib/api/types.ts` — `CatalogueCategory`, `CatalogueProductVariant`, `CatalogueProduct`, and `Money` DTOs.
 - `frontend/src/lib/api/catalogue.ts` — `CatalogueQueryParams` and `AdminProductPayload` contracts.
+- `frontend/src/lib/api/auth.ts` — `AuthCustomer`, `RegisterRequest`, `LoginRequest`, and `DeletionRequestResponse` DTOs.
+- `frontend/src/lib/api/client.ts` — Fetch wrapper currently omitting `credentials: 'include'`.
 - `backend/app/db/base.py` — `Base` declarative class and `NAMING_CONVENTION`.
 - `backend/migrations/versions/20261205_0001_baseline.py` — S1 baseline revision (`0001_baseline`).
+- `backend/migrations/versions/20261205_0002_catalogue_schema.py` — S2 catalogue revision (`0002_catalogue_schema`).
+- `backend/migrations/versions/20261205_0003_identity_schema.py` — S3 identity revision (`0003_identity_schema`).
 
 ### Referenced documents absent from repository
 - `docs/API contracts.md` (referenced in `docs/architecture.md`) — substituted by `docs/backend_frontend_coordination_guide.md` §3–§8 and `frontend/src/lib/api/*.ts`.
@@ -40,6 +45,9 @@ Defined in `backend/app/db/base.py`:
   - `ix`: `ix_%(table_name)s_%(column_0_N_name)s`
 - **Primary keys & foreign keys:** Native PostgreSQL `UUID` via `Uuid(as_uuid=True)` with client-side `default=uuid.uuid4`.
 - **Timestamps:** Timezone-aware UTC `TIMESTAMPTZ` (`DateTime(timezone=True)`) with `server_default=func.now()`, and `onupdate=lambda: datetime.now(UTC)` on mutable tables.
+- **Regex & domain check constraints:** Non-empty non-whitespace strings use PostgreSQL POSIX regex `~ '\S'`; enum-like string columns use `IN (...)` checks; Indian postal codes use `^[0-9]{6}$`.
+- **Partial & functional unique indexes:** Enforced via `Index(..., unique=True, postgresql_where=text(...))` (e.g., `uq_product_media_primary_per_product`, `uq_users_email_lower`, `uq_addresses_default_per_user`, `uq_deletion_requests_pending_per_user`).
+- **PostgreSQL identifier length limit:** Every `pk_*`, `fk_*`, `uq_*`, `ck_*`, and `ix_*` identifier is kept `<= 63` characters.
 - **Money representation:** Integer minor units (`price_minor >= 0`, e.g., INR paise) paired with 3-letter uppercase ISO-4217 `currency` (`'INR'` default). No binary floating-point columns are used.
 
 ---
@@ -50,10 +58,13 @@ Defined in `backend/app/db/base.py`:
 |---|---|---|---|
 | `0001_baseline` | `None` | `backend/migrations/versions/20261205_0001_baseline.py` | S1 baseline head without domain tables |
 | `0002_catalogue_schema` | `0001_baseline` | `backend/migrations/versions/20261205_0002_catalogue_schema.py` | Creates `categories`, `products`, `product_variants`, `product_media` and all constraints/indexes |
+| `0003_identity_schema` | `0002_catalogue_schema` | `backend/migrations/versions/20261205_0003_identity_schema.py` | Creates `users`, `addresses`, `user_sessions`, `deletion_requests` and all constraints/indexes |
 
-- **Upgrade (`0001_baseline` → `0002_catalogue_schema`):** Creates tables in dependency order (`categories` → `products` → `product_variants` → `product_media`) with explicit `pk_*`, `fk_*`, `uq_*`, `ck_*`, `ix_*`, and partial unique index `uq_product_media_primary_per_product`.
-- **Downgrade (`0002_catalogue_schema` → `0001_baseline`):** Drops indexes and tables in strict reverse dependency order (`product_media` → `product_variants` → `products` → `categories`).
-- **Single-head invariant:** `alembic heads` reports only `0002_catalogue_schema (head)`.
+- **S2 Upgrade (`0001_baseline` → `0002_catalogue_schema`):** Creates tables in dependency order (`categories` → `products` → `product_variants` → `product_media`) with explicit `pk_*`, `fk_*`, `uq_*`, `ck_*`, `ix_*`, and partial unique index `uq_product_media_primary_per_product`.
+- **S2 Downgrade (`0002_catalogue_schema` → `0001_baseline`):** Drops indexes and tables in strict reverse dependency order (`product_media` → `product_variants` → `products` → `categories`).
+- **S3 Upgrade (`0002_catalogue_schema` → `0003_identity_schema`):** Creates tables in dependency order (`users` → `addresses` → `user_sessions` → `deletion_requests`) with explicit `pk_*`, `fk_*`, `uq_*`, `ck_*`, `ix_*`, and partial/functional unique indexes (`uq_users_email_lower`, `uq_addresses_default_per_user`, `uq_deletion_requests_pending_per_user`).
+- **S3 Downgrade (`0003_identity_schema` → `0002_catalogue_schema`):** Drops explicit indexes (`uq_deletion_requests_pending_per_user`, `ix_user_sessions_user_id_expires_at`, `uq_addresses_default_per_user`, `ix_addresses_user_id`, `ix_users_role_status`, `uq_users_email_lower`) and tables in strict reverse dependency order (`deletion_requests` → `user_sessions` → `addresses` → `users`), leaving S2 catalogue tables intact.
+- **Single-head invariant:** `alembic heads` reports only `0003_identity_schema (head)`.
 
 ---
 
@@ -176,9 +187,118 @@ Defined in `backend/app/db/base.py`:
 
 ---
 
-## 5. Public vs. Private Field Mapping
+## 5. S3 Schema Reference
 
-Mapping from S2 database tables to public DTOs declared in `frontend/src/lib/api/types.ts`:
+All S3 identifiers are at most 37 characters (`ck_addresses_recipient_name_non_empty`, `ck_user_sessions_token_hash_non_empty`, `uq_deletion_requests_pending_per_user`), well under PostgreSQL's 63-byte limit.
+
+### 5.1 `users` (`backend/app/models/user.py` → `User`)
+
+| Column | ORM / SQL Type | Nullable | Default / Server Default | Notes / Constraints |
+|---|---|---|---|---|
+| `id` | `Uuid(as_uuid=True)` / `UUID` | `False` | `default=uuid.uuid4` | `pk_users` |
+| `name` | `String(120)` / `VARCHAR(120)` | `False` | — | `ck_users_name_non_empty` |
+| `phone` | `String(20)` / `VARCHAR(20)` | `False` | — | `uq_users_phone`, `ck_users_phone_non_empty` |
+| `email` | `String(255)` / `VARCHAR(255)` | `True` | `None` | Case-insensitive uniqueness via `uq_users_email_lower` |
+| `password_hash` | `String(255)` / `VARCHAR(255)` | `False` | — | `ck_users_password_hash_non_empty` |
+| `role` | `String(32)` / `VARCHAR(32)` | `False` | `default="customer"`, `server_default=text("'customer'")` | `ck_users_role_valid` |
+| `status` | `String(32)` / `VARCHAR(32)` | `False` | `default="active"`, `server_default=text("'active'")` | `ck_users_status_valid` |
+| `phone_verified_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `True` | `None` | Optional verification timestamp |
+| `email_verified_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `True` | `None` | Optional verification timestamp |
+| `created_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()` | — |
+| `updated_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()`, `onupdate=lambda: datetime.now(UTC)` | — |
+
+- **Constraints:**
+  - `pk_users`: `PRIMARY KEY (id)`
+  - `uq_users_phone`: `UNIQUE (phone)`
+  - `ck_users_name_non_empty`: `name ~ '\S'`
+  - `ck_users_phone_non_empty`: `phone ~ '\S'`
+  - `ck_users_password_hash_non_empty`: `password_hash ~ '\S'`
+  - `ck_users_role_valid`: `role IN ('customer', 'admin')`
+  - `ck_users_status_valid`: `status IN ('active', 'suspended', 'pending_deletion', 'deleted')`
+- **Indexes:**
+  - `uq_users_email_lower`: Partial functional unique index `UNIQUE (lower(email)) WHERE email IS NOT NULL` (enforces case-insensitive email uniqueness while permitting multiple users with `email IS NULL`)
+  - `ix_users_role_status` on `(role, status)`
+- **Delete Behavior & Relationships:**
+  - `User.addresses` (`ON DELETE CASCADE`) and `User.sessions` (`ON DELETE CASCADE`) use `cascade="all, delete-orphan", passive_deletes=True`.
+  - `User.deletion_requests` (`ON DELETE RESTRICT`) uses `passive_deletes="all"` so SQLAlchemy delegates enforcement to PostgreSQL rather than issuing `SET NULL` or cascading deletes.
+
+### 5.2 `addresses` (`backend/app/models/address.py` → `Address`)
+
+| Column | ORM / SQL Type | Nullable | Default / Server Default | Notes / Constraints |
+|---|---|---|---|---|
+| `id` | `Uuid(as_uuid=True)` / `UUID` | `False` | `default=uuid.uuid4` | `pk_addresses` |
+| `user_id` | `Uuid(as_uuid=True)` / `UUID` | `False` | — | `fk_addresses_user_id_users` (`users.id`, `ON DELETE CASCADE`) |
+| `recipient_name` | `String(120)` / `VARCHAR(120)` | `False` | — | `ck_addresses_recipient_name_non_empty` |
+| `phone` | `String(20)` / `VARCHAR(20)` | `False` | — | `ck_addresses_phone_non_empty` |
+| `line1` | `String(255)` / `VARCHAR(255)` | `False` | — | `ck_addresses_line1_non_empty` |
+| `locality` | `String(120)` / `VARCHAR(120)` | `False` | — | `ck_addresses_locality_non_empty` |
+| `city` | `String(120)` / `VARCHAR(120)` | `False` | — | `ck_addresses_city_non_empty` |
+| `pincode` | `String(10)` / `VARCHAR(10)` | `False` | — | `ck_addresses_pincode_six_digits` (`^[0-9]{6}$`) |
+| `delivery_note` | `String(500)` / `VARCHAR(500)` | `True` | `None` | Optional delivery instructions |
+| `is_default` | `Boolean` / `BOOLEAN` | `False` | `default=False`, `server_default=false()` | At most one `true` per `user_id` |
+| `created_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()` | — |
+| `updated_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()`, `onupdate=lambda: datetime.now(UTC)` | — |
+
+- **Constraints:**
+  - `pk_addresses`: `PRIMARY KEY (id)`
+  - `fk_addresses_user_id_users`: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+  - `ck_addresses_recipient_name_non_empty`: `recipient_name ~ '\S'`
+  - `ck_addresses_phone_non_empty`: `phone ~ '\S'`
+  - `ck_addresses_line1_non_empty`: `line1 ~ '\S'`
+  - `ck_addresses_locality_non_empty`: `locality ~ '\S'`
+  - `ck_addresses_city_non_empty`: `city ~ '\S'`
+  - `ck_addresses_pincode_six_digits`: `pincode ~ '^[0-9]{6}$'`
+- **Indexes:**
+  - `ix_addresses_user_id` on `(user_id)`
+  - `uq_addresses_default_per_user`: Partial unique index `UNIQUE (user_id) WHERE is_default = true` (at most one default address per user; multiple `is_default = false` addresses per user allowed)
+- **Delete Behavior:**
+  - Deleting a `users` row automatically cascades to delete its `addresses` rows (`ON DELETE CASCADE`).
+
+### 5.3 `user_sessions` (`backend/app/models/user_session.py` → `UserSession`)
+
+| Column | ORM / SQL Type | Nullable | Default / Server Default | Notes / Constraints |
+|---|---|---|---|---|
+| `id` | `Uuid(as_uuid=True)` / `UUID` | `False` | `default=uuid.uuid4` | `pk_user_sessions` |
+| `user_id` | `Uuid(as_uuid=True)` / `UUID` | `False` | — | `fk_user_sessions_user_id_users` (`users.id`, `ON DELETE CASCADE`) |
+| `token_hash` | `String(128)` / `VARCHAR(128)` | `False` | — | `uq_user_sessions_token_hash`, `ck_user_sessions_token_hash_non_empty` |
+| `expires_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | — | Explicit UTC expiry timestamp |
+| `revoked_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `True` | `None` | Null while active; set on logout/revocation |
+| `created_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()` | — |
+
+- **Constraints:**
+  - `pk_user_sessions`: `PRIMARY KEY (id)`
+  - `fk_user_sessions_user_id_users`: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+  - `uq_user_sessions_token_hash`: `UNIQUE (token_hash)`
+  - `ck_user_sessions_token_hash_non_empty`: `token_hash ~ '\S'`
+- **Indexes:**
+  - `ix_user_sessions_user_id_expires_at` on `(user_id, expires_at)`
+- **Delete Behavior:**
+  - Deleting a `users` row automatically cascades to delete its `user_sessions` rows (`ON DELETE CASCADE`).
+
+### 5.4 `deletion_requests` (`backend/app/models/deletion_request.py` → `DeletionRequest`)
+
+| Column | ORM / SQL Type | Nullable | Default / Server Default | Notes / Constraints |
+|---|---|---|---|---|
+| `id` | `Uuid(as_uuid=True)` / `UUID` | `False` | `default=uuid.uuid4` | `pk_deletion_requests` |
+| `user_id` | `Uuid(as_uuid=True)` / `UUID` | `False` | — | `fk_deletion_requests_user_id_users` (`users.id`, `ON DELETE RESTRICT`) |
+| `status` | `String(32)` / `VARCHAR(32)` | `False` | `default="pending"`, `server_default=text("'pending'")` | `ck_deletion_requests_status_valid` |
+| `submitted_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `False` | `server_default=func.now()` | Explicit or DB-defaulted UTC submission timestamp |
+| `resolved_at` | `DateTime(timezone=True)` / `TIMESTAMPTZ` | `True` | `None` | Set when transitioning out of `'pending'` |
+
+- **Constraints:**
+  - `pk_deletion_requests`: `PRIMARY KEY (id)`
+  - `fk_deletion_requests_user_id_users`: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT`
+  - `ck_deletion_requests_status_valid`: `status IN ('pending', 'approved', 'completed', 'rejected')`
+- **Indexes:**
+  - `uq_deletion_requests_pending_per_user`: Partial unique index `UNIQUE (user_id) WHERE status = 'pending'` (at most one active `'pending'` request per user, while allowing historical `'approved'`/`'completed'`/`'rejected'` records)
+- **Delete Behavior:**
+  - Deleting a `users` row with any `deletion_requests` row (pending or resolved) is blocked by `ON DELETE RESTRICT` so legal, audit, and future order/retention history cannot be silently destroyed.
+
+---
+
+## 6. Public vs. Private Field Mapping, Session Transport & Security
+
+### 6.1 S2 Catalogue DTO Mapping (`frontend/src/lib/api/types.ts`)
 
 | Public DTO / Field | Database Source | Visibility / Transformation Notes |
 |---|---|---|
@@ -201,20 +321,45 @@ Mapping from S2 database tables to public DTOs declared in `frontend/src/lib/api
 | `CatalogueProductVariant.price` | `product_variants.price_minor`, `currency` | Mapped to `Money { amount_minor, currency }` |
 | `CatalogueProductVariant.available` | Derived (`product_variants.is_active` + future S4 inventory) | S2 stores sellable `is_active`; real stock availability added in S4 |
 
-**Private / internal columns (never returned directly in public storefront DTOs):**
+**Private / internal S2 columns (never returned directly in public storefront DTOs):**
 - `categories.sort_order`, `categories.is_active`, `categories.created_at`, `categories.updated_at`
 - `products.status`, `products.is_featured`, `products.created_at`, `products.updated_at`
 - `product_variants.is_active` (mapped/combined into `available`), `product_variants.sort_order`, `product_variants.created_at`, `product_variants.updated_at`
 - `product_media.media_type`, `product_media.is_primary`, `product_media.sort_order`, `product_media.created_at`
 
+### 6.2 S3 Identity & Deletion DTO Mapping (`frontend/src/lib/api/auth.ts`)
+
+| Public DTO / Field | Database Source | Visibility / Transformation Notes |
+|---|---|---|
+| `AuthCustomer.id` | `users.id` | UUID serialized as string |
+| `AuthCustomer.name` | `users.name` | Public to authenticated owner |
+| `AuthCustomer.email` | `users.email` | Optional nullable string |
+| `AuthCustomer.phone` | `users.phone` | Public to authenticated owner |
+| `AuthCustomer.created_at` | `users.created_at` | ISO-8601 UTC timestamp string |
+| `DeletionRequestResponse.request_id` | `deletion_requests.id` | UUID serialized as string (`id` → `request_id`) |
+| `DeletionRequestResponse.status` | `deletion_requests.status` | Lifecycle status (`'pending'`, `'approved'`, `'completed'`, `'rejected'`) |
+| `DeletionRequestResponse.submitted_at` | `deletion_requests.submitted_at` | ISO-8601 UTC timestamp string |
+
+**Credential redaction & private S3 columns (NEVER returned in any API response):**
+- `users.password_hash` (adaptive password hash such as Argon2id) and `user_sessions.token_hash` (nor raw opaque session tokens) must **never** appear in API responses, logs, or error payloads.
+- Internal/privileged S3 columns (`users.role`, `users.status`, `users.phone_verified_at`, `users.email_verified_at`, `users.updated_at`, `user_sessions.*`, `deletion_requests.user_id`, `deletion_requests.resolved_at`) are never exposed directly in `AuthCustomer` or `DeletionRequestResponse`.
+- Profile updates (`PATCH /me`) must reject or ignore privileged fields such as `role` and `status`.
+
+### 6.3 Cookie-Based Session Transport, CORS & CSRF Coordination
+
+- **Cookie-based session transport:** Browser sessions use `HttpOnly`, `Secure`, `SameSite=Lax` cookies backed by `user_sessions`. PostgreSQL persists only `token_hash` (never raw opaque session tokens) alongside `expires_at` and `revoked_at`.
+- **Frontend/CORS/CSRF coordination requirement:** `frontend/src/lib/api/client.ts` currently calls `fetch(url, ...)` without `credentials: 'include'`. Before cookie-based auth endpoints (`POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /me`, `PATCH /me`, `POST /me/deletion-requests`) are integrated, the frontend client must add `credentials: 'include'` in coordination with backend CORS configuration using an explicit origin allowlist (never wildcard `*` when `allow_credentials=True`) and CSRF defense on state-changing requests.
+
 ---
 
-## 6. Unresolved Decisions Explicitly Deferred Beyond S2
+## 7. Deferred Domains & Unresolved Decisions
 
-1. **Admin flat payload vs. normalized variants (`AdminProductPayload`):** `frontend/src/lib/api/catalogue.ts` defines a flat single-unit admin payload (`unit`, `price_minor`), whereas the database and public DTO (`CatalogueProduct.variants[]`) are normalized multi-variant. S2 preserves the normalized schema; API/admin mapping or coordinated frontend update remains pending.
-2. **`compare_at_price_minor`:** Omitted from S2 (`product_variants`) because it is absent from `frontend/src/lib/api/types.ts` (`CatalogueProductVariant`) and `AdminProductPayload` (present only in demo-only `frontend/src/types/index.ts`). Revisit only if approved in the shared API contract.
-3. **Inventory & stock tracking (S4):** Stock quantities, reservations, and `inventory_movements` are excluded from S2 and deferred to S4.
-4. **Category hierarchy depth & ancestor visibility rules:** DB enforces non-self-parenting (`parent_id IS NULL OR parent_id <> id`) and allows arbitrary nesting. Multi-hop cycle detection, maximum category depth (if any), and whether an inactive ancestor category hides descendant categories/products are deferred to the future service/query layer.
-5. **Currency, tax/GST, and rounding rules:** `INR` is the default ISO-4217 currency; multi-currency support, GST slabs, and rounding policies remain pending business confirmation.
-6. **Media hosting & YouTube allowlisting:** Storage provider (bundled assets vs. Cloudflare R2 or another object store) and YouTube URL/ID allowlisting/sanitization rules remain pending.
-7. **Database roles, hosting, backups, and RPO/RTO (S7):** Runtime least-privilege DB role vs. isolated migrator role grants, production PostgreSQL hosting, backup retention, and RPO/RTO targets remain pending S7 / infrastructure decisions.
+1. **Explicitly deferred domains not created in S3:** `otp_challenges`, `delivery_zones`, `delivery_slots`, `carts`, `inventory`, `orders`, `payments`, `wallet`, `referrals`, `audit_events`, and backend API routes/Pydantic schemas are intentionally excluded from `0003_identity_schema` and remain uncreated until their respective phases are approved.
+2. **Phone/email verification & account deletion lifecycle:** Verification challenge flows (`otp_challenges`) and retention/anonymization steps after `deletion_requests` approval (`pending` → `approved` → `completed` / `rejected`) remain deferred pending product/legal approval.
+3. **Admin flat payload vs. normalized variants (`AdminProductPayload`):** `frontend/src/lib/api/catalogue.ts` defines a flat single-unit admin payload (`unit`, `price_minor`), whereas the database and public DTO (`CatalogueProduct.variants[]`) are normalized multi-variant. S2 preserves the normalized schema; API/admin mapping or coordinated frontend update remains pending.
+4. **`compare_at_price_minor`:** Omitted from S2 (`product_variants`) because it is absent from `frontend/src/lib/api/types.ts` (`CatalogueProductVariant`) and `AdminProductPayload` (present only in demo-only `frontend/src/types/index.ts`). Revisit only if approved in the shared API contract.
+5. **Inventory & stock tracking (S4):** Stock quantities, reservations, and `inventory_movements` are excluded from S2/S3 and deferred to S4.
+6. **Category hierarchy depth & ancestor visibility rules:** DB enforces non-self-parenting (`parent_id IS NULL OR parent_id <> id`) and allows arbitrary nesting. Multi-hop cycle detection, maximum category depth (if any), and whether an inactive ancestor category hides descendant categories/products are deferred to the future service/query layer.
+7. **Currency, tax/GST, and rounding rules:** `INR` is the default ISO-4217 currency; multi-currency support, GST slabs, and rounding policies remain pending business confirmation.
+8. **Media hosting & YouTube allowlisting:** Storage provider (bundled assets vs. Cloudflare R2 or another object store) and YouTube URL/ID allowlisting/sanitization rules remain pending.
+9. **Database roles, hosting, backups, and RPO/RTO (S7):** Runtime least-privilege DB role vs. isolated migrator role grants, production PostgreSQL hosting, backup retention, and RPO/RTO targets remain pending S7 / infrastructure decisions.
