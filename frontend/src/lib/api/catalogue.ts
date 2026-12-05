@@ -1,4 +1,4 @@
-import { apiClient, assertApiMode } from './client';
+import { apiClient, ApiClientError, assertApiMode } from './client';
 import { isDemoMode } from './config';
 import { demoAdapter } from './demoAdapter';
 import type {
@@ -34,14 +34,22 @@ export const catalogueApi = {
     return apiClient.get<PaginatedList<CatalogueCategory>>('/categories');
   },
 
-  getProducts(
+  async getProducts(
     params?: CatalogueQueryParams
   ): Promise<PaginatedList<CatalogueProduct>> {
     if (isDemoMode()) {
-      return demoAdapter.getProducts({
+      const res = await demoAdapter.getProducts({
         q: params?.q,
         category_id: params?.category_id,
       });
+      let items = res.items;
+      if (params?.available_only) {
+        items = items.filter((p) => p.variants.some((v) => v.available));
+      }
+      if (params?.limit && params.limit > 0) {
+        items = items.slice(0, params.limit);
+      }
+      return { items, next_cursor: res.next_cursor };
     }
     const qs = new URLSearchParams();
     if (params?.q) qs.set('q', params.q);
@@ -56,10 +64,17 @@ export const catalogueApi = {
     );
   },
 
-  async getProductById(id: string): Promise<CatalogueProduct | null> {
+  async getProductById(id: string): Promise<CatalogueProduct> {
     if (isDemoMode()) {
       const list = await demoAdapter.getProducts();
-      return list.items.find((p) => p.id === id) ?? null;
+      const found = list.items.find((p) => p.id === id);
+      if (!found) {
+        throw new ApiClientError(404, {
+          code: 'not_found',
+          message: `Product ${id} not found`,
+        });
+      }
+      return found;
     }
     return apiClient.get<CatalogueProduct>(`/products/${encodeURIComponent(id)}`);
   },
