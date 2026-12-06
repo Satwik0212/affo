@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Product } from '../../types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { isDemoMode } from '../../lib/api/config';
+import { ApiClientError } from '../../lib/api/client';
+import { ordersApi } from '../../lib/api/orders';
 import { formatCurrency } from '../../lib/utils';
 import { QuantityStepper } from '../ui/QuantityStepper';
 import { Button } from '../ui/Button';
@@ -26,6 +28,7 @@ export interface ProductCardProps {
   isAvailable?: boolean;
   categoryName?: string;
   hasMultipleVariants?: boolean;
+  singleVariantId?: string;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
@@ -37,6 +40,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   isAvailable,
   categoryName,
   hasMultipleVariants,
+  singleVariantId,
 }) => {
   const navigate = useNavigate();
   const { cart, addToCart, updateCartQty, removeFromCart, getCategoryById } = useAppStore();
@@ -45,14 +49,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
   const [isTouchedExpanded, setIsTouchedExpanded] = useState(false);
   const [justAddedPulse, setJustAddedPulse] = useState(false);
+  const [apiAdding, setApiAdding] = useState(false);
 
   const requiresVariantSelection =
     Boolean(hasMultipleVariants) || priceLabel === 'View options';
   const demoMode = isDemoMode();
-  const canQuickAdd = demoMode && !requiresVariantSelection;
+  const canQuickAdd =
+    !requiresVariantSelection && (demoMode || Boolean(singleVariantId));
 
   const cartItem = cart.find((i) => i.productId === product.id);
-  const cartQty = canQuickAdd ? (cartItem?.quantity || 0) : 0;
+  const cartQty = demoMode && canQuickAdd ? (cartItem?.quantity || 0) : 0;
   const isOutOfStock =
     isAvailable !== undefined ? !isAvailable : (product.stockQuantity ?? 0) <= 0;
   const isLowStock =
@@ -77,7 +83,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const imageUrl = getProductImageUrl(product.id, product.image);
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (isOutOfStock) return;
@@ -85,12 +91,30 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       navigate(`/product/${product.id}`);
       return;
     }
-    if (!demoMode) return;
-
-    addToCart(product.id, 1);
-    setJustAddedPulse(true);
-    setTimeout(() => setJustAddedPulse(false), 900);
-    toast.success('Added to basket', `${product.name} (${product.unitLabel})`);
+    if (demoMode) {
+      addToCart(product.id, 1);
+      setJustAddedPulse(true);
+      setTimeout(() => setJustAddedPulse(false), 900);
+      toast.success('Added to basket', `${product.name} (${product.unitLabel})`);
+      return;
+    }
+    if (!singleVariantId || apiAdding) return;
+    setApiAdding(true);
+    try {
+      await ordersApi.upsertCartItem(singleVariantId, 1);
+      setJustAddedPulse(true);
+      setTimeout(() => setJustAddedPulse(false), 900);
+      toast.success('Added to basket', `${product.name} (${product.unitLabel})`);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        toast.info('Sign in required', 'Please sign in to add items to your basket.');
+        navigate('/login');
+        return;
+      }
+      toast.error('Could not add item', err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setApiAdding(false);
+    }
   };
 
   const handleQtyChange = (newQty: number) => {
@@ -229,7 +253,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 >
                   View options
                 </Link>
-              ) : !demoMode ? (
+              ) : !demoMode && !singleVariantId ? (
                 <span
                   className="px-3 py-1.5 text-xs text-muted bg-cream rounded-lg border border-line select-none font-medium"
                   title="Live cart requires variant-aware cart integration"
@@ -361,7 +385,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 >
                   Options
                 </Link>
-              ) : !demoMode ? (
+              ) : !demoMode && !singleVariantId ? (
                 <span className="text-[10px] text-muted font-medium">Unavailable</span>
               ) : cartQty > 0 ? (
                 <QuantityStepper
@@ -529,7 +553,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               >
                 View options
               </Link>
-            ) : !demoMode ? (
+            ) : !demoMode && !singleVariantId ? (
               <span
                 className="px-3 py-1.5 text-xs text-muted font-medium bg-cream rounded-lg border border-line select-none"
                 title="Live cart requires variant-aware cart integration"
@@ -648,7 +672,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 >
                   View options
                 </Button>
-              ) : !demoMode ? (
+              ) : !demoMode && !singleVariantId ? (
                 <Button
                   variant="primary"
                   size="md"

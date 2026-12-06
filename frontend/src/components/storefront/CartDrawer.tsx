@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Drawer } from '../ui/Drawer';
 import { Button } from '../ui/Button';
+import { ErrorState } from '../ui/ErrorState';
 import { QuantityStepper } from '../ui/QuantityStepper';
 import { useAppStore } from '../../store/AppStoreContext';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
+import { ordersApi, type CartResponse } from '../../lib/api/orders';
 import { formatCurrency } from '../../lib/utils';
 import { pricingConfig } from '../../config/pricing';
 import { ShoppingBag, ArrowRight, Sparkles, AlertCircle } from 'lucide-react';
@@ -15,6 +19,7 @@ export interface CartDrawerProps {
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const {
     detailedCart,
@@ -26,6 +31,129 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
     updateCartQty,
     removeFromCart,
   } = useAppStore();
+
+  const [apiCart, setApiCart] = useState<CartResponse | null>(null);
+  const [apiLoading, setApiLoading] = useState(false);
+  const [apiUnauthorized, setApiUnauthorized] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+
+  useEffect(() => {
+    if (demoMode || !isOpen) return;
+    let cancelled = false;
+    async function load() {
+      setApiLoading(true);
+      setApiUnauthorized(false);
+      setApiError(null);
+      try {
+        const res = await ordersApi.getCart();
+        if (!cancelled) {
+          setApiCart(res);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            setApiUnauthorized(true);
+          } else {
+            setApiError(err instanceof Error ? err.message : 'Failed to load basket');
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setApiLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, isOpen, retryTick]);
+
+  const handleApiQtyChange = async (variantId: string, newQty: number) => {
+    try {
+      if (newQty <= 0) {
+        await ordersApi.removeCartItem(variantId);
+        setApiCart((prev) =>
+          prev ? { items: prev.items.filter((i) => i.variant_id !== variantId) } : prev
+        );
+      } else {
+        const updated = await ordersApi.upsertCartItem(variantId, newQty);
+        setApiCart(updated);
+      }
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        onClose();
+        navigate('/login');
+      }
+    }
+  };
+
+  if (!demoMode) {
+    const apiItems = apiCart?.items ?? [];
+    return (
+      <Drawer
+        isOpen={isOpen}
+        onClose={onClose}
+        title={
+          <div className="flex items-center gap-2">
+            <ShoppingBag className="w-5 h-5 text-primary" />
+            <span>Your Basket ({apiItems.length})</span>
+          </div>
+        }
+        subtitle="Server-persisted basket"
+        footer={
+          apiItems.length > 0 ? (
+            <div className="flex items-center gap-2 pt-1">
+              <Button variant="outline" size="md" onClick={() => { onClose(); navigate('/cart'); }} className="flex-1">
+                View Full Cart
+              </Button>
+              <Button variant="primary-red" size="md" onClick={() => { onClose(); navigate('/checkout'); }} className="flex-1" icon={<ArrowRight className="w-4 h-4" />}>
+                Checkout
+              </Button>
+            </div>
+          ) : null
+        }
+      >
+        {apiLoading ? (
+          <div className="py-12 text-center text-xs text-muted">Loading basket...</div>
+        ) : apiUnauthorized ? (
+          <div className="py-12 text-center space-y-3">
+            <p className="text-xs text-muted">Sign in to view your saved basket.</p>
+            <Button variant="primary" size="sm" onClick={() => { onClose(); navigate('/login'); }}>
+              Sign in
+            </Button>
+          </div>
+        ) : apiError ? (
+          <ErrorState message={apiError} onRetry={() => setRetryTick((t) => t + 1)} />
+        ) : apiItems.length === 0 ? (
+          <div className="py-12 text-center text-xs text-muted">Your basket is empty.</div>
+        ) : (
+          <div className="divide-y divide-border/60">
+            {apiItems.map((item) => (
+              <div key={item.variant_id} className="py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-mono font-semibold text-app-text truncate">{item.variant_id}</p>
+                  {item.display_price && (
+                    <p className="text-xs text-muted">
+                      {formatCurrency(item.display_price.amount_minor / 100)}
+                    </p>
+                  )}
+                </div>
+                <QuantityStepper
+                  quantity={item.quantity}
+                  min={0}
+                  showDeleteAtMin={true}
+                  onChange={(newQty) => handleApiQtyChange(item.variant_id, newQty)}
+                  size="sm"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </Drawer>
+    );
+  }
 
   const freeDeliveryThreshold = pricingConfig.freeDeliveryThreshold;
   const amountToFree = Math.max(0, freeDeliveryThreshold - cartSubtotal);

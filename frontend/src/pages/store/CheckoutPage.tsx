@@ -1,13 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppStore } from '../../store/AppStoreContext';
+import { apiClient, ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
+import { ordersApi, type QuoteResponse } from '../../lib/api/orders';
 import { Address, PaymentMethod } from '../../types';
 import { Button } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { Input } from '../../components/ui/Input';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { formatCurrency } from '../../lib/utils';
 import { pricingConfig } from '../../config/pricing';
@@ -43,6 +49,7 @@ const addressSchema = z.object({
 type AddressFormData = z.infer<typeof addressSchema>;
 
 export const CheckoutPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const {
     detailedCart,
@@ -88,6 +95,305 @@ export const CheckoutPage: React.FC = () => {
       pinCode: '122002',
     },
   });
+
+interface CheckoutAddressItem {
+  id: string;
+  recipient_name: string;
+  phone: string;
+  line1: string;
+  locality: string;
+  city: string;
+  pincode: string;
+  is_default: boolean;
+}
+
+  const [apiAddresses, setApiAddresses] = useState<CheckoutAddressItem[]>([]);
+  const [apiAddressId, setApiAddressId] = useState<string>('');
+  const [apiQuote, setApiQuote] = useState<QuoteResponse | null>(null);
+  const [apiAddrLoading, setApiAddrLoading] = useState(!demoMode);
+  const [apiQuoteLoading, setApiQuoteLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiRetryTick, setApiRetryTick] = useState(0);
+  const [quoteTick, setQuoteTick] = useState(0);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function loadAddresses() {
+      setApiAddrLoading(true);
+      setApiError(null);
+      try {
+        const list = await apiClient.get<CheckoutAddressItem[]>('/addresses');
+        if (!cancelled) {
+          setApiAddresses(list);
+          const def = list.find((a) => a.is_default) ?? list[0];
+          setApiAddressId(def?.id ?? '');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            navigate('/login', { replace: true });
+            return;
+          }
+          setApiError(err instanceof Error ? err.message : 'Failed to load addresses');
+        }
+      } finally {
+        if (!cancelled) {
+          setApiAddrLoading(false);
+        }
+      }
+    }
+    loadAddresses();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, navigate, apiRetryTick]);
+
+  useEffect(() => {
+    if (demoMode || !apiAddressId) return;
+    let cancelled = false;
+    async function loadQuote() {
+      setApiQuoteLoading(true);
+      setApiError(null);
+      try {
+        const quote = await ordersApi.getCheckoutQuote({ address_id: apiAddressId });
+        if (!cancelled) {
+          setApiQuote(quote);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            navigate('/login', { replace: true });
+            return;
+          }
+          setApiError(err instanceof Error ? err.message : 'Failed to compute checkout quote');
+        }
+      } finally {
+        if (!cancelled) {
+          setApiQuoteLoading(false);
+        }
+      }
+    }
+    loadQuote();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, apiAddressId, navigate, quoteTick]);
+
+  if (!demoMode) {
+    if (apiAddrLoading) {
+      return (
+        <div className="max-w-4xl mx-auto px-4 py-12">
+          <Skeleton className="h-72 w-full rounded-card" />
+        </div>
+      );
+    }
+    if (apiError) {
+      return (
+        <div className="max-w-4xl mx-auto px-4 py-12">
+          <ErrorState
+            message={apiError}
+            onRetry={() => {
+              setApiRetryTick((t) => t + 1);
+              setQuoteTick((t) => t + 1);
+            }}
+          />
+        </div>
+      );
+    }
+    if (apiAddresses.length === 0) {
+      return (
+        <div className="max-w-md mx-auto px-4 py-16 text-center">
+          <EmptyState
+            title="Add a delivery address"
+            description="Please add a saved delivery address in your profile before requesting a checkout quote."
+            actionLabel="Manage Addresses"
+            onAction={() => navigate('/profile')}
+          />
+        </div>
+      );
+    }
+    const isQuoteExpired = apiQuote ? new Date(apiQuote.expires_at).getTime() <= Date.now() : false;
+    const canPlaceApiOrder =
+      Boolean(apiQuote) &&
+      !apiQuoteLoading &&
+      !isQuoteExpired &&
+      (apiQuote?.issues.length ?? 0) === 0 &&
+      !submittingOrder;
+
+    const handlePlaceApiOrder = async () => {
+      if (!canPlaceApiOrder || !apiAddressId) return;
+      setSubmittingOrder(true);
+      setSubmitError(null);
+      try {
+        const order = await ordersApi.createOrder(
+          {
+            address_id: apiAddressId,
+            payment_method: 'cod',
+          },
+          idempotencyKey
+        );
+        navigate(`/order-success/${encodeURIComponent(order.id)}`, { replace: true });
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status === 401) {
+          navigate('/login');
+          return;
+        }
+        setSubmitError(err instanceof Error ? err.message : 'Unable to place order.');
+        setIdempotencyKey(
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`
+        );
+      } finally {
+        setSubmittingOrder(false);
+      }
+    };
+
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8 pb-20">
+        <div>
+          <h1 className="font-heading text-3xl font-medium text-ink">Checkout</h1>
+          <p className="text-xs text-muted mt-1">
+            Select a delivery address to view your server-calculated quote.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-7 bg-white rounded-card border border-line p-6 space-y-4">
+            <h2 className="font-heading text-lg font-medium text-ink">Delivery Address</h2>
+            <div className="space-y-3">
+              {apiAddresses.map((addr) => (
+                <label
+                  key={addr.id}
+                  className={`block p-4 rounded-xl border cursor-pointer transition-colors ${
+                    apiAddressId === addr.id ? 'border-forest bg-mint/15' : 'border-line bg-white'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="apiAddress"
+                    value={addr.id}
+                    checked={apiAddressId === addr.id}
+                    onChange={() => setApiAddressId(addr.id)}
+                    className="sr-only"
+                  />
+                  <div className="flex items-center justify-between text-sm font-semibold text-ink">
+                    <span>{addr.recipient_name}</span>
+                    {addr.is_default && (
+                      <span className="text-[10px] bg-forest text-white px-2 py-0.5 rounded-full font-mono uppercase">
+                        Default
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted mt-1">
+                    {addr.line1}, {addr.locality}, {addr.city} - {addr.pincode}
+                  </p>
+                  <p className="text-xs text-muted mt-0.5">{addr.phone}</p>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-white rounded-card border border-line p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-heading text-lg font-medium text-ink">Server Quote Summary</h2>
+              <button
+                type="button"
+                onClick={() => setQuoteTick((t) => t + 1)}
+                className="text-xs font-semibold text-forest hover:underline"
+              >
+                Refresh Quote
+              </button>
+            </div>
+
+            {apiQuoteLoading ? (
+              <Skeleton className="h-44 w-full rounded-xl" />
+            ) : apiQuote ? (
+              <div className="space-y-3 text-xs">
+                {apiQuote.issues.length > 0 && (
+                  <div role="alert" className="p-3 rounded-lg bg-red/10 border border-red/20 text-red space-y-1">
+                    {apiQuote.issues.map((issue, idx) => (
+                      <p key={idx}>{issue}</p>
+                    ))}
+                  </div>
+                )}
+                {isQuoteExpired && (
+                  <div role="alert" className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
+                    Quote expired. Click Refresh Quote to recalculate.
+                  </div>
+                )}
+                <div className="divide-y divide-line">
+                  {apiQuote.items.map((it) => (
+                    <div key={it.variant_id} className="py-2 flex justify-between gap-2">
+                      <span>{it.name} x {it.quantity}</span>
+                      <span className="font-medium tabular-nums">
+                        {formatCurrency(it.line_total.amount_minor / 100)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-1.5 pt-2 border-t border-line">
+                  <div className="flex justify-between text-muted">
+                    <span>Subtotal</span>
+                    <span className="tabular-nums">{formatCurrency(apiQuote.subtotal.amount_minor / 100)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted">
+                    <span>Discount</span>
+                    <span className="tabular-nums">-{formatCurrency(apiQuote.discount.amount_minor / 100)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted">
+                    <span>Delivery Fee</span>
+                    <span className="tabular-nums">{formatCurrency(apiQuote.delivery_fee.amount_minor / 100)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted">
+                    <span>Tax</span>
+                    <span className="tabular-nums">{formatCurrency(apiQuote.tax.amount_minor / 100)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted">
+                    <span>Wallet Applied</span>
+                    <span className="tabular-nums">-{formatCurrency(apiQuote.wallet_applied.amount_minor / 100)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm font-semibold text-ink pt-2 border-t border-line">
+                    <span>Amount Due</span>
+                    <span className="tabular-nums">{formatCurrency(apiQuote.amount_due.amount_minor / 100)}</span>
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted">
+                  Quote ID: <span className="font-mono">{apiQuote.quote_id}</span>
+                </p>
+                <p className="text-[11px] text-muted bg-cream border border-line rounded-lg px-3 py-2">
+                  Payment method: <strong>Cash on Delivery (COD)</strong>. Online gateway payments are not yet enabled.
+                </p>
+                {submitError && (
+                  <p role="alert" className="text-xs text-red bg-red/10 border border-red/20 rounded-lg px-3 py-2">
+                    {submitError}
+                  </p>
+                )}
+                <Button
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  disabled={!canPlaceApiOrder}
+                  isLoading={submittingOrder}
+                  onClick={handlePlaceApiOrder}
+                >
+                  Place COD Order
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const maxWalletDeduction = useWalletBalance
     ? Math.min(currentCustomer.walletBalance, cartTotal)
