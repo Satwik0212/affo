@@ -9,7 +9,7 @@ import { pricingConfig } from '../../config/pricing';
 import { ProductCard, type StorefrontCardProduct } from '../../components/storefront/ProductCard';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
-import { Skeleton } from '../../components/ui/Skeleton';
+import { GridSkeleton } from '../../components/ui/Skeleton';
 import { Drawer } from '../../components/ui/Drawer';
 import { Button } from '../../components/ui/Button';
 import {
@@ -507,11 +507,7 @@ export const ShopPage: React.FC = () => {
       {/* 3-4 products per row desktop, 2-column mobile                */}
       {/* ============================================================ */}
       {catalogueLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-72 w-full rounded-2xl" />
-          ))}
-        </div>
+        <GridSkeleton count={8} />
       ) : catalogueError ? (
         <ErrorState message={catalogueError} onRetry={retryCatalogue} />
       ) : filteredProducts.length === 0 ? (
