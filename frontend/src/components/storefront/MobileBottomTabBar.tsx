@@ -16,7 +16,10 @@ export const MobileBottomTabBar: React.FC = () => {
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-line sm:hidden flex items-center justify-around py-2 px-1 safe-bottom">
+    <nav
+      aria-label="Mobile navigation"
+      className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-line sm:hidden flex items-center justify-around py-2 px-1 safe-bottom"
+    >
       {tabs.map((tab) => {
         const Icon = tab.icon;
         return (
