@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    session_cookie_name: str = "affo_session"
+    session_ttl_days: int = Field(default=14, ge=1)
 
     database_url: str | None = None
     test_database_url: str | None = None
@@ -50,6 +52,11 @@ class Settings(BaseSettings):
     def idempotency_ttl(self) -> timedelta:
         """Return the configured idempotency record TTL as a timedelta."""
         return timedelta(hours=self.idempotency_ttl_hours)
+
+    @property
+    def session_ttl(self) -> timedelta:
+        """Return the configured user session TTL as a timedelta."""
+        return timedelta(days=self.session_ttl_days)
 
     def require_database_url(self) -> str:
         """Return the configured database URL or raise a clear configuration error."""
