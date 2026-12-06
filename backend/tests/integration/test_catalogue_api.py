@@ -1,7 +1,7 @@
 """Integration contract tests for public catalogue endpoints."""
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -66,7 +66,7 @@ def _make_sample_product(
 def _client_with_dummy_db() -> TestClient:
     app = create_app()
 
-    async def override_get_db() -> AsyncIterator[object]:
+    def override_get_db() -> Iterator[object]:
         yield object()
 
     app.dependency_overrides[get_db] = override_get_db
@@ -76,27 +76,24 @@ def _client_with_dummy_db() -> TestClient:
 def test_get_categories_returns_paginated_envelope(monkeypatch) -> None:
     cat = _make_sample_category()
 
-    async def fake_list_active_categories(_: object) -> list[SimpleNamespace]:
-        return [cat]
+    monkeypatch.setattr(catalogue_repo, "list_active_categories", lambda _: [cat])
 
-    monkeypatch.setattr(catalogue_repo, "list_active_categories", fake_list_active_categories)
-    client = _client_with_dummy_db()
-
-    res = client.get("/api/v1/categories")
-    assert res.status_code == 200
-    assert res.json() == {
-        "items": [
-            {
-                "id": str(cat.id),
-                "name": "Fruits",
-                "slug": "fruits",
-                "parent_id": None,
-            }
-        ],
-        "next_cursor": None,
-        "has_more": False,
-        "total_count": None,
-    }
+    with _client_with_dummy_db() as client:
+        res = client.get("/api/v1/categories")
+        assert res.status_code == 200
+        assert res.json() == {
+            "items": [
+                {
+                    "id": str(cat.id),
+                    "name": "Fruits",
+                    "slug": "fruits",
+                    "parent_id": None,
+                }
+            ],
+            "next_cursor": None,
+            "has_more": False,
+            "total_count": None,
+        }
 
 
 def test_get_products_supports_filters_pagination_and_money_dto(monkeypatch) -> None:
@@ -112,79 +109,79 @@ def test_get_products_supports_filters_pagination_and_money_dto(monkeypatch) -> 
     )
     captured_kwargs: dict[str, object] = {}
 
-    async def fake_list_products(_: object, **kwargs: object):
+    def fake_list_products(_: object, **kwargs: object):
         captured_kwargs.update(kwargs)
         next_cursor = catalogue_repo.encode_offset_cursor(1)
         return [p1], {v1_id: True}, next_cursor
 
     monkeypatch.setattr(catalogue_repo, "list_products", fake_list_products)
-    client = _client_with_dummy_db()
 
-    res = client.get(
-        "/api/v1/products",
-        params={
-            "q": "apple",
-            "category_id": str(cat.id),
-            "available_only": "true",
-            "sort": "price_asc",
-            "limit": 1,
-        },
-    )
-    assert res.status_code == 200
-    assert captured_kwargs == {
-        "q": "apple",
-        "category_id": cat.id,
-        "available_only": True,
-        "sort": "price_asc",
-        "cursor": None,
-        "limit": 1,
-    }
-
-    body = res.json()
-    assert body["next_cursor"] == catalogue_repo.encode_offset_cursor(1)
-    assert body["has_more"] is True
-    assert body["items"] == [
-        {
-            "id": str(p1_id),
-            "slug": "shimla-apple",
-            "name": "Shimla Apple",
-            "description": "Fresh Shimla Apple",
-            "category": {
-                "id": str(cat.id),
-                "name": "Fruits",
-                "slug": "fruits",
-                "parent_id": None,
+    with _client_with_dummy_db() as client:
+        res = client.get(
+            "/api/v1/products",
+            params={
+                "q": "apple",
+                "category_id": str(cat.id),
+                "available_only": "true",
+                "sort": "price_asc",
+                "limit": 1,
             },
-            "images": [{"url": "/images/products/apple.jpg", "alt": "Shimla Apple"}],
-            "media_video_url": None,
-            "variants": [
-                {
-                    "id": str(v1_id),
-                    "sku": "SKU-SHIM",
-                    "label": "1 kg",
-                    "unit": "1 kg",
-                    "price": {"amount_minor": 14000, "currency": "INR"},
-                    "available": True,
-                }
-            ],
+        )
+        assert res.status_code == 200
+        assert captured_kwargs == {
+            "q": "apple",
+            "category_id": cat.id,
+            "available_only": True,
+            "sort": "price_asc",
+            "cursor": None,
+            "limit": 1,
         }
-    ]
+
+        body = res.json()
+        assert body["next_cursor"] == catalogue_repo.encode_offset_cursor(1)
+        assert body["has_more"] is True
+        assert body["items"] == [
+            {
+                "id": str(p1_id),
+                "slug": "shimla-apple",
+                "name": "Shimla Apple",
+                "description": "Fresh Shimla Apple",
+                "category": {
+                    "id": str(cat.id),
+                    "name": "Fruits",
+                    "slug": "fruits",
+                    "parent_id": None,
+                },
+                "images": [{"url": "/images/products/apple.jpg", "alt": "Shimla Apple"}],
+                "media_video_url": None,
+                "variants": [
+                    {
+                        "id": str(v1_id),
+                        "sku": "SKU-SHIM",
+                        "label": "1 kg",
+                        "unit": "1 kg",
+                        "price": {"amount_minor": 14000, "currency": "INR"},
+                        "available": True,
+                    }
+                ],
+            }
+        ]
 
 
 def test_get_product_by_id_returns_404_envelope_when_missing(monkeypatch) -> None:
-    async def fake_get_active_product_by_id(_: object, __: uuid.UUID):
-        return None
-
-    monkeypatch.setattr(catalogue_repo, "get_active_product_by_id", fake_get_active_product_by_id)
-    client = _client_with_dummy_db()
+    monkeypatch.setattr(catalogue_repo, "get_active_product_by_id", lambda _, __: None)
 
     missing_id = "44444444-4444-4444-4444-444444444444"
-    res = client.get(f"/api/v1/products/{missing_id}", headers={"X-Request-Id": "req-cat-404"})
-    assert res.status_code == 404
-    assert res.json() == {
-        "error": {
-            "code": "not_found",
-            "message": f"Product {missing_id} not found",
-            "request_id": "req-cat-404",
+    with _client_with_dummy_db() as client:
+        res = client.get(
+            f"/api/v1/products/{missing_id}",
+            headers={"X-Request-Id": "req-cat-404"},
+        )
+        assert res.status_code == 404
+        assert res.json() == {
+            "error": {
+                "code": "not_found",
+                "message": f"Product {missing_id} not found",
+                "request_id": "req-cat-404",
+            }
         }
-    }

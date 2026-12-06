@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, ValidationDomainError
 from app.models.category import Category
@@ -68,9 +68,9 @@ def _to_product_dto(
     )
 
 
-async def list_categories(session: AsyncSession) -> PaginatedList[CatalogueCategory]:
+def list_categories(session: Session) -> PaginatedList[CatalogueCategory]:
     """Return active categories wrapped in PaginatedList."""
-    categories = await catalogue_repo.list_active_categories(session)
+    categories = catalogue_repo.list_active_categories(session)
     return PaginatedList(
         items=[_to_category_dto(category) for category in categories],
         next_cursor=None,
@@ -78,8 +78,8 @@ async def list_categories(session: AsyncSession) -> PaginatedList[CatalogueCateg
     )
 
 
-async def list_products(
-    session: AsyncSession,
+def list_products(
+    session: Session,
     *,
     q: str | None = None,
     category_id: str | None = None,
@@ -99,7 +99,7 @@ async def list_products(
                 fields=[{"field": "category_id", "message": "Must be a valid UUID."}],
             ) from exc
 
-    products, availability, next_cursor = await catalogue_repo.list_products(
+    products, availability, next_cursor = catalogue_repo.list_products(
         session,
         q=q,
         category_id=parsed_category_id,
@@ -115,14 +115,14 @@ async def list_products(
     )
 
 
-async def get_product_by_id(session: AsyncSession, product_id: str) -> CatalogueProduct:
+def get_product_by_id(session: Session, product_id: str) -> CatalogueProduct:
     """Return a single active product or raise NotFoundError (404)."""
     try:
         parsed_id = uuid.UUID(product_id)
     except ValueError as exc:
         raise NotFoundError(f"Product {product_id} not found") from exc
 
-    record = await catalogue_repo.get_active_product_by_id(session, parsed_id)
+    record = catalogue_repo.get_active_product_by_id(session, parsed_id)
     if record is None:
         raise NotFoundError(f"Product {product_id} not found")
 

@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_admin
 from app.db.session import get_db
@@ -16,14 +16,14 @@ router = APIRouter(prefix="/admin/customers", tags=["admin-customers"])
 
 
 @router.get("", response_model=PaginatedList[AdminCustomerSummary])
-async def get_admin_customers(
+def get_admin_customers(
     _: Annotated[User, Depends(require_admin)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[Session, Depends(get_db)],
     cursor: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
 ) -> PaginatedList[AdminCustomerSummary]:
     """List registered customers for admin directory."""
-    rows, next_cursor = await customers_repo.list_customers(db, cursor=cursor, limit=limit)
+    rows, next_cursor = customers_repo.list_customers(db, cursor=cursor, limit=limit)
     return PaginatedList(
         items=[
             AdminCustomerSummary(

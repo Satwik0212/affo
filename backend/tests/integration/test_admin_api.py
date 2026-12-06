@@ -1,7 +1,7 @@
 """Integration contract tests for admin endpoints and RBAC enforcement."""
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -22,11 +22,8 @@ from app.schemas.order import OrderDetail, OrderLineItem
 from app.services import inventory as inventory_service
 
 
-class _FakeAsyncSession:
-    async def run_sync(self, fn):
-        return fn(object())
-
-    async def commit(self) -> None:
+class _FakeSyncSession:
+    def commit(self) -> None:
         return None
 
 
@@ -46,8 +43,8 @@ def _client_as(*, role: str) -> TestClient:
     app = create_app()
     user = _sample_user(role=role)
 
-    async def override_get_db() -> AsyncIterator[_FakeAsyncSession]:
-        yield _FakeAsyncSession()
+    def override_get_db() -> Iterator[_FakeSyncSession]:
+        yield _FakeSyncSession()
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_current_user] = lambda: user
@@ -55,41 +52,41 @@ def _client_as(*, role: str) -> TestClient:
 
 
 def test_customer_gets_403_on_all_admin_routes() -> None:
-    client = _client_as(role="customer")
     prod_id = str(uuid.uuid4())
     order_id = str(uuid.uuid4())
     variant_id = str(uuid.uuid4())
 
-    admin_requests = [
-        client.post(
-            "/api/v1/admin/products",
-            json={
-                "name": "Tomato",
-                "description": "Fresh",
-                "category_id": str(uuid.uuid4()),
-                "unit": "1 kg",
-                "price_minor": 5000,
-                "is_active": True,
-            },
-        ),
-        client.patch(f"/api/v1/admin/products/{prod_id}", json={"name": "Tomatoes"}),
-        client.get("/api/v1/admin/inventory"),
-        client.post(
-            "/api/v1/admin/inventory/adjustments",
-            json={"variant_id": variant_id, "delta": 5, "reason": "Restock"},
-        ),
-        client.get("/api/v1/admin/orders"),
-        client.get(f"/api/v1/admin/orders/{order_id}"),
-        client.patch(f"/api/v1/admin/orders/{order_id}/status", json={"status": "packed"}),
-        client.post(f"/api/v1/admin/orders/{order_id}/cod-capture"),
-        client.get("/api/v1/admin/customers"),
-        client.get("/api/v1/admin/reports/summary"),
-        client.get("/api/v1/admin/reports/orders.csv"),
-    ]
+    with _client_as(role="customer") as client:
+        admin_requests = [
+            client.post(
+                "/api/v1/admin/products",
+                json={
+                    "name": "Tomato",
+                    "description": "Fresh",
+                    "category_id": str(uuid.uuid4()),
+                    "unit": "1 kg",
+                    "price_minor": 5000,
+                    "is_active": True,
+                },
+            ),
+            client.patch(f"/api/v1/admin/products/{prod_id}", json={"name": "Tomatoes"}),
+            client.get("/api/v1/admin/inventory"),
+            client.post(
+                "/api/v1/admin/inventory/adjustments",
+                json={"variant_id": variant_id, "delta": 5, "reason": "Restock"},
+            ),
+            client.get("/api/v1/admin/orders"),
+            client.get(f"/api/v1/admin/orders/{order_id}"),
+            client.patch(f"/api/v1/admin/orders/{order_id}/status", json={"status": "packed"}),
+            client.post(f"/api/v1/admin/orders/{order_id}/cod-capture"),
+            client.get("/api/v1/admin/customers"),
+            client.get("/api/v1/admin/reports/summary"),
+            client.get("/api/v1/admin/reports/orders.csv"),
+        ]
 
-    for res in admin_requests:
-        assert res.status_code == 403
-        assert res.json()["error"]["code"] == "forbidden"
+        for res in admin_requests:
+            assert res.status_code == 403
+            assert res.json()["error"]["code"] == "forbidden"
 
 
 def test_admin_inventory_orders_customers_and_reports(monkeypatch) -> None:
@@ -141,10 +138,7 @@ def test_admin_inventory_orders_customers_and_reports(monkeypatch) -> None:
         items=[],
     )
 
-    async def fake_list_inv(_: object) -> list[AdminInventoryItem]:
-        return [inv_item]
-
-    monkeypatch.setattr(inventory_service, "list_admin_inventory", fake_list_inv)
+    monkeypatch.setattr(inventory_service, "list_admin_inventory", lambda _: [inv_item])
     monkeypatch.setattr(
         admin_inv_ep.inventory_service,
         "adjust_inventory",
@@ -160,61 +154,52 @@ def test_admin_inventory_orders_customers_and_reports(monkeypatch) -> None:
         "_run_cod_capture_sync",
         lambda *_, **__: order_detail,
     )
-
-    async def fake_list_admin_orders(_: object, **__: object):
-        return [order_row], None
-
-    async def fake_get_admin_order(_: object, __: uuid.UUID):
-        return order_row
-
-    async def fake_list_customers(_: object, **__: object):
-        return [_sample_user(role="customer")], None
-
-    async def fake_summary(_: object) -> AdminReportSummary:
-        return AdminReportSummary(
+    monkeypatch.setattr(orders_repo, "list_admin_orders", lambda *_, **__: ([order_row], None))
+    monkeypatch.setattr(orders_repo, "get_admin_order_by_id", lambda _, __: order_row)
+    monkeypatch.setattr(
+        customers_repo,
+        "list_customers",
+        lambda *_, **__: ([_sample_user(role="customer")], None),
+    )
+    monkeypatch.setattr(
+        reports_repo,
+        "get_summary_metrics",
+        lambda _: AdminReportSummary(
             total_orders=5,
             total_revenue=Money(amount_minor=140000, currency="INR"),
             pending_orders=2,
             active_products=12,
             total_customers=4,
+        ),
+    )
+    monkeypatch.setattr(reports_repo, "list_orders_for_csv", lambda _: [order_row])
+
+    with _client_as(role="admin") as client:
+        assert client.get("/api/v1/admin/inventory").json()[0]["on_hand"] == 20
+        assert (
+            client.post(
+                "/api/v1/admin/inventory/adjustments",
+                json={"variant_id": str(variant_id), "delta": 5, "reason": "Restock"},
+            ).json()["on_hand"]
+            == 25
         )
+        assert client.get("/api/v1/admin/orders").json()["items"][0]["number"] == "AFFO-1001"
+        assert client.get(f"/api/v1/admin/orders/{order_id}").status_code == 200
+        assert (
+            client.patch(
+                f"/api/v1/admin/orders/{order_id}/status",
+                json={"status": "packed"},
+            ).json()["status"]
+            == "packed"
+        )
+        assert (
+            client.post(f"/api/v1/admin/orders/{order_id}/cod-capture").json()["payment_status"]
+            == "captured"
+        )
+        assert client.get("/api/v1/admin/customers").json()["items"][0]["phone"] == "9876543210"
+        assert client.get("/api/v1/admin/reports/summary").json()["total_orders"] == 5
 
-    async def fake_csv_orders(_: object):
-        return [order_row]
-
-    monkeypatch.setattr(orders_repo, "list_admin_orders", fake_list_admin_orders)
-    monkeypatch.setattr(orders_repo, "get_admin_order_by_id", fake_get_admin_order)
-    monkeypatch.setattr(customers_repo, "list_customers", fake_list_customers)
-    monkeypatch.setattr(reports_repo, "get_summary_metrics", fake_summary)
-    monkeypatch.setattr(reports_repo, "list_orders_for_csv", fake_csv_orders)
-
-    client = _client_as(role="admin")
-
-    assert client.get("/api/v1/admin/inventory").json()[0]["on_hand"] == 20
-    assert (
-        client.post(
-            "/api/v1/admin/inventory/adjustments",
-            json={"variant_id": str(variant_id), "delta": 5, "reason": "Restock"},
-        ).json()["on_hand"]
-        == 25
-    )
-    assert client.get("/api/v1/admin/orders").json()["items"][0]["number"] == "AFFO-1001"
-    assert client.get(f"/api/v1/admin/orders/{order_id}").status_code == 200
-    assert (
-        client.patch(
-            f"/api/v1/admin/orders/{order_id}/status",
-            json={"status": "packed"},
-        ).json()["status"]
-        == "packed"
-    )
-    assert (
-        client.post(f"/api/v1/admin/orders/{order_id}/cod-capture").json()["payment_status"]
-        == "captured"
-    )
-    assert client.get("/api/v1/admin/customers").json()["items"][0]["phone"] == "9876543210"
-    assert client.get("/api/v1/admin/reports/summary").json()["total_orders"] == 5
-
-    csv_res = client.get("/api/v1/admin/reports/orders.csv")
-    assert csv_res.status_code == 200
-    assert "text/csv" in csv_res.headers["content-type"]
-    assert "AFFO-1001" in csv_res.text
+        csv_res = client.get("/api/v1/admin/reports/orders.csv")
+        assert csv_res.status_code == 200
+        assert "text/csv" in csv_res.headers["content-type"]
+        assert "AFFO-1001" in csv_res.text

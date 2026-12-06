@@ -3,7 +3,6 @@
 import uuid
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError, ValidationDomainError
@@ -17,7 +16,7 @@ from app.schemas.inventory import (
 )
 
 
-async def list_admin_inventory(session: AsyncSession) -> list[AdminInventoryItem]:
+def list_admin_inventory(session: Session) -> list[AdminInventoryItem]:
     """Return all product variants with current on_hand and reserved balances."""
     stmt = (
         select(ProductVariant, Product, InventoryBalance)
@@ -25,7 +24,7 @@ async def list_admin_inventory(session: AsyncSession) -> list[AdminInventoryItem
         .outerjoin(InventoryBalance, InventoryBalance.variant_id == ProductVariant.id)
         .order_by(Product.name.asc(), ProductVariant.sort_order.asc(), ProductVariant.id.asc())
     )
-    rows = (await session.execute(stmt)).all()
+    rows = session.execute(stmt).all()
     return [
         AdminInventoryItem(
             variant_id=str(variant.id),
@@ -41,7 +40,7 @@ async def list_admin_inventory(session: AsyncSession) -> list[AdminInventoryItem
 
 
 def adjust_inventory(
-    sync_db: Session,
+    session: Session,
     *,
     variant_id: uuid.UUID,
     delta: int,
@@ -62,19 +61,19 @@ def adjust_inventory(
             fields=[{"field": "reason", "message": "Reason cannot be blank."}],
         )
 
-    variant = sync_db.get(ProductVariant, variant_id)
+    variant = session.get(ProductVariant, variant_id)
     if variant is None:
         raise NotFoundError(f"Product variant {variant_id} was not found.")
 
-    balance = sync_db.scalar(
+    balance = session.scalar(
         select(InventoryBalance)
         .where(InventoryBalance.variant_id == variant_id)
         .with_for_update()
     )
     if balance is None:
         balance = InventoryBalance(variant_id=variant_id, on_hand=0, reserved=0)
-        sync_db.add(balance)
-        sync_db.flush()
+        session.add(balance)
+        session.flush()
 
     new_on_hand = balance.on_hand + delta
     if new_on_hand < 0:
@@ -95,8 +94,8 @@ def adjust_inventory(
         reference_type="admin_adjustment",
         reference_id=None,
     )
-    sync_db.add(movement)
-    sync_db.flush()
+    session.add(movement)
+    session.flush()
 
     return AdminInventoryAdjustmentResponse(
         movement_id=str(movement.id),

@@ -1,7 +1,7 @@
 """Integration contract tests for cart, checkout quote, and order endpoints."""
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -20,11 +20,8 @@ from app.schemas.order import OrderDetail, OrderLineItem
 from app.services import cart as cart_service
 
 
-class _FakeAsyncSession:
-    async def run_sync(self, fn):
-        return fn(object())
-
-    async def commit(self) -> None:
+class _FakeSyncSession:
+    def commit(self) -> None:
         return None
 
 
@@ -44,8 +41,8 @@ def _client_with_auth() -> TestClient:
     app = create_app()
     user = _sample_user()
 
-    async def override_get_db() -> AsyncIterator[_FakeAsyncSession]:
-        yield _FakeAsyncSession()
+    def override_get_db() -> Iterator[_FakeSyncSession]:
+        yield _FakeSyncSession()
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_current_user] = lambda: user
@@ -64,26 +61,29 @@ def test_cart_endpoints_enforce_positive_quantity_and_idempotency(monkeypatch) -
         ]
     )
 
-    async def fake_get_cart(_: object, __: object) -> CartResponse:
-        return expected_cart
-
-    async def fake_upsert(_: object, __: object, v_id: str, qty: int) -> CartResponse:
+    def fake_upsert(_: object, __: object, v_id: str, qty: int) -> CartResponse:
         assert v_id == variant_id
         assert qty == 2
         return expected_cart
 
-    async def fake_remove(_: object, __: object, v_id: str) -> None:
+    def fake_remove(_: object, __: object, v_id: str) -> None:
         assert v_id == variant_id
 
-    monkeypatch.setattr(cart_service, "get_cart", fake_get_cart)
+    monkeypatch.setattr(cart_service, "get_cart", lambda _, __: expected_cart)
     monkeypatch.setattr(cart_service, "upsert_cart_item", fake_upsert)
     monkeypatch.setattr(cart_service, "remove_cart_item", fake_remove)
 
-    client = _client_with_auth()
-    assert client.get("/api/v1/cart").json()["items"][0]["quantity"] == 2
-    assert client.put(f"/api/v1/cart/items/{variant_id}", json={"quantity": 2}).status_code == 200
-    assert client.put(f"/api/v1/cart/items/{variant_id}", json={"quantity": 0}).status_code == 422
-    assert client.delete(f"/api/v1/cart/items/{variant_id}").status_code == 204
+    with _client_with_auth() as client:
+        assert client.get("/api/v1/cart").json()["items"][0]["quantity"] == 2
+        assert (
+            client.put(f"/api/v1/cart/items/{variant_id}", json={"quantity": 2}).status_code
+            == 200
+        )
+        assert (
+            client.put(f"/api/v1/cart/items/{variant_id}", json={"quantity": 0}).status_code
+            == 422
+        )
+        assert client.delete(f"/api/v1/cart/items/{variant_id}").status_code == 204
 
 
 def test_checkout_quote_and_orders_endpoints(monkeypatch) -> None:
@@ -157,45 +157,43 @@ def test_checkout_quote_and_orders_endpoints(monkeypatch) -> None:
         "_run_cancel_order_sync",
         lambda *_, **__: order_detail.model_copy(update={"status": "cancelled"}),
     )
-
-    async def fake_list_orders(_: object, __: uuid.UUID, **___: object):
-        return [order_row], None
-
-    async def fake_get_order(_: object, __: uuid.UUID, o_id: uuid.UUID):
-        return order_row if o_id == order_id else None
-
-    monkeypatch.setattr(orders_repo, "list_user_orders", fake_list_orders)
-    monkeypatch.setattr(orders_repo, "get_user_order_by_id", fake_get_order)
-
-    client = _client_with_auth()
-
-    q_res = client.post("/api/v1/checkout/quote", json={"address_id": addr_id})
-    assert q_res.status_code == 200
-    assert q_res.json()["amount_due"] == {"amount_minor": 28000, "currency": "INR"}
-
-    # Missing Idempotency-Key fails validation
-    no_key = client.post(
-        "/api/v1/orders",
-        json={"address_id": addr_id, "payment_method": "cod"},
+    monkeypatch.setattr(orders_repo, "list_user_orders", lambda *_, **__: ([order_row], None))
+    monkeypatch.setattr(
+        orders_repo,
+        "get_user_order_by_id",
+        lambda _, __, o_id: order_row if o_id == order_id else None,
     )
-    assert no_key.status_code == 422
 
-    created = client.post(
-        "/api/v1/orders",
-        json={"address_id": addr_id, "payment_method": "cod"},
-        headers={"Idempotency-Key": "idem-order-1"},
-    )
-    assert created.status_code == 200
-    assert created.json()["payment_status"] == "cod_pending"
+    with _client_with_auth() as client:
+        q_res = client.post("/api/v1/checkout/quote", json={"address_id": addr_id})
+        assert q_res.status_code == 200
+        assert q_res.json()["amount_due"] == {"amount_minor": 28000, "currency": "INR"}
 
-    listed = client.get("/api/v1/orders")
-    assert listed.status_code == 200
-    assert listed.json()["items"][0]["number"] == "AFFO-1001"
+        no_key = client.post(
+            "/api/v1/orders",
+            json={"address_id": addr_id, "payment_method": "cod"},
+        )
+        assert no_key.status_code == 422
 
-    fetched = client.get(f"/api/v1/orders/{order_id}")
-    assert fetched.status_code == 200
-    assert client.get(f"/api/v1/orders/{uuid.uuid4()}").status_code == 404
+        created = client.post(
+            "/api/v1/orders",
+            json={"address_id": addr_id, "payment_method": "cod"},
+            headers={"Idempotency-Key": "idem-order-1"},
+        )
+        assert created.status_code == 200
+        assert created.json()["payment_status"] == "cod_pending"
 
-    cancelled = client.post(f"/api/v1/orders/{order_id}/cancel", json={"reason": "Changed mind"})
-    assert cancelled.status_code == 200
-    assert cancelled.json()["status"] == "cancelled"
+        listed = client.get("/api/v1/orders")
+        assert listed.status_code == 200
+        assert listed.json()["items"][0]["number"] == "AFFO-1001"
+
+        fetched = client.get(f"/api/v1/orders/{order_id}")
+        assert fetched.status_code == 200
+        assert client.get(f"/api/v1/orders/{uuid.uuid4()}").status_code == 404
+
+        cancelled = client.post(
+            f"/api/v1/orders/{order_id}/cancel",
+            json={"reason": "Changed mind"},
+        )
+        assert cancelled.status_code == 200
+        assert cancelled.json()["status"] == "cancelled"

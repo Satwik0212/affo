@@ -1,14 +1,14 @@
 """Admin customer directory repository."""
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.repositories.catalogue import decode_offset_cursor, encode_offset_cursor
 
 
-async def list_customers(
-    session: AsyncSession,
+def list_customers(
+    session: Session,
     *,
     cursor: str | None = None,
     limit: int = 50,
@@ -22,7 +22,7 @@ async def list_customers(
         .offset(offset)
         .limit(limit + 1)
     )
-    rows = list((await session.execute(stmt)).scalars().all())
+    rows = list(session.scalars(stmt).all())
     next_cursor: str | None = None
     if len(rows) > limit:
         rows = rows[:limit]

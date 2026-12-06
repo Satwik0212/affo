@@ -6,8 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.dependencies import require_admin
 from app.core.errors import NotFoundError, ValidationDomainError
@@ -31,10 +30,10 @@ def _slugify(name: str) -> str:
 
 
 @router.post("", response_model=CatalogueProduct, status_code=status.HTTP_201_CREATED)
-async def create_admin_product(
+def create_admin_product(
     payload: AdminProductPayload,
     _: Annotated[User, Depends(require_admin)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> CatalogueProduct:
     """Create a product with a primary variant without mutating stock."""
     try:
@@ -45,7 +44,7 @@ async def create_admin_product(
             fields=[{"field": "category_id", "message": "Must be a valid UUID."}],
         ) from exc
 
-    category = await db.get(Category, parsed_category_id)
+    category = db.get(Category, parsed_category_id)
     if category is None:
         raise NotFoundError(f"Category {payload.category_id} not found")
 
@@ -64,7 +63,7 @@ async def create_admin_product(
         status="active" if payload.is_active else "draft",
     )
     db.add(product)
-    await db.flush()
+    db.flush()
 
     clean_unit = payload.unit.strip()
     variant = ProductVariant(
@@ -78,7 +77,7 @@ async def create_admin_product(
         sort_order=0,
     )
     db.add(variant)
-    await db.flush()
+    db.flush()
 
     db.add(InventoryBalance(variant_id=variant.id, on_hand=0, reserved=0))
 
@@ -94,7 +93,7 @@ async def create_admin_product(
             )
         )
 
-    await db.commit()
+    db.commit()
 
     stmt = (
         select(Product)
@@ -105,16 +104,17 @@ async def create_admin_product(
             selectinload(Product.media),
         )
     )
-    loaded = (await db.execute(stmt)).scalar_one()
+    loaded = db.scalar(stmt)
+    assert loaded is not None
     return _to_product_dto(loaded, {variant.id: False})
 
 
 @router.patch("/{product_id}", response_model=CatalogueProduct)
-async def update_admin_product(
+def update_admin_product(
     product_id: str,
     payload: AdminProductUpdatePayload,
     _: Annotated[User, Depends(require_admin)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> CatalogueProduct:
     """Update product metadata and primary variant pricing without mutating stock."""
     try:
@@ -131,7 +131,7 @@ async def update_admin_product(
             selectinload(Product.media),
         )
     )
-    product = (await db.execute(stmt)).scalar_one_or_none()
+    product = db.scalar(stmt)
     if product is None:
         raise NotFoundError(f"Product {product_id} not found")
 
@@ -143,7 +143,7 @@ async def update_admin_product(
                 "Invalid category_id.",
                 fields=[{"field": "category_id", "message": "Must be a valid UUID."}],
             ) from exc
-        category = await db.get(Category, cat_id)
+        category = db.get(Category, cat_id)
         if category is None:
             raise NotFoundError(f"Category {payload.category_id} not found")
         product.category_id = category.id
@@ -181,13 +181,14 @@ async def update_admin_product(
                 )
             )
 
-    await db.commit()
+    db.commit()
 
-    refreshed = (await db.execute(stmt)).scalar_one()
+    refreshed = db.scalar(stmt)
+    assert refreshed is not None
     variant_ids = [v.id for v in refreshed.variants if v.is_active]
     availability: dict[uuid.UUID, bool] = {}
     if variant_ids:
         bal_stmt = select(InventoryBalance).where(InventoryBalance.variant_id.in_(variant_ids))
-        for bal in (await db.execute(bal_stmt)).scalars().all():
+        for bal in db.scalars(bal_stmt).all():
             availability[bal.variant_id] = (bal.on_hand - bal.reserved) > 0
     return _to_product_dto(refreshed, availability)

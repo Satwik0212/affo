@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, ValidationDomainError
 from app.models.cart import Cart
@@ -32,14 +32,14 @@ def _to_cart_response(cart: Cart | None) -> CartResponse:
     )
 
 
-async def get_cart(session: AsyncSession, user: User) -> CartResponse:
+def get_cart(session: Session, user: User) -> CartResponse:
     """Return the authenticated user's cart."""
-    cart = await carts_repo.get_cart_with_items(session, user.id)
+    cart = carts_repo.get_cart_with_items(session, user.id)
     return _to_cart_response(cart)
 
 
-async def upsert_cart_item(
-    session: AsyncSession,
+def upsert_cart_item(
+    session: Session,
     user: User,
     variant_id: str,
     quantity: int,
@@ -56,20 +56,20 @@ async def upsert_cart_item(
     except ValueError as exc:
         raise NotFoundError(f"Product variant {variant_id} not found") from exc
 
-    variant = await carts_repo.get_active_variant(session, parsed_variant_id)
+    variant = carts_repo.get_active_variant(session, parsed_variant_id)
     if variant is None:
         raise NotFoundError(f"Product variant {variant_id} not found")
 
-    cart = await carts_repo.get_or_create_cart(session, user.id)
-    await carts_repo.upsert_cart_item(session, cart.id, parsed_variant_id, quantity)
-    await session.commit()
+    cart = carts_repo.get_or_create_cart(session, user.id)
+    carts_repo.upsert_cart_item(session, cart.id, parsed_variant_id, quantity)
+    session.commit()
 
-    refreshed = await carts_repo.get_cart_with_items(session, user.id)
+    refreshed = carts_repo.get_cart_with_items(session, user.id)
     return _to_cart_response(refreshed)
 
 
-async def remove_cart_item(
-    session: AsyncSession,
+def remove_cart_item(
+    session: Session,
     user: User,
     variant_id: str,
 ) -> None:
@@ -79,9 +79,9 @@ async def remove_cart_item(
     except ValueError:
         return
 
-    cart = await carts_repo.get_cart_with_items(session, user.id)
+    cart = carts_repo.get_cart_with_items(session, user.id)
     if cart is None:
         return
 
-    await carts_repo.delete_cart_item(session, cart.id, parsed_variant_id)
-    await session.commit()
+    carts_repo.delete_cart_item(session, cart.id, parsed_variant_id)
+    session.commit()
