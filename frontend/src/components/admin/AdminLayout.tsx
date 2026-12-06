@@ -1,23 +1,94 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminTopbar } from './AdminTopbar';
 import { useAppStore } from '../../store/AppStoreContext';
+import { authApi } from '../../lib/api/auth';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
 import { DemoGuideModal } from '../common/DemoGuideModal';
 import { TopProgressBar } from '../common/TopProgressBar';
 import { PageTransition } from '../common/PageTransition';
+import { ErrorState } from '../ui/ErrorState';
 import { X } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
+  const demoMode = isDemoMode();
   const { isAdminLoggedIn } = useAppStore();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [showDemoRibbon, setShowDemoRibbon] = useState(() => {
     return localStorage.getItem('annapurna_admin_ribbon_dismissed') !== 'true';
   });
+  const [apiAuthState, setApiAuthState] = useState<'checking' | 'ok' | 'unauthenticated' | 'forbidden' | 'error'>(
+    demoMode ? 'ok' : 'checking'
+  );
+  const [apiAuthError, setApiAuthError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const location = useLocation();
 
-  if (!isAdminLoggedIn) {
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function verifyAdmin() {
+      setApiAuthState('checking');
+      setApiAuthError(null);
+      try {
+        const me = await authApi.getMe();
+        if (!cancelled) {
+          setApiAuthState(me.role === 'admin' ? 'ok' : 'forbidden');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            setApiAuthState('unauthenticated');
+          } else {
+            setApiAuthState('error');
+            setApiAuthError(err instanceof Error ? err.message : 'Unable to verify admin session');
+          }
+        }
+      }
+    }
+    verifyAdmin();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, retryTick]);
+
+  if (demoMode && !isAdminLoggedIn) {
     return <Navigate to="/admin/login" state={{ from: location }} replace />;
+  }
+
+  if (!demoMode) {
+    if (apiAuthState === 'checking') {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#F6F7F2]">
+          <div className="w-8 h-8 rounded-full border-2 border-forest border-t-transparent animate-spin" />
+        </div>
+      );
+    }
+    if (apiAuthState === 'unauthenticated') {
+      return <Navigate to="/admin/login" state={{ from: location }} replace />;
+    }
+    if (apiAuthState === 'forbidden') {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#F6F7F2] p-6">
+          <ErrorState
+            title="Admin access required"
+            message="Your account does not have owner/administrator permissions."
+          />
+        </div>
+      );
+    }
+    if (apiAuthState === 'error') {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[#F6F7F2] p-6">
+          <ErrorState
+            message={apiAuthError || 'Unable to verify admin session.'}
+            onRetry={() => setRetryTick((t) => t + 1)}
+          />
+        </div>
+      );
+    }
   }
 
   const dismissRibbon = () => {
@@ -46,7 +117,7 @@ export const AdminLayout: React.FC = () => {
       <TopProgressBar />
 
       {/* Dismissible Demo Ribbon */}
-      {showDemoRibbon && (
+      {demoMode && showDemoRibbon && (
         <aside aria-label="Demo sandbox notification" className="bg-forest-deep text-cream text-xs px-4 py-2 border-b border-forest flex items-center justify-between shrink-0 font-mono">
           <div className="flex items-center gap-2 max-w-7xl mx-auto w-full">
             <span className="w-1.5 h-1.5 rounded-full bg-lime shrink-0" />

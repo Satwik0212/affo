@@ -1,14 +1,20 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAppStore } from '../../store/AppStoreContext';
+import { addressesApi, type AddressDto } from '../../lib/api/addresses';
+import { authApi } from '../../lib/api/auth';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
 import { Address } from '../../types';
 import { Button } from '../../components/ui/Button';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import {
   Plus,
@@ -38,9 +44,30 @@ const addressModalSchema = z.object({
 type ProfileFormData = z.infer<typeof profileSchema>;
 type AddressModalFormData = z.infer<typeof addressModalSchema>;
 
+function mapAddressDto(dto: AddressDto): Address {
+  return {
+    id: dto.id,
+    name: dto.recipient_name,
+    mobile: dto.phone,
+    line: dto.line1,
+    locality: dto.locality,
+    city: dto.city,
+    pinCode: dto.pincode,
+    deliveryNote: dto.delivery_note ?? undefined,
+    isDefault: dto.is_default,
+  };
+}
+
 export const ProfilePage: React.FC = () => {
+  const demoMode = isDemoMode();
+  const navigate = useNavigate();
   const { currentCustomer, dispatch } = useAppStore();
   const toast = useToast();
+
+  const [apiAddresses, setApiAddresses] = useState<Address[]>([]);
+  const [loading, setLoading] = useState(!demoMode);
+  const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
@@ -50,15 +77,55 @@ export const ProfilePage: React.FC = () => {
   const {
     register: registerProfile,
     handleSubmit: handleSubmitProfile,
+    reset: resetProfileForm,
     formState: { errors: profileErrors, isDirty: isProfileDirty },
   } = useForm<ProfileFormData>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-      name: currentCustomer.name,
-      mobile: currentCustomer.mobile,
-      email: currentCustomer.email || '',
+      name: demoMode ? currentCustomer.name : '',
+      mobile: demoMode ? currentCustomer.mobile : '',
+      email: demoMode ? currentCustomer.email || '' : '',
     },
   });
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        const [me, addrs] = await Promise.all([
+          authApi.getMe(),
+          addressesApi.list(),
+        ]);
+        if (!cancelled) {
+          resetProfileForm({
+            name: me.name,
+            mobile: me.phone,
+            email: me.email || '',
+          });
+          setApiAddresses(addrs.map(mapAddressDto));
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            navigate('/login', { replace: true });
+            return;
+          }
+          setError(err instanceof Error ? err.message : 'Failed to load profile');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, navigate, resetProfileForm, retryTick]);
 
   // Address Modal Form
   const {
@@ -70,16 +137,37 @@ export const ProfilePage: React.FC = () => {
     resolver: zodResolver(addressModalSchema),
   });
 
-  const onSaveProfile = (data: ProfileFormData) => {
-    dispatch({
-      type: 'UPDATE_CUSTOMER_PROFILE',
-      payload: {
+  const displayedAddresses = demoMode ? currentCustomer.addresses : apiAddresses;
+
+  const onSaveProfile = async (data: ProfileFormData) => {
+    if (demoMode) {
+      dispatch({
+        type: 'UPDATE_CUSTOMER_PROFILE',
+        payload: {
+          name: data.name,
+          mobile: data.mobile,
+          email: data.email || undefined,
+        },
+      });
+      toast.success('Profile Saved', 'Customer information updated successfully.');
+      return;
+    }
+
+    try {
+      const updated = await authApi.updateMe({
         name: data.name,
-        mobile: data.mobile,
+        phone: data.mobile,
         email: data.email || undefined,
-      },
-    });
-    toast.success('Profile Saved', 'Customer information updated successfully.');
+      });
+      resetProfileForm({
+        name: updated.name,
+        mobile: updated.phone,
+        email: updated.email || '',
+      });
+      toast.success('Profile Saved', 'Customer information updated successfully.');
+    } catch (err) {
+      toast.error('Update Failed', err instanceof Error ? err.message : 'Unable to save profile.');
+    }
   };
 
   const handleOpenAddAddress = () => {
@@ -110,41 +198,116 @@ export const ProfilePage: React.FC = () => {
     setIsAddressModalOpen(true);
   };
 
-  const onSaveAddress = (data: AddressModalFormData) => {
-    if (editingAddress) {
-      dispatch({
-        type: 'UPDATE_CUSTOMER_ADDRESS',
-        payload: {
-          ...editingAddress,
-          ...data,
-        },
-      });
-      toast.success('Address Updated');
-    } else {
-      dispatch({
-        type: 'ADD_CUSTOMER_ADDRESS',
-        payload: {
-          ...data,
-          isDefault: currentCustomer.addresses.length === 0,
-        },
-      });
-      toast.success('Address Added');
+  const onSaveAddress = async (data: AddressModalFormData) => {
+    if (demoMode) {
+      if (editingAddress) {
+        dispatch({
+          type: 'UPDATE_CUSTOMER_ADDRESS',
+          payload: {
+            ...editingAddress,
+            ...data,
+          },
+        });
+        toast.success('Address Updated');
+      } else {
+        dispatch({
+          type: 'ADD_CUSTOMER_ADDRESS',
+          payload: {
+            ...data,
+            isDefault: currentCustomer.addresses.length === 0,
+          },
+        });
+        toast.success('Address Added');
+      }
+      setIsAddressModalOpen(false);
+      return;
     }
-    setIsAddressModalOpen(false);
+
+    try {
+      if (editingAddress) {
+        const updated = await addressesApi.update(editingAddress.id, {
+          recipient_name: data.name,
+          phone: data.mobile,
+          line1: data.line,
+          locality: data.locality,
+          city: data.city,
+          pincode: data.pinCode,
+          delivery_note: data.deliveryNote || undefined,
+        });
+        setApiAddresses((prev) =>
+          prev.map((a) => (a.id === updated.id ? mapAddressDto(updated) : a))
+        );
+        toast.success('Address Updated');
+      } else {
+        const created = await addressesApi.create({
+          recipient_name: data.name,
+          phone: data.mobile,
+          line1: data.line,
+          locality: data.locality,
+          city: data.city,
+          pincode: data.pinCode,
+          delivery_note: data.deliveryNote || undefined,
+          is_default: apiAddresses.length === 0,
+        });
+        setApiAddresses((prev) => [...prev, mapAddressDto(created)]);
+        toast.success('Address Added');
+      }
+      setIsAddressModalOpen(false);
+    } catch (err) {
+      toast.error('Address Error', err instanceof Error ? err.message : 'Unable to save address.');
+    }
   };
 
-  const handleSetDefault = (id: string) => {
-    dispatch({ type: 'SET_DEFAULT_ADDRESS', payload: id });
-    toast.success('Default Address Updated');
+  const handleSetDefault = async (id: string) => {
+    if (demoMode) {
+      dispatch({ type: 'SET_DEFAULT_ADDRESS', payload: id });
+      toast.success('Default Address Updated');
+      return;
+    }
+    try {
+      await addressesApi.update(id, { is_default: true });
+      setApiAddresses((prev) =>
+        prev.map((a) => ({ ...a, isDefault: a.id === id }))
+      );
+      toast.success('Default Address Updated');
+    } catch (err) {
+      toast.error('Update Failed', err instanceof Error ? err.message : 'Unable to set default.');
+    }
   };
 
-  const handleConfirmDelete = () => {
-    if (deleteTargetId) {
+  const handleConfirmDelete = async () => {
+    if (!deleteTargetId) return;
+    if (demoMode) {
       dispatch({ type: 'DELETE_CUSTOMER_ADDRESS', payload: deleteTargetId });
       setDeleteTargetId(null);
       toast.info('Address Deleted');
+      return;
+    }
+    try {
+      await addressesApi.remove(deleteTargetId);
+      setApiAddresses((prev) => prev.filter((a) => a.id !== deleteTargetId));
+      setDeleteTargetId(null);
+      toast.info('Address Deleted');
+    } catch (err) {
+      toast.error('Delete Failed', err instanceof Error ? err.message : 'Unable to delete address.');
     }
   };
+
+  if (!demoMode && loading) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Skeleton className="h-72 w-full rounded-card" />
+      </div>
+    );
+  }
+
+  if (!demoMode && error) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 pb-20">
@@ -238,7 +401,7 @@ export const ProfilePage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {currentCustomer.addresses.map((addr) => (
+          {displayedAddresses.map((addr) => (
             <div
               key={addr.id}
               className={`p-5 rounded-card border text-xs flex flex-col justify-between space-y-3 transition-colors ${

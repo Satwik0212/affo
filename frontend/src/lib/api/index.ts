@@ -10,6 +10,7 @@ import type {
 
 export { apiClient, ApiClientError, API_BASE_URL, DATA_MODE, demoAdapter, isDemoMode };
 export { adminApi } from './admin';
+export { addressesApi } from './addresses';
 export { authApi } from './auth';
 export { catalogueApi } from './catalogue';
 export { ordersApi } from './orders';
