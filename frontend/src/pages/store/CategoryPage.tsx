@@ -1,7 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useAppStore } from '../../store/AppStoreContext';
-import { ProductCard } from '../../components/storefront/ProductCard';
+import { useCatalogueData } from '../../lib/api/useCatalogueData';
+import type { CatalogueProduct } from '../../lib/api/types';
+import type { Category } from '../../types';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
+import { ProductCard, type StorefrontCardProduct } from '../../components/storefront/ProductCard';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Drawer } from '../../components/ui/Drawer';
 import { Button } from '../../components/ui/Button';
@@ -27,9 +31,76 @@ export const CategoryPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { categories, activeProducts, getCategoryBySlug } = useAppStore();
+  const {
+    products: catalogueProducts,
+    categories: catalogueCategories,
+    loading: catalogueLoading,
+    error: catalogueError,
+    retry: retryCatalogue,
+  } = useCatalogueData();
 
-  const category = getCategoryBySlug(slug || '');
+  const categories: Category[] = useMemo(
+    () =>
+      catalogueCategories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        description: '',
+        imageUrl: getCategoryImageUrl(c.slug),
+      })),
+    [catalogueCategories]
+  );
+
+  const category = useMemo(
+    () => categories.find((c) => c.slug === (slug || '')),
+    [categories, slug]
+  );
+
+  const activeProducts: StorefrontCardProduct[] = useMemo(
+    () =>
+      catalogueProducts.map((p: CatalogueProduct) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        categoryId: p.category.id,
+        description: p.description,
+        price:
+          p.variants.length === 1
+            ? p.variants[0].price.amount_minor / 100
+            : undefined,
+        unitLabel: p.variants.length === 1 ? (p.variants[0].unit || p.variants[0].label) : `${p.variants.length} options`,
+        image: p.images[0]?.url || '',
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
+      })),
+    [catalogueProducts]
+  );
+
+  const catalogueMetaById = useMemo(() => {
+    const map = new Map<
+      string,
+      { isAvailable: boolean; categoryName: string; hasMultipleVariants: boolean }
+    >();
+    for (const p of catalogueProducts) {
+      map.set(p.id, {
+        isAvailable: p.variants.some((v) => v.available),
+        categoryName: p.category.name,
+        hasMultipleVariants: p.variants.length > 1,
+      });
+    }
+    return map;
+  }, [catalogueProducts]);
+
+  const getPriceLabel = React.useCallback(
+    (productId: string): string | undefined => {
+      const item = catalogueProducts.find((p) => p.id === productId);
+      if (!item || item.variants.length === 0) return 'Unavailable';
+      if (item.variants.length > 1) return 'View options';
+      return undefined;
+    },
+    [catalogueProducts]
+  );
 
   const queryParam = searchParams.get('q') || '';
   const sortParam = searchParams.get('sort') || 'featured';
@@ -75,27 +146,36 @@ export const CategoryPage: React.FC = () => {
           if (!matchTitle && !matchDesc) return false;
         }
 
-        if (inStockOnlyParam && p.stockQuantity <= 0) {
+        if (inStockOnlyParam && !catalogueMetaById.get(p.id)?.isAvailable) {
           return false;
         }
 
         if (onOfferOnlyParam) {
-          const hasDiscount = p.compareAtPrice && p.compareAtPrice > p.price;
+          const hasDiscount =
+            p.compareAtPrice && p.price !== undefined && p.compareAtPrice > p.price;
           if (!hasDiscount) return false;
         }
 
-        if (p.price > maxPriceParam) {
+        if (p.price !== undefined && p.price > maxPriceParam) {
           return false;
         }
 
         return true;
       })
       .sort((a, b) => {
-        if (sortParam === 'price-asc') return a.price - b.price;
-        if (sortParam === 'price-desc') return b.price - a.price;
+        if (sortParam === 'price-asc') {
+          if (a.price === undefined || b.price === undefined) return 0;
+          return a.price - b.price;
+        }
+        if (sortParam === 'price-desc') {
+          if (a.price === undefined || b.price === undefined) return 0;
+          return b.price - a.price;
+        }
         if (sortParam === 'offers') {
-          const discA = a.compareAtPrice ? a.compareAtPrice - a.price : 0;
-          const discB = b.compareAtPrice ? b.compareAtPrice - b.price : 0;
+          const discA =
+            a.compareAtPrice && a.price !== undefined ? a.compareAtPrice - a.price : 0;
+          const discB =
+            b.compareAtPrice && b.price !== undefined ? b.compareAtPrice - b.price : 0;
           return discB - discA;
         }
         return 0;
@@ -335,7 +415,15 @@ export const CategoryPage: React.FC = () => {
       </div>
 
       {/* Product Grid / List */}
-      {categoryProducts.length === 0 ? (
+      {catalogueLoading ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-72 w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : catalogueError ? (
+        <ErrorState message={catalogueError} onRetry={retryCatalogue} />
+      ) : categoryProducts.length === 0 ? (
         <div className="py-12 bg-white/70 rounded-2xl border border-line/70">
           <EmptyState
             title="No produce currently matches these filters"
@@ -347,19 +435,43 @@ export const CategoryPage: React.FC = () => {
       ) : layout === 'list' ? (
         <div className="space-y-4">
           {categoryProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="list" />
+            <ProductCard
+              key={p.id}
+              product={p}
+              layout="list"
+              priceLabel={getPriceLabel(p.id)}
+              isAvailable={catalogueMetaById.get(p.id)?.isAvailable}
+              categoryName={catalogueMetaById.get(p.id)?.categoryName}
+              hasMultipleVariants={catalogueMetaById.get(p.id)?.hasMultipleVariants}
+            />
           ))}
         </div>
       ) : layout === 'compact' ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
           {categoryProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="compact" />
+            <ProductCard
+              key={p.id}
+              product={p}
+              layout="compact"
+              priceLabel={getPriceLabel(p.id)}
+              isAvailable={catalogueMetaById.get(p.id)?.isAvailable}
+              categoryName={catalogueMetaById.get(p.id)?.categoryName}
+              hasMultipleVariants={catalogueMetaById.get(p.id)?.hasMultipleVariants}
+            />
           ))}
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
           {categoryProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="grid" />
+            <ProductCard
+              key={p.id}
+              product={p}
+              layout="grid"
+              priceLabel={getPriceLabel(p.id)}
+              isAvailable={catalogueMetaById.get(p.id)?.isAvailable}
+              categoryName={catalogueMetaById.get(p.id)?.categoryName}
+              hasMultipleVariants={catalogueMetaById.get(p.id)?.hasMultipleVariants}
+            />
           ))}
         </div>
       )}

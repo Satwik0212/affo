@@ -1,6 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { catalogueApi } from '../../lib/api/catalogue';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
+import type { CatalogueProduct } from '../../lib/api/types';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { ProductCard } from '../../components/storefront/ProductCard';
 import { QuantityStepper } from '../../components/ui/QuantityStepper';
 import { Button } from '../../components/ui/Button';
@@ -24,17 +30,78 @@ import {
 export const ProductDetailPage: React.FC = () => {
   const { productId } = useParams<{ productId: string }>();
   const navigate = useNavigate();
-  const { getProductById, getCategoryById, activeProducts, addToCart } = useAppStore();
+  const { activeProducts, addToCart } = useAppStore();
   const toast = useToast();
 
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<'desc' | 'details' | 'reviews'>('desc');
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [isZoomModalOpen, setIsZoomModalOpen] = useState(false);
+  const [apiProduct, setApiProduct] = useState<CatalogueProduct | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
-  const product = getProductById(productId || '');
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      if (!productId) {
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setNotFound(false);
+      setError(null);
+      try {
+        const res = await catalogueApi.getProductById(productId);
+        if (!cancelled) {
+          setApiProduct(res);
+          const firstAvail = res.variants.find((v) => v.available) ?? res.variants[0];
+          setSelectedVariantId(firstAvail?.id ?? null);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 404) {
+            setNotFound(true);
+          } else {
+            setError(err instanceof Error ? err.message : 'Failed to load product');
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [productId, retryTick]);
 
-  if (!product) {
+  if (loading) {
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 py-12">
+        <Skeleton className="h-96 w-full rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 py-20">
+        <ErrorState
+          message={error}
+          onRetry={() => setRetryTick((t) => t + 1)}
+        />
+      </div>
+    );
+  }
+
+  if (notFound || !apiProduct) {
     return (
       <div className="max-w-[1280px] mx-auto px-4 py-20 text-center">
         <EmptyState
@@ -47,9 +114,32 @@ export const ProductDetailPage: React.FC = () => {
     );
   }
 
-  const category = getCategoryById(product.categoryId);
-  const isOutOfStock = product.stockQuantity <= 0;
-  const isLowStock = !isOutOfStock && product.stockQuantity <= 10;
+  const selectedVariant =
+    apiProduct.variants.find((v) => v.id === selectedVariantId) ??
+    apiProduct.variants[0];
+
+  const product = {
+    id: apiProduct.id,
+    name: apiProduct.name,
+    slug: apiProduct.slug,
+    categoryId: apiProduct.category.id,
+    description: apiProduct.description,
+    price: (selectedVariant?.price.amount_minor ?? 0) / 100,
+    compareAtPrice: undefined as number | undefined,
+    unitLabel: selectedVariant?.unit || selectedVariant?.label || '',
+    image: apiProduct.images[0]?.url || '',
+    sku: selectedVariant?.sku || apiProduct.id,
+    origin: '',
+    shelfLife: '',
+    storageTip: '',
+  };
+
+  const category = {
+    id: apiProduct.category.id,
+    name: apiProduct.category.name,
+    slug: apiProduct.category.slug,
+  };
+  const isOutOfStock = !selectedVariant?.available;
   const discountPercent =
     product.compareAtPrice && product.compareAtPrice > product.price
       ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
@@ -65,18 +155,20 @@ export const ProductDetailPage: React.FC = () => {
 
   const currentImage = galleryImages[activeImageIdx]?.src || baseImageUrl;
 
-  const relatedProducts = activeProducts
-    .filter((p) => p.categoryId === product.categoryId && p.id !== product.id)
-    .slice(0, 4);
+  const relatedProducts = isDemoMode()
+    ? activeProducts
+        .filter((p) => p.categoryId === product.categoryId && p.id !== product.id)
+        .slice(0, 4)
+    : [];
 
   const handleAddToCart = () => {
-    if (isOutOfStock) return;
+    if (isOutOfStock || !isDemoMode()) return;
     addToCart(product.id, quantity);
     toast.success('Added to basket', `${quantity}x ${product.name} (${product.unitLabel})`);
   };
 
   const handleBuyNow = () => {
-    if (isOutOfStock) return;
+    if (isOutOfStock || !isDemoMode()) return;
     addToCart(product.id, quantity);
     navigate('/cart');
   };
@@ -219,10 +311,6 @@ export const ProductDetailPage: React.FC = () => {
               <span className="text-xs font-semibold text-red bg-red/10 px-2.5 py-1 rounded-[6px]">
                 Sold out in today&apos;s batch
               </span>
-            ) : isLowStock ? (
-              <span className="text-xs font-semibold text-marigold-dark bg-marigold-light px-2.5 py-1 rounded-[6px]">
-                Low stock: {product.stockQuantity} units left
-              </span>
             ) : (
               <span className="text-xs font-semibold text-forest bg-mint px-2.5 py-1 rounded-[6px]">
                 In stock for morning dispatch
@@ -234,6 +322,35 @@ export const ProductDetailPage: React.FC = () => {
             {product.description}
           </p>
 
+          {/* Variant selector */}
+          {apiProduct.variants.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted block">
+                Pack / Variant
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {apiProduct.variants.map((v) => {
+                  const isSelected = v.id === selectedVariant?.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => setSelectedVariantId(v.id)}
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                        isSelected
+                          ? 'border-forest bg-forest/10 text-forest'
+                          : 'border-border bg-white text-ink hover:border-forest/50'
+                      } ${!v.available ? 'opacity-60' : ''}`}
+                    >
+                      {v.label || v.unit} — {formatCurrency(v.price.amount_minor / 100)}
+                      {!v.available ? ' (Unavailable)' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Stepper + Add / Buy Now */}
           {!isOutOfStock ? (
             <div className="space-y-4 pt-2">
@@ -243,7 +360,6 @@ export const ProductDetailPage: React.FC = () => {
                 </span>
                 <QuantityStepper
                   quantity={quantity}
-                  max={product.stockQuantity}
                   min={1}
                   onChange={(qty) => setQuantity(qty)}
                   size="md"
@@ -253,23 +369,31 @@ export const ProductDetailPage: React.FC = () => {
                 </span>
               </div>
 
+              {!isDemoMode() && (
+                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  Live cart is unavailable until variant-aware cart integration is enabled.
+                </p>
+              )}
+
               <div className="flex items-center gap-3 pt-2">
                 <Button
                   variant="primary"
                   size="md"
                   onClick={handleAddToCart}
+                  disabled={!isDemoMode()}
                   icon={<Plus className="w-4 h-4" />}
                   className="flex-1"
                 >
-                  Add to basket
+                  {isDemoMode() ? 'Add to basket' : 'Cart unavailable in API mode'}
                 </Button>
                 <Button
                   variant="secondary"
                   size="md"
                   onClick={handleBuyNow}
+                  disabled={!isDemoMode()}
                   className="flex-1"
                 >
-                  Buy now
+                  {isDemoMode() ? 'Buy now' : 'Unavailable in API mode'}
                 </Button>
               </div>
             </div>
