@@ -2,10 +2,10 @@ import React, { useState, useMemo } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
 import type { CatalogueProduct } from '../../lib/api/types';
-import type { Product, Category } from '../../types';
+import type { Category } from '../../types';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { GridSkeleton } from '../../components/ui/Skeleton';
-import { ProductCard } from '../../components/storefront/ProductCard';
+import { ProductCard, type StorefrontCardProduct } from '../../components/storefront/ProductCard';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Drawer } from '../../components/ui/Drawer';
 import { Button } from '../../components/ui/Button';
@@ -56,7 +56,7 @@ export const CategoryPage: React.FC = () => {
     [categories, slug]
   );
 
-  const activeProducts: Product[] = useMemo(
+  const activeProducts: StorefrontCardProduct[] = useMemo(
     () =>
       catalogueProducts.map((p: CatalogueProduct) => ({
         id: p.id,
@@ -64,9 +64,11 @@ export const CategoryPage: React.FC = () => {
         slug: p.slug,
         categoryId: p.category.id,
         description: p.description,
-        price: (p.variants[0]?.price.amount_minor ?? 0) / 100,
-        unitLabel: p.variants[0]?.unit || p.variants[0]?.label || '',
-        stockQuantity: p.variants.some((v) => v.available) ? 10 : 0,
+        price:
+          p.variants.length === 1
+            ? p.variants[0].price.amount_minor / 100
+            : undefined,
+        unitLabel: p.variants.length === 1 ? (p.variants[0].unit || p.variants[0].label) : `${p.variants.length} options`,
         image: p.images[0]?.url || '',
         isActive: true,
         createdAt: '',
@@ -74,6 +76,21 @@ export const CategoryPage: React.FC = () => {
       })),
     [catalogueProducts]
   );
+
+  const catalogueMetaById = useMemo(() => {
+    const map = new Map<
+      string,
+      { isAvailable: boolean; categoryName: string; hasMultipleVariants: boolean }
+    >();
+    for (const p of catalogueProducts) {
+      map.set(p.id, {
+        isAvailable: p.variants.some((v) => v.available),
+        categoryName: p.category.name,
+        hasMultipleVariants: p.variants.length > 1,
+      });
+    }
+    return map;
+  }, [catalogueProducts]);
 
   const getPriceLabel = React.useCallback(
     (productId: string): string | undefined => {
@@ -129,27 +146,36 @@ export const CategoryPage: React.FC = () => {
           if (!matchTitle && !matchDesc) return false;
         }
 
-        if (inStockOnlyParam && p.stockQuantity <= 0) {
+        if (inStockOnlyParam && !catalogueMetaById.get(p.id)?.isAvailable) {
           return false;
         }
 
         if (onOfferOnlyParam) {
-          const hasDiscount = p.compareAtPrice && p.compareAtPrice > p.price;
+          const hasDiscount =
+            p.compareAtPrice && p.price !== undefined && p.compareAtPrice > p.price;
           if (!hasDiscount) return false;
         }
 
-        if (p.price > maxPriceParam) {
+        if (p.price !== undefined && p.price > maxPriceParam) {
           return false;
         }
 
         return true;
       })
       .sort((a, b) => {
-        if (sortParam === 'price-asc') return a.price - b.price;
-        if (sortParam === 'price-desc') return b.price - a.price;
+        if (sortParam === 'price-asc') {
+          if (a.price === undefined || b.price === undefined) return 0;
+          return a.price - b.price;
+        }
+        if (sortParam === 'price-desc') {
+          if (a.price === undefined || b.price === undefined) return 0;
+          return b.price - a.price;
+        }
         if (sortParam === 'offers') {
-          const discA = a.compareAtPrice ? a.compareAtPrice - a.price : 0;
-          const discB = b.compareAtPrice ? b.compareAtPrice - b.price : 0;
+          const discA =
+            a.compareAtPrice && a.price !== undefined ? a.compareAtPrice - a.price : 0;
+          const discB =
+            b.compareAtPrice && b.price !== undefined ? b.compareAtPrice - b.price : 0;
           return discB - discA;
         }
         return 0;
@@ -405,19 +431,43 @@ export const CategoryPage: React.FC = () => {
       ) : layout === 'list' ? (
         <div className="space-y-4">
           {categoryProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="list" priceLabel={getPriceLabel(p.id)} />
+            <ProductCard
+              key={p.id}
+              product={p}
+              layout="list"
+              priceLabel={getPriceLabel(p.id)}
+              isAvailable={catalogueMetaById.get(p.id)?.isAvailable}
+              categoryName={catalogueMetaById.get(p.id)?.categoryName}
+              hasMultipleVariants={catalogueMetaById.get(p.id)?.hasMultipleVariants}
+            />
           ))}
         </div>
       ) : layout === 'compact' ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
           {categoryProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="compact" priceLabel={getPriceLabel(p.id)} />
+            <ProductCard
+              key={p.id}
+              product={p}
+              layout="compact"
+              priceLabel={getPriceLabel(p.id)}
+              isAvailable={catalogueMetaById.get(p.id)?.isAvailable}
+              categoryName={catalogueMetaById.get(p.id)?.categoryName}
+              hasMultipleVariants={catalogueMetaById.get(p.id)?.hasMultipleVariants}
+            />
           ))}
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
           {categoryProducts.map((p) => (
-            <ProductCard key={p.id} product={p} layout="grid" priceLabel={getPriceLabel(p.id)} />
+            <ProductCard
+              key={p.id}
+              product={p}
+              layout="grid"
+              priceLabel={getPriceLabel(p.id)}
+              isAvailable={catalogueMetaById.get(p.id)?.isAvailable}
+              categoryName={catalogueMetaById.get(p.id)?.categoryName}
+              hasMultipleVariants={catalogueMetaById.get(p.id)?.hasMultipleVariants}
+            />
           ))}
         </div>
       )}
