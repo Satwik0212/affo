@@ -3,14 +3,40 @@ import { Drawer } from '../ui/Drawer';
 import { Button } from '../ui/Button';
 import { HelpCircle, Phone, Mail, Clock, MessageSquare } from 'lucide-react';
 import { businessInfo } from '../../config/business';
+import { isDemoMode } from '../../lib/api/config';
+import { engagementApi } from '../../lib/api/engagement';
 import { useToast } from '../ui/Toast';
 
 export const HelpDrawer: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [contactName, setContactName] = useState('');
+  const [contactInfo, setContactInfo] = useState('');
+  const [contactMessage, setContactMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const toast = useToast();
 
-  const handleSimulateChat = () => {
-    toast.info('Support Assistant', 'Support helpline is active between 6:00 AM and 8:00 PM.');
+  const handleSubmitContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contactName.trim() || !contactInfo.trim() || !contactMessage.trim()) return;
+    if (isDemoMode()) {
+      toast.info('Support Assistant', 'Demo mode: helpline active between 6:00 AM and 8:00 PM.');
+      setContactMessage('');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await engagementApi.submitContactRequest({
+        name: contactName.trim(),
+        contact: contactInfo.trim(),
+        message: contactMessage.trim(),
+      });
+      toast.success('Request submitted', 'Our support team will reach out shortly.');
+      setContactMessage('');
+    } catch (err) {
+      toast.error('Submission failed', err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -77,16 +103,43 @@ export const HelpDrawer: React.FC = () => {
             </div>
           </div>
 
-          {/* Live Chat Action */}
-          <Button
-            variant="outline"
-            size="md"
-            fullWidth
-            onClick={handleSimulateChat}
-            icon={<MessageSquare className="w-4 h-4" />}
-          >
-            Message Support
-          </Button>
+          <form onSubmit={handleSubmitContact} className="space-y-2.5 pt-2 border-t border-line">
+            <h4 className="font-heading font-medium text-sm text-forest-deep">Send a Support Message</h4>
+            <input
+              type="text"
+              placeholder="Your name"
+              value={contactName}
+              onChange={(e) => setContactName(e.target.value)}
+              className="w-full rounded-lg border border-line px-3 py-2 text-xs"
+              required
+            />
+            <input
+              type="text"
+              placeholder="Phone or email"
+              value={contactInfo}
+              onChange={(e) => setContactInfo(e.target.value)}
+              className="w-full rounded-lg border border-line px-3 py-2 text-xs"
+              required
+            />
+            <textarea
+              placeholder="How can we help?"
+              value={contactMessage}
+              onChange={(e) => setContactMessage(e.target.value)}
+              rows={3}
+              className="w-full rounded-lg border border-line px-3 py-2 text-xs"
+              required
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              fullWidth
+              isLoading={submitting}
+              icon={<MessageSquare className="w-4 h-4" />}
+            >
+              Send Message
+            </Button>
+          </form>
         </div>
       </Drawer>
     </>
