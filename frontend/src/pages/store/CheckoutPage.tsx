@@ -115,6 +115,13 @@ interface CheckoutAddressItem {
   const [apiError, setApiError] = useState<string | null>(null);
   const [apiRetryTick, setApiRetryTick] = useState(0);
   const [quoteTick, setQuoteTick] = useState(0);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() =>
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
 
   useEffect(() => {
     if (demoMode) return;
@@ -214,6 +221,42 @@ interface CheckoutAddressItem {
       );
     }
     const isQuoteExpired = apiQuote ? new Date(apiQuote.expires_at).getTime() <= Date.now() : false;
+    const canPlaceApiOrder =
+      Boolean(apiQuote) &&
+      !apiQuoteLoading &&
+      !isQuoteExpired &&
+      (apiQuote?.issues.length ?? 0) === 0 &&
+      !submittingOrder;
+
+    const handlePlaceApiOrder = async () => {
+      if (!canPlaceApiOrder || !apiAddressId) return;
+      setSubmittingOrder(true);
+      setSubmitError(null);
+      try {
+        const order = await ordersApi.createOrder(
+          {
+            address_id: apiAddressId,
+            payment_method: 'cod',
+          },
+          idempotencyKey
+        );
+        navigate(`/order-success/${encodeURIComponent(order.id)}`, { replace: true });
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status === 401) {
+          navigate('/login');
+          return;
+        }
+        setSubmitError(err instanceof Error ? err.message : 'Unable to place order.');
+        setIdempotencyKey(
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`
+        );
+      } finally {
+        setSubmittingOrder(false);
+      }
+    };
+
     return (
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8 pb-20">
         <div>
@@ -326,8 +369,23 @@ interface CheckoutAddressItem {
                 <p className="text-[11px] text-muted">
                   Quote ID: <span className="font-mono">{apiQuote.quote_id}</span>
                 </p>
-                <Button variant="primary" size="lg" fullWidth disabled>
-                  Order submission enabled in F-P3
+                <p className="text-[11px] text-muted bg-cream border border-line rounded-lg px-3 py-2">
+                  Payment method: <strong>Cash on Delivery (COD)</strong>. Online gateway payments are not yet enabled.
+                </p>
+                {submitError && (
+                  <p role="alert" className="text-xs text-red bg-red/10 border border-red/20 rounded-lg px-3 py-2">
+                    {submitError}
+                  </p>
+                )}
+                <Button
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  disabled={!canPlaceApiOrder}
+                  isLoading={submittingOrder}
+                  onClick={handlePlaceApiOrder}
+                >
+                  Place COD Order
                 </Button>
               </div>
             ) : null}

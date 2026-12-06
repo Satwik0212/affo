@@ -1,9 +1,14 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
+import { ordersApi, type OrderSummary } from '../../lib/api/orders';
 import { formatCurrency, formatDateTime } from '../../lib/utils';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { Button } from '../../components/ui/Button';
 import { OrderStatus } from '../../types';
 import {
@@ -12,11 +17,139 @@ import {
 } from 'lucide-react';
 
 export const OrdersPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const { orders, currentCustomer } = useAppStore();
 
+  const [apiOrders, setApiOrders] = useState<OrderSummary[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(!demoMode);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+
   const [statusFilter, setStatusFilter] = useState<'All' | OrderStatus>('All');
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await ordersApi.getOrders();
+        if (!cancelled) {
+          setApiOrders(res.items);
+          setNextCursor(res.next_cursor);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            navigate('/login', { replace: true });
+            return;
+          }
+          setError(err instanceof Error ? err.message : 'Failed to load orders');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, navigate, retryTick]);
+
+  const handleLoadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await ordersApi.getOrders(nextCursor);
+      setApiOrders((prev) => [...prev, ...res.items]);
+      setNextCursor(res.next_cursor);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load more orders');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  if (!demoMode) {
+    if (loading) {
+      return (
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
+          <Skeleton className="h-64 w-full rounded-card" />
+        </div>
+      );
+    }
+    if (error) {
+      return (
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12">
+          <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+        </div>
+      );
+    }
+    if (apiOrders.length === 0) {
+      return (
+        <div className="max-w-md mx-auto px-4 py-16 text-center">
+          <EmptyState
+            title="No orders yet"
+            description="Your confirmed orders will appear here."
+            actionLabel="Start shopping"
+            onAction={() => navigate('/shop')}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6 pb-20">
+        <h1 className="font-heading text-3xl font-medium text-ink">
+          Order history ({apiOrders.length})
+        </h1>
+        <div className="bg-white rounded-card border border-line divide-y divide-line">
+          {apiOrders.map((ord) => (
+            <div key={ord.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-sm font-semibold text-ink">{ord.number}</span>
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-cream border border-line text-ink">
+                    {ord.status}
+                  </span>
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-mint/40 text-forest">
+                    {ord.payment_status}
+                  </span>
+                </div>
+                <p className="text-xs text-muted">{formatDateTime(ord.created_at)}</p>
+              </div>
+              <div className="flex items-center gap-4">
+                <span className="font-semibold text-ink tabular-nums">
+                  {formatCurrency(ord.total.amount_minor / 100)}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate(`/orders/${encodeURIComponent(ord.id)}`)}
+                  icon={<ArrowRight className="w-3.5 h-3.5" />}
+                >
+                  View
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+        {nextCursor && (
+          <div className="text-center">
+            <Button variant="outline" size="md" onClick={handleLoadMore} isLoading={loadingMore}>
+              Load more orders
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const customerOrders = orders.filter((o) => o.customerId === currentCustomer.id);
 
