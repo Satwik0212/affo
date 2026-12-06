@@ -1,5 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useAppStore } from '../../store/AppStoreContext';
+import { adminApi, type AdminCustomerSummary } from '../../lib/api/admin';
+import { isDemoMode } from '../../lib/api/config';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { Customer } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Drawer } from '../../components/ui/Drawer';
@@ -7,7 +11,55 @@ import { formatCurrency, formatDate } from '../../lib/utils';
 import { Search, MapPin, ShoppingBag } from 'lucide-react';
 
 export const AdminCustomersPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const { customers, orders } = useAppStore();
+
+  const [apiCustomers, setApiCustomers] = useState<AdminCustomerSummary[]>([]);
+  const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiRetryTick, setApiRetryTick] = useState(0);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setApiLoading(true);
+      setApiError(null);
+      try {
+        const res = await adminApi.getCustomers();
+        if (!cancelled) setApiCustomers(res.items);
+      } catch (err) {
+        if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load customers');
+      } finally {
+        if (!cancelled) setApiLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, apiRetryTick]);
+
+  if (!demoMode) {
+    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
+    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
+    return (
+      <div className="space-y-6 pb-20">
+        <h2 className="font-heading text-2xl font-normal text-ink">Customer Directory ({apiCustomers.length})</h2>
+        <div className="bg-white rounded-card border border-line divide-y divide-line">
+          {apiCustomers.map((c) => (
+            <div key={c.id} className="p-4 flex items-center justify-between text-xs">
+              <div>
+                <p className="font-medium text-ink text-sm">{c.name}</p>
+                <p className="text-muted">{c.phone} {c.email ? `• ${c.email}` : ''}</p>
+              </div>
+              <span className="font-mono text-muted">{c.status}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);

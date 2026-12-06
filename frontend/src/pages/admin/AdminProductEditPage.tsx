@@ -1,17 +1,80 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { catalogueApi } from '../../lib/api/catalogue';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
 import { ProductForm } from '../../components/admin/ProductForm';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
+import type { Product } from '../../types';
 
 export const AdminProductEditPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const { productId } = useParams<{ productId: string }>();
   const navigate = useNavigate();
   const { getProductById } = useAppStore();
 
-  const product = getProductById(productId || '');
+  const [apiProduct, setApiProduct] = useState<Product | null>(null);
+  const [loading, setLoading] = useState(!demoMode);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
-  if (!product) {
+  useEffect(() => {
+    if (demoMode || !productId) return;
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setNotFound(false);
+      setError(null);
+      try {
+        const res = await catalogueApi.getProductById(productId!);
+        if (!cancelled) {
+          setApiProduct({
+            id: res.id,
+            name: res.name,
+            description: res.description,
+            categoryId: res.category.id,
+            image: res.images[0]?.url || '',
+            price: (res.variants[0]?.price.amount_minor ?? 0) / 100,
+            unitLabel: res.variants[0]?.unit || res.variants[0]?.label || '',
+            stockQuantity: 0,
+            isActive: true,
+            createdAt: '',
+            updatedAt: '',
+          });
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 404) {
+            setNotFound(true);
+          } else {
+            setError(err instanceof Error ? err.message : 'Failed to load product');
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, productId, retryTick]);
+
+  const product = demoMode ? getProductById(productId || '') : apiProduct;
+
+  if (!demoMode && loading) {
+    return <Skeleton className="h-72 w-full rounded-card" />;
+  }
+  if (!demoMode && error) {
+    return <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />;
+  }
+  if ((demoMode && !product) || (!demoMode && (notFound || !product))) {
     return (
       <div className="py-12 text-center">
         <EmptyState
@@ -24,6 +87,6 @@ export const AdminProductEditPage: React.FC = () => {
     );
   }
 
-  return <ProductForm initialProduct={product} isEditing={true} />;
+  return <ProductForm initialProduct={product!} isEditing={true} />;
 };
 

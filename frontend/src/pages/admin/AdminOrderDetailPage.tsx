@@ -1,6 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { adminApi } from '../../lib/api/admin';
+import { isDemoMode } from '../../lib/api/config';
+import type { OrderDetail } from '../../lib/api/orders';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { OrderStatus } from '../../types';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
@@ -23,14 +28,121 @@ const ORDER_FLOW: OrderStatus[] = [
   'Delivered',
 ];
 
+const API_NEXT_STATUS: Record<string, string | undefined> = {
+  pending_payment: 'confirmed',
+  confirmed: 'processing',
+  processing: 'packed',
+  packed: 'out_for_delivery',
+  out_for_delivery: 'delivered',
+};
+
 export const AdminOrderDetailPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
   const { getOrderById, updateOrderStatus, cancelOrder } = useAppStore();
   const toast = useToast();
 
+  const [apiOrder, setApiOrder] = useState<OrderDetail | null>(null);
+  const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiRetryTick, setApiRetryTick] = useState(0);
+  const [apiMutating, setApiMutating] = useState(false);
+
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   const [internalNoteInput, setInternalNoteInput] = useState('');
+
+  useEffect(() => {
+    if (demoMode || !orderId) return;
+    let cancelled = false;
+    async function load() {
+      setApiLoading(true);
+      setApiError(null);
+      try {
+        const res = await adminApi.getOrderById(orderId!);
+        if (!cancelled) setApiOrder(res);
+      } catch (err) {
+        if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load order');
+      } finally {
+        if (!cancelled) setApiLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, orderId, apiRetryTick]);
+
+  if (!demoMode) {
+    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
+    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
+    if (!apiOrder) {
+      return <EmptyState title="Order Not Found" description={`No order "${orderId}" found.`} actionLabel="Back" onAction={() => navigate('/admin/orders')} />;
+    }
+    const nextStatus = API_NEXT_STATUS[apiOrder.status];
+    return (
+      <div className="space-y-6 pb-20 max-w-4xl">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-heading text-2xl font-mono text-ink">{apiOrder.number}</h2>
+            <p className="text-xs text-muted">{apiOrder.status} • {apiOrder.payment_status}</p>
+          </div>
+          <div className="flex gap-2">
+            {nextStatus && (
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={apiMutating}
+                onClick={async () => {
+                  setApiMutating(true);
+                  try {
+                    const updated = await adminApi.updateOrderStatus(apiOrder.id, { status: nextStatus });
+                    setApiOrder(updated);
+                    toast.success(`Order updated to ${updated.status}`);
+                  } catch (err) {
+                    toast.error('Update failed', err instanceof Error ? err.message : 'Failed');
+                  } finally {
+                    setApiMutating(false);
+                  }
+                }}
+              >
+                Advance to {nextStatus}
+              </Button>
+            )}
+            {apiOrder.payment_status === 'cod_pending' && (
+              <Button
+                variant="outline"
+                size="sm"
+                isLoading={apiMutating}
+                onClick={async () => {
+                  setApiMutating(true);
+                  try {
+                    const updated = await adminApi.captureCodPayment(apiOrder.id);
+                    setApiOrder(updated);
+                    toast.success('COD payment captured');
+                  } catch (err) {
+                    toast.error('Capture failed', err instanceof Error ? err.message : 'Failed');
+                  } finally {
+                    setApiMutating(false);
+                  }
+                }}
+              >
+                Capture COD
+              </Button>
+            )}
+          </div>
+        </div>
+        <div className="bg-white rounded-card border border-line p-6 divide-y divide-line text-xs">
+          {apiOrder.items.map((it) => (
+            <div key={it.variant_id} className="py-2 flex justify-between">
+              <span>{it.name} x {it.quantity}</span>
+              <span className="font-semibold tabular-nums">{formatCurrency(it.line_total.amount_minor / 100)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   const order = getOrderById(orderId || '');
 

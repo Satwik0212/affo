@@ -1,5 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useAppStore } from '../../store/AppStoreContext';
+import { adminApi, type AdminInventoryItem } from '../../lib/api/admin';
+import { isDemoMode } from '../../lib/api/config';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { Product, LOW_STOCK_THRESHOLD, getStockStatus } from '../../types';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
@@ -12,8 +16,107 @@ import {
 } from 'lucide-react';
 
 export const AdminInventoryPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const { products, categories, adjustStock } = useAppStore();
   const toast = useToast();
+
+  const [apiInventory, setApiInventory] = useState<AdminInventoryItem[]>([]);
+  const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiRetryTick, setApiRetryTick] = useState(0);
+  const [apiTarget, setApiTarget] = useState<AdminInventoryItem | null>(null);
+  const [apiDelta, setApiDelta] = useState(0);
+  const [apiReason, setApiReason] = useState('Manual adjustment');
+  const [apiSaving, setApiSaving] = useState(false);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setApiLoading(true);
+      setApiError(null);
+      try {
+        const res = await adminApi.getInventory();
+        if (!cancelled) setApiInventory(res);
+      } catch (err) {
+        if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load inventory');
+      } finally {
+        if (!cancelled) setApiLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, apiRetryTick]);
+
+  const handleApiAdjust = async () => {
+    if (!apiTarget || !apiReason.trim() || apiDelta === 0) return;
+    setApiSaving(true);
+    try {
+      const updated = await adminApi.adjustInventory({
+        variant_id: apiTarget.variant_id,
+        delta: apiDelta,
+        reason: apiReason.trim(),
+      });
+      setApiInventory((prev) =>
+        prev.map((item) =>
+          item.variant_id === updated.variant_id
+            ? { ...item, on_hand: updated.on_hand, reserved: updated.reserved }
+            : item
+        )
+      );
+      setApiTarget(null);
+      toast.success('Inventory updated');
+    } catch (err) {
+      toast.error('Adjustment failed', err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setApiSaving(false);
+    }
+  };
+
+  if (!demoMode) {
+    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
+    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
+    return (
+      <div className="space-y-6 pb-20">
+        <div>
+          <h2 className="font-heading text-2xl font-normal text-ink">Farm Inventory</h2>
+          <p className="text-xs text-muted font-mono mt-0.5">{apiInventory.length} variants tracked</p>
+        </div>
+        <div className="bg-white rounded-card border border-line divide-y divide-line">
+          {apiInventory.map((item) => (
+            <div key={item.variant_id} className="p-4 flex items-center justify-between gap-4 text-xs">
+              <div>
+                <p className="font-medium text-ink text-sm">{item.product_name} ({item.unit})</p>
+                <p className="text-muted font-mono">On hand: {item.on_hand} • Reserved: {item.reserved}</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => { setApiTarget(item); setApiDelta(10); setApiReason('Morning stock arrival'); }}>
+                Adjust
+              </Button>
+            </div>
+          ))}
+        </div>
+        {apiTarget && (
+          <Modal isOpen={true} onClose={() => setApiTarget(null)} title={`Adjust ${apiTarget.product_name}`}>
+            <div className="space-y-4">
+              <label className="block text-xs font-medium text-ink">
+                Delta (+/-)
+                <input type="number" value={apiDelta} onChange={(e) => setApiDelta(Number(e.target.value))} className="mt-1 w-full border border-line rounded-lg px-3 py-2 text-sm" />
+              </label>
+              <label className="block text-xs font-medium text-ink">
+                Reason
+                <input type="text" value={apiReason} onChange={(e) => setApiReason(e.target.value)} className="mt-1 w-full border border-line rounded-lg px-3 py-2 text-sm" />
+              </label>
+              <Button variant="primary" size="md" fullWidth isLoading={apiSaving} onClick={handleApiAdjust}>
+                Save Adjustment
+              </Button>
+            </div>
+          </Modal>
+        )}
+      </div>
+    );
+  }
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');

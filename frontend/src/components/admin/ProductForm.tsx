@@ -5,6 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Product } from '../../types';
 import { useAppStore } from '../../store/AppStoreContext';
+import { catalogueApi } from '../../lib/api/catalogue';
+import { isDemoMode } from '../../lib/api/config';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { ProductCard } from '../storefront/ProductCard';
@@ -84,7 +86,32 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     }
   };
 
-  const onSubmit = (data: ProductFormData) => {
+  const onSubmit = async (data: ProductFormData) => {
+    if (!isDemoMode()) {
+      try {
+        const payload = {
+          name: data.name,
+          description: data.description,
+          category_id: data.categoryId,
+          unit: data.unitLabel,
+          price_minor: Math.round(data.price * 100),
+          is_active: data.isActive,
+          image_url: imagePreview || undefined,
+        };
+        if (isEditing && initialProduct) {
+          await catalogueApi.updateAdminProduct(initialProduct.id, payload);
+          toast.success('Product Updated', `${data.name} saved.`);
+        } else {
+          await catalogueApi.createAdminProduct(payload);
+          toast.success('Product Added', `${data.name} created.`);
+        }
+        navigate('/admin/products');
+      } catch (err) {
+        toast.error('Save Failed', err instanceof Error ? err.message : 'Unable to save product.');
+      }
+      return;
+    }
+
     if (isEditing && initialProduct) {
       dispatch({
         type: 'UPDATE_PRODUCT',

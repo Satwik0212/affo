@@ -1,6 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { adminApi } from '../../lib/api/admin';
+import { isDemoMode } from '../../lib/api/config';
+import type { OrderSummary } from '../../lib/api/orders';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { OrderStatus } from '../../types';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
@@ -8,9 +13,82 @@ import { formatCurrency, formatDateTime } from '../../lib/utils';
 import { Search } from 'lucide-react';
 
 export const AdminOrdersPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { orders } = useAppStore();
+
+  const [apiOrders, setApiOrders] = useState<OrderSummary[]>([]);
+  const [apiNextCursor, setApiNextCursor] = useState<string | null>(null);
+  const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiRetryTick, setApiRetryTick] = useState(0);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setApiLoading(true);
+      setApiError(null);
+      try {
+        const res = await adminApi.getOrders();
+        if (!cancelled) {
+          setApiOrders(res.items);
+          setApiNextCursor(res.next_cursor);
+        }
+      } catch (err) {
+        if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load orders');
+      } finally {
+        if (!cancelled) setApiLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, apiRetryTick]);
+
+  if (!demoMode) {
+    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
+    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
+    return (
+      <div className="space-y-6 pb-20">
+        <div>
+          <h2 className="font-heading text-2xl font-normal text-ink">Orders Queue</h2>
+          <p className="text-xs text-muted font-mono mt-0.5">{apiOrders.length} orders loaded</p>
+        </div>
+        <div className="bg-white rounded-card border border-line divide-y divide-line">
+          {apiOrders.map((ord) => (
+            <div key={ord.id} className="p-4 flex items-center justify-between gap-4 text-xs">
+              <div>
+                <p className="font-mono font-semibold text-ink text-sm">{ord.number}</p>
+                <p className="text-muted">{ord.status} • {ord.payment_status} • {formatDateTime(ord.created_at)}</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="font-semibold tabular-nums">{formatCurrency(ord.total.amount_minor / 100)}</span>
+                <Button variant="outline" size="sm" onClick={() => navigate(`/admin/orders/${encodeURIComponent(ord.id)}`)}>
+                  Manage
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+        {apiNextCursor && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              const more = await adminApi.getOrders({ cursor: apiNextCursor });
+              setApiOrders((prev) => [...prev, ...more.items]);
+              setApiNextCursor(more.next_cursor);
+            }}
+          >
+            Load more
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   const urlStatus = (searchParams.get('status') as any) || 'all';
   const [selectedStatus, setSelectedStatus] = useState<'all' | OrderStatus>(urlStatus);
