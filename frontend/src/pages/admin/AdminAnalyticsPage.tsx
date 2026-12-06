@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   AreaChart,
   Area,
@@ -15,6 +15,10 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { useAppStore } from '../../store/AppStoreContext';
+import { adminApi, type AdminReportSummary } from '../../lib/api/admin';
+import { isDemoMode } from '../../lib/api/config';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { OrderStatus } from '../../types';
 import { formatCurrency } from '../../lib/utils';
 import { Button } from '../../components/ui/Button';
@@ -22,8 +26,68 @@ import { useToast } from '../../components/ui/Toast';
 import { Download } from 'lucide-react';
 
 export const AdminAnalyticsPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const { orders, categories, totalRevenue } = useAppStore();
   const toast = useToast();
+
+  const [apiSummary, setApiSummary] = useState<AdminReportSummary | null>(null);
+  const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiRetryTick, setApiRetryTick] = useState(0);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setApiLoading(true);
+      setApiError(null);
+      try {
+        const res = await adminApi.getSummary();
+        if (!cancelled) setApiSummary(res);
+      } catch (err) {
+        if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load analytics');
+      } finally {
+        if (!cancelled) setApiLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, apiRetryTick]);
+
+  if (!demoMode) {
+    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
+    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
+    if (!apiSummary) return null;
+    return (
+      <div className="space-y-6 pb-20">
+        <div className="flex items-center justify-between">
+          <h2 className="font-heading text-2xl font-normal text-ink">Analytics &amp; Reports</h2>
+          <a
+            href={adminApi.exportOrdersCsvUrl()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-line bg-white text-xs font-medium text-ink hover:bg-cream"
+          >
+            <Download className="w-3.5 h-3.5" /> Export Orders CSV
+          </a>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white rounded-card border border-line p-5">
+            <p className="text-xs text-muted">Total Orders</p>
+            <p className="text-2xl font-semibold text-ink mt-1">{apiSummary.total_orders}</p>
+          </div>
+          <div className="bg-white rounded-card border border-line p-5">
+            <p className="text-xs text-muted">Total Revenue</p>
+            <p className="text-2xl font-semibold text-ink mt-1">{formatCurrency(apiSummary.total_revenue.amount_minor / 100)}</p>
+          </div>
+          <div className="bg-white rounded-card border border-line p-5">
+            <p className="text-xs text-muted">Total Customers</p>
+            <p className="text-2xl font-semibold text-ink mt-1">{apiSummary.total_customers}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const [dateRange, setDateRange] = useState<'7' | '30' | 'all'>('7');
 
