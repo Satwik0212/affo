@@ -4,7 +4,6 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -54,10 +53,10 @@ def _run_quote_sync(
 
 
 @router.post("/quote", response_model=QuoteResponse)
-async def create_checkout_quote(
+def create_checkout_quote(
     payload: QuoteRequest,
     current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> QuoteResponse:
     """Compute an authoritative server-side checkout quote for the current cart."""
     try:
@@ -68,12 +67,10 @@ async def create_checkout_quote(
             fields=[{"field": "address_id", "message": "Must be a valid UUID."}],
         ) from exc
 
-    response = await db.run_sync(
-        lambda sync_db: _run_quote_sync(
-            sync_db,
-            user_id=current_user.id,
-            address_id=parsed_address_id,
-        )
+    response = _run_quote_sync(
+        db,
+        user_id=current_user.id,
+        address_id=parsed_address_id,
     )
-    await db.commit()
+    db.commit()
     return response

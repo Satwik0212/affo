@@ -4,7 +4,6 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -96,10 +95,10 @@ def _run_cancel_order_sync(
 
 
 @router.post("", response_model=OrderDetail)
-async def create_order(
+def create_order(
     payload: CreateOrderRequest,
     current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[Session, Depends(get_db)],
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> OrderDetail:
     """Create an idempotent order from the customer's cart."""
@@ -127,29 +126,27 @@ async def create_order(
                 fields=[{"field": "quote_id", "message": "Must be a valid UUID."}],
             ) from exc
 
-    detail = await db.run_sync(
-        lambda sync_db: _run_create_order_sync(
-            sync_db,
-            user_id=current_user.id,
-            address_id=parsed_address_id,
-            payment_method=payload.payment_method,
-            idempotency_key=idempotency_key.strip(),
-            quote_id=parsed_quote_id,
-        )
+    detail = _run_create_order_sync(
+        db,
+        user_id=current_user.id,
+        address_id=parsed_address_id,
+        payment_method=payload.payment_method,
+        idempotency_key=idempotency_key.strip(),
+        quote_id=parsed_quote_id,
     )
-    await db.commit()
+    db.commit()
     return detail
 
 
 @router.get("", response_model=PaginatedList[OrderSummary])
-async def list_orders(
+def list_orders(
     current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[Session, Depends(get_db)],
     cursor: str | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
 ) -> PaginatedList[OrderSummary]:
     """List the authenticated customer's orders with cursor pagination."""
-    rows, next_cursor = await orders_repo.list_user_orders(
+    rows, next_cursor = orders_repo.list_user_orders(
         db,
         current_user.id,
         cursor=cursor,
@@ -163,10 +160,10 @@ async def list_orders(
 
 
 @router.get("/{order_id}", response_model=OrderDetail)
-async def get_order_by_id(
+def get_order_by_id(
     order_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> OrderDetail:
     """Return a single order belonging to the authenticated customer."""
     try:
@@ -174,17 +171,17 @@ async def get_order_by_id(
     except ValueError as exc:
         raise NotFoundError(f"Order {order_id} not found") from exc
 
-    order = await orders_repo.get_user_order_by_id(db, current_user.id, parsed_order_id)
+    order = orders_repo.get_user_order_by_id(db, current_user.id, parsed_order_id)
     if order is None:
         raise NotFoundError(f"Order {order_id} not found")
     return _to_order_detail(order)
 
 
 @router.post("/{order_id}/cancel", response_model=OrderDetail)
-async def cancel_order(
+def cancel_order(
     order_id: str,
     current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[Session, Depends(get_db)],
     payload: CancelOrderRequest | None = None,
 ) -> OrderDetail:
     """Cancel an order before packed status."""
@@ -198,13 +195,11 @@ async def cancel_order(
         if payload and payload.reason and payload.reason.strip()
         else "Customer requested cancellation"
     )
-    detail = await db.run_sync(
-        lambda sync_db: _run_cancel_order_sync(
-            sync_db,
-            order_id=parsed_order_id,
-            actor_user_id=current_user.id,
-            reason=reason,
-        )
+    detail = _run_cancel_order_sync(
+        db,
+        order_id=parsed_order_id,
+        actor_user_id=current_user.id,
+        reason=reason,
     )
-    await db.commit()
+    db.commit()
     return detail

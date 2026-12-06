@@ -3,15 +3,14 @@
 import uuid
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.order import Order
 from app.repositories.catalogue import decode_offset_cursor, encode_offset_cursor
 
 
-async def list_user_orders(
-    session: AsyncSession,
+def list_user_orders(
+    session: Session,
     user_id: uuid.UUID,
     *,
     cursor: str | None = None,
@@ -26,7 +25,7 @@ async def list_user_orders(
         .offset(offset)
         .limit(limit + 1)
     )
-    rows = list((await session.execute(stmt)).scalars().all())
+    rows = list(session.scalars(stmt).all())
     next_cursor: str | None = None
     if len(rows) > limit:
         rows = rows[:limit]
@@ -34,8 +33,8 @@ async def list_user_orders(
     return rows, next_cursor
 
 
-async def get_user_order_by_id(
-    session: AsyncSession,
+def get_user_order_by_id(
+    session: Session,
     user_id: uuid.UUID,
     order_id: uuid.UUID,
 ) -> Order | None:
@@ -45,4 +44,4 @@ async def get_user_order_by_id(
         .where(Order.id == order_id, Order.user_id == user_id)
         .options(selectinload(Order.items))
     )
-    return (await session.execute(stmt)).scalar_one_or_none()
+    return session.scalar(stmt)
