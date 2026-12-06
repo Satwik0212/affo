@@ -1,0 +1,197 @@
+"""Profile, account deletion, and saved address services."""
+
+import uuid
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import ConflictError, NotFoundError, ValidationDomainError
+from app.models.address import Address
+from app.models.deletion_request import DeletionRequest
+from app.models.user import User
+from app.repositories import addresses as addresses_repo
+from app.schemas.address import AddressDto, CreateAddressPayload, UpdateAddressPayload
+from app.schemas.auth import AuthCustomer
+from app.schemas.profile import DeletionRequestResponse, UpdateProfileRequest
+from app.services.auth import to_auth_customer
+
+
+def _to_address_dto(address: Address) -> AddressDto:
+    return AddressDto(
+        id=str(address.id),
+        recipient_name=address.recipient_name,
+        phone=address.phone,
+        line1=address.line1,
+        locality=address.locality,
+        city=address.city,
+        pincode=address.pincode,
+        delivery_note=address.delivery_note,
+        is_default=address.is_default,
+    )
+
+
+def get_profile(user: User) -> AuthCustomer:
+    """Return the authenticated user's profile."""
+    return to_auth_customer(user)
+
+
+async def update_profile(
+    session: AsyncSession,
+    user: User,
+    payload: UpdateProfileRequest,
+) -> AuthCustomer:
+    """Update the authenticated user's name, email, or phone."""
+    conflict_filters = []
+
+    if payload.name is not None:
+        cleaned_name = payload.name.strip()
+        if not cleaned_name:
+            raise ValidationDomainError(
+                "Name cannot be blank.",
+                fields=[{"field": "name", "message": "Name cannot be blank."}],
+            )
+        user.name = cleaned_name
+
+    if payload.phone is not None:
+        cleaned_phone = payload.phone.strip()
+        if not cleaned_phone:
+            raise ValidationDomainError(
+                "Phone cannot be blank.",
+                fields=[{"field": "phone", "message": "Phone cannot be blank."}],
+            )
+        if cleaned_phone != user.phone:
+            conflict_filters.append(User.phone == cleaned_phone)
+        user.phone = cleaned_phone
+
+    if payload.email is not None:
+        cleaned_email = payload.email.strip().lower() or None
+        if cleaned_email is not None and cleaned_email != (user.email or "").lower():
+            conflict_filters.append(func.lower(User.email) == cleaned_email)
+        user.email = cleaned_email
+
+    if conflict_filters:
+        existing_stmt = select(User.id).where(User.id != user.id, or_(*conflict_filters))
+        if (await session.execute(existing_stmt)).scalar_one_or_none() is not None:
+            raise ConflictError("Phone or email is already in use by another account.")
+
+    await session.commit()
+    await session.refresh(user)
+    return to_auth_customer(user)
+
+
+async def request_account_deletion(
+    session: AsyncSession,
+    user: User,
+) -> DeletionRequestResponse:
+    """Create or return an active pending account deletion request."""
+    existing_stmt = select(DeletionRequest).where(
+        DeletionRequest.user_id == user.id,
+        DeletionRequest.status == "pending",
+    )
+    existing = (await session.execute(existing_stmt)).scalar_one_or_none()
+    if existing is not None:
+        return DeletionRequestResponse(
+            request_id=str(existing.id),
+            status=existing.status,
+            submitted_at=existing.submitted_at,
+        )
+
+    deletion_request = DeletionRequest(user_id=user.id, status="pending")
+    session.add(deletion_request)
+    await session.commit()
+    await session.refresh(deletion_request)
+    return DeletionRequestResponse(
+        request_id=str(deletion_request.id),
+        status=deletion_request.status,
+        submitted_at=deletion_request.submitted_at,
+    )
+
+
+async def list_addresses(session: AsyncSession, user: User) -> list[AddressDto]:
+    """List saved addresses belonging to the current user."""
+    rows = await addresses_repo.list_user_addresses(session, user.id)
+    return [_to_address_dto(row) for row in rows]
+
+
+async def create_address(
+    session: AsyncSession,
+    user: User,
+    payload: CreateAddressPayload,
+) -> AddressDto:
+    """Create a saved delivery address for the current user."""
+    if payload.is_default:
+        await addresses_repo.clear_default_addresses(session, user.id)
+
+    address = Address(
+        user_id=user.id,
+        recipient_name=payload.recipient_name.strip(),
+        phone=payload.phone.strip(),
+        line1=payload.line1.strip(),
+        locality=payload.locality.strip(),
+        city=payload.city.strip(),
+        pincode=payload.pincode.strip(),
+        delivery_note=payload.delivery_note.strip() if payload.delivery_note else None,
+        is_default=payload.is_default,
+    )
+    created = await addresses_repo.add_address(session, address)
+    await session.commit()
+    return _to_address_dto(created)
+
+
+def _parse_address_id(address_id: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(address_id)
+    except ValueError as exc:
+        raise NotFoundError(f"Address {address_id} not found") from exc
+
+
+async def update_address(
+    session: AsyncSession,
+    user: User,
+    address_id: str,
+    payload: UpdateAddressPayload,
+) -> AddressDto:
+    """Update an address owned by the current user."""
+    parsed_id = _parse_address_id(address_id)
+    address = await addresses_repo.get_user_address(session, user.id, parsed_id)
+    if address is None:
+        raise NotFoundError(f"Address {address_id} not found")
+
+    if payload.is_default is True:
+        await addresses_repo.clear_default_addresses(session, user.id, exclude_id=address.id)
+
+    if payload.recipient_name is not None:
+        address.recipient_name = payload.recipient_name.strip()
+    if payload.phone is not None:
+        address.phone = payload.phone.strip()
+    if payload.line1 is not None:
+        address.line1 = payload.line1.strip()
+    if payload.locality is not None:
+        address.locality = payload.locality.strip()
+    if payload.city is not None:
+        address.city = payload.city.strip()
+    if payload.pincode is not None:
+        address.pincode = payload.pincode.strip()
+    if payload.delivery_note is not None:
+        address.delivery_note = payload.delivery_note.strip() or None
+    if payload.is_default is not None:
+        address.is_default = payload.is_default
+
+    await session.commit()
+    await session.refresh(address)
+    return _to_address_dto(address)
+
+
+async def delete_address(
+    session: AsyncSession,
+    user: User,
+    address_id: str,
+) -> None:
+    """Delete an address owned by the current user."""
+    parsed_id = _parse_address_id(address_id)
+    address = await addresses_repo.get_user_address(session, user.id, parsed_id)
+    if address is None:
+        raise NotFoundError(f"Address {address_id} not found")
+
+    await addresses_repo.delete_address(session, address)
+    await session.commit()

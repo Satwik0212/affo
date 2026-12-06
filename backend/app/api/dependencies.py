@@ -1,0 +1,31 @@
+"""FastAPI authentication and authorization dependencies."""
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.errors import AuthorizationError
+from app.db.session import get_db
+from app.models.user import User
+from app.services import auth as auth_service
+
+
+async def get_current_user(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> User:
+    """Resolve the authenticated user from the HttpOnly session cookie."""
+    settings = get_settings()
+    raw_token = request.cookies.get(settings.session_cookie_name)
+    return await auth_service.authenticate_session_token(db, raw_token)
+
+
+async def require_admin(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    """Ensure the authenticated user has the admin role."""
+    if current_user.role != "admin":
+        raise AuthorizationError("Admin access required.")
+    return current_user
