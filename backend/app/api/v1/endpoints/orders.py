@@ -1,0 +1,210 @@
+"""Customer order submission, history, detail, and cancellation endpoints."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
+
+from app.api.dependencies import get_current_user
+from app.core.errors import NotFoundError, ValidationDomainError
+from app.db.session import get_db
+from app.models.order import Order
+from app.models.user import User
+from app.repositories import orders as orders_repo
+from app.schemas.common import Money, PaginatedList
+from app.schemas.order import (
+    CancelOrderRequest,
+    CreateOrderRequest,
+    OrderDetail,
+    OrderLineItem,
+    OrderSummary,
+)
+from app.services import checkout as checkout_service
+from app.services import orders as orders_service
+
+router = APIRouter(prefix="/orders", tags=["orders"])
+
+
+def _to_order_summary(order: Order) -> OrderSummary:
+    return OrderSummary(
+        id=str(order.id),
+        number=order.order_number,
+        status=order.status,
+        payment_status=order.payment_status,
+        total=Money(amount_minor=order.total_minor, currency=order.currency),
+        created_at=order.created_at,
+    )
+
+
+def _to_order_detail(order: Order) -> OrderDetail:
+    return OrderDetail(
+        id=str(order.id),
+        number=order.order_number,
+        status=order.status,
+        payment_status=order.payment_status,
+        total=Money(amount_minor=order.total_minor, currency=order.currency),
+        created_at=order.created_at,
+        items=[
+            OrderLineItem(
+                variant_id=str(item.variant_id),
+                name=item.name_snapshot,
+                quantity=item.quantity,
+                unit_price=Money(amount_minor=item.unit_price_minor, currency=item.currency),
+                line_total=Money(amount_minor=item.line_total_minor, currency=item.currency),
+            )
+            for item in order.items
+        ],
+    )
+
+
+def _run_create_order_sync(
+    sync_db: Session,
+    *,
+    user_id: uuid.UUID,
+    address_id: uuid.UUID,
+    payment_method: str,
+    idempotency_key: str,
+    quote_id: uuid.UUID | None,
+) -> OrderDetail:
+    result = checkout_service.create_order_from_cart(
+        sync_db,
+        user_id=user_id,
+        address_id=address_id,
+        payment_method=payment_method,
+        idempotency_key=idempotency_key,
+        quote_id=quote_id,
+    )
+    return _to_order_detail(result.order)
+
+
+def _run_cancel_order_sync(
+    sync_db: Session,
+    *,
+    order_id: uuid.UUID,
+    actor_user_id: uuid.UUID,
+    reason: str,
+) -> OrderDetail:
+    order = orders_service.cancel_order(
+        sync_db,
+        order_id=order_id,
+        actor_user_id=actor_user_id,
+        reason=reason,
+    )
+    return _to_order_detail(order)
+
+
+@router.post("", response_model=OrderDetail)
+async def create_order(
+    payload: CreateOrderRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> OrderDetail:
+    """Create an idempotent order from the customer's cart."""
+    if not idempotency_key or not idempotency_key.strip():
+        raise ValidationDomainError(
+            "Idempotency-Key header is required.",
+            fields=[{"field": "Idempotency-Key", "message": "Header is required."}],
+        )
+
+    try:
+        parsed_address_id = uuid.UUID(payload.address_id)
+    except ValueError as exc:
+        raise ValidationDomainError(
+            "Invalid address_id.",
+            fields=[{"field": "address_id", "message": "Must be a valid UUID."}],
+        ) from exc
+
+    parsed_quote_id: uuid.UUID | None = None
+    if payload.quote_id:
+        try:
+            parsed_quote_id = uuid.UUID(payload.quote_id)
+        except ValueError as exc:
+            raise ValidationDomainError(
+                "Invalid quote_id.",
+                fields=[{"field": "quote_id", "message": "Must be a valid UUID."}],
+            ) from exc
+
+    detail = await db.run_sync(
+        lambda sync_db: _run_create_order_sync(
+            sync_db,
+            user_id=current_user.id,
+            address_id=parsed_address_id,
+            payment_method=payload.payment_method,
+            idempotency_key=idempotency_key.strip(),
+            quote_id=parsed_quote_id,
+        )
+    )
+    await db.commit()
+    return detail
+
+
+@router.get("", response_model=PaginatedList[OrderSummary])
+async def list_orders(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    cursor: str | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> PaginatedList[OrderSummary]:
+    """List the authenticated customer's orders with cursor pagination."""
+    rows, next_cursor = await orders_repo.list_user_orders(
+        db,
+        current_user.id,
+        cursor=cursor,
+        limit=limit,
+    )
+    return PaginatedList(
+        items=[_to_order_summary(order) for order in rows],
+        next_cursor=next_cursor,
+        has_more=next_cursor is not None,
+    )
+
+
+@router.get("/{order_id}", response_model=OrderDetail)
+async def get_order_by_id(
+    order_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> OrderDetail:
+    """Return a single order belonging to the authenticated customer."""
+    try:
+        parsed_order_id = uuid.UUID(order_id)
+    except ValueError as exc:
+        raise NotFoundError(f"Order {order_id} not found") from exc
+
+    order = await orders_repo.get_user_order_by_id(db, current_user.id, parsed_order_id)
+    if order is None:
+        raise NotFoundError(f"Order {order_id} not found")
+    return _to_order_detail(order)
+
+
+@router.post("/{order_id}/cancel", response_model=OrderDetail)
+async def cancel_order(
+    order_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    payload: CancelOrderRequest | None = None,
+) -> OrderDetail:
+    """Cancel an order before packed status."""
+    try:
+        parsed_order_id = uuid.UUID(order_id)
+    except ValueError as exc:
+        raise NotFoundError(f"Order {order_id} not found") from exc
+
+    reason = (
+        payload.reason.strip()
+        if payload and payload.reason and payload.reason.strip()
+        else "Customer requested cancellation"
+    )
+    detail = await db.run_sync(
+        lambda sync_db: _run_cancel_order_sync(
+            sync_db,
+            order_id=parsed_order_id,
+            actor_user_id=current_user.id,
+            reason=reason,
+        )
+    )
+    await db.commit()
+    return detail
