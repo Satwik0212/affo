@@ -1,32 +1,59 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { authApi } from '../../lib/api/auth';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { useToast } from '../../components/ui/Toast';
 import { ArrowRight, ArrowLeft } from 'lucide-react';
 
 export const AdminLoginPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const location = useLocation();
   const { dispatch } = useAppStore();
   const toast = useToast();
 
-  const [email, setEmail] = useState('owner@annapurna.demo');
-  const [password, setPassword] = useState('demo1234');
+  const [email, setEmail] = useState(demoMode ? 'owner@annapurna.demo' : '');
+  const [password, setPassword] = useState(demoMode ? 'demo1234' : '');
   const [isLoading, setIsLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
-  const from = (location.state as any)?.from?.pathname || '/admin';
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/admin';
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setApiError(null);
     setIsLoading(true);
 
-    setTimeout(() => {
-      dispatch({ type: 'SET_ADMIN_AUTH', payload: true });
-      toast.success('Welcome to Owner Portal', 'Logged in as Annapurna Administrator.');
+    if (demoMode) {
+      setTimeout(() => {
+        dispatch({ type: 'SET_ADMIN_AUTH', payload: true });
+        toast.success('Welcome to Owner Portal', 'Logged in as Annapurna Administrator.');
+        navigate(from, { replace: true });
+      }, 400);
+      return;
+    }
+
+    try {
+      const user = await authApi.login({ identifier: email.trim(), password });
+      if (user.role !== 'admin') {
+        await authApi.logout().catch(() => {});
+        setApiError('This account does not have owner/administrator access.');
+        return;
+      }
       navigate(from, { replace: true });
-    }, 400);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setApiError(err.message);
+      } else {
+        setApiError(err instanceof Error ? err.message : 'Unable to sign in.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -47,15 +74,23 @@ export const AdminLoginPage: React.FC = () => {
         </div>
 
         {/* Demo Credentials Box */}
-        <div className="p-3.5 bg-cream/60 rounded-[10px] border border-line text-xs font-mono space-y-1">
-          <p className="text-forest font-semibold">Demo Access Credentials</p>
-          <p className="text-muted text-[11px]">
-            Email: <strong className="text-ink">owner@annapurna.demo</strong>
+        {demoMode && (
+          <div className="p-3.5 bg-cream/60 rounded-[10px] border border-line text-xs font-mono space-y-1">
+            <p className="text-forest font-semibold">Demo Access Credentials</p>
+            <p className="text-muted text-[11px]">
+              Email: <strong className="text-ink">owner@annapurna.demo</strong>
+            </p>
+            <p className="text-muted text-[11px]">
+              Password: <strong className="text-ink">demo1234</strong> (pre-filled)
+            </p>
+          </div>
+        )}
+
+        {apiError && (
+          <p role="alert" className="text-xs text-red bg-red/10 border border-red/20 rounded-lg px-3 py-2">
+            {apiError}
           </p>
-          <p className="text-muted text-[11px]">
-            Password: <strong className="text-ink">demo1234</strong> (pre-filled)
-          </p>
-        </div>
+        )}
 
         <form onSubmit={handleLogin} className="space-y-4">
           <Input

@@ -1,6 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { authApi, type AuthCustomer } from '../../lib/api/auth';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { formatCurrency, formatDate } from '../../lib/utils';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
@@ -17,11 +22,77 @@ import {
 } from 'lucide-react';
 
 export const AccountPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const { currentCustomer, orders, resetDemoData } = useAppStore();
   const toast = useToast();
 
-  const customerOrders = orders.filter((o) => o.customerId === currentCustomer.id);
+  const [apiCustomer, setApiCustomer] = useState<AuthCustomer | null>(null);
+  const [loading, setLoading] = useState(!demoMode);
+  const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        const me = await authApi.getMe();
+        if (!cancelled) {
+          setApiCustomer(me);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            navigate('/login', { replace: true });
+            return;
+          }
+          setError(err instanceof Error ? err.message : 'Failed to load account');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, navigate, retryTick]);
+
+  const handleLogout = async () => {
+    try {
+      await authApi.logout();
+      navigate('/login', { replace: true });
+    } catch (err) {
+      toast.error('Sign out failed', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  if (!demoMode && loading) {
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
+        <Skeleton className="h-64 w-full rounded-card" />
+      </div>
+    );
+  }
+
+  if (!demoMode && error) {
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12">
+        <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+      </div>
+    );
+  }
+
+  const displayName = demoMode ? currentCustomer.name : (apiCustomer?.name ?? '');
+  const displayPhone = demoMode ? currentCustomer.mobile : (apiCustomer?.phone ?? '');
+  const customerOrders = demoMode
+    ? orders.filter((o) => o.customerId === currentCustomer.id)
+    : [];
   const recentOrder = customerOrders[0];
 
   const handleReset = () => {
@@ -71,14 +142,14 @@ export const AccountPage: React.FC = () => {
         <div className="lg:col-span-4 bg-white rounded-card border border-line p-6 space-y-6">
           <div className="flex items-center gap-3.5 pb-5 border-b border-line">
             <div className="w-12 h-12 rounded-[10px] bg-cream text-forest font-heading text-lg font-semibold flex items-center justify-center border border-line shrink-0">
-              {currentCustomer.name.charAt(0)}
+              {displayName.charAt(0) || 'A'}
             </div>
             <div className="min-w-0">
               <h2 className="font-semibold text-ink truncate text-sm">
-                {currentCustomer.name}
+                {displayName}
               </h2>
               <p className="text-xs text-muted flex items-center gap-1 mt-0.5">
-                <Phone className="w-3 h-3 text-muted" /> {currentCustomer.mobile}
+                <Phone className="w-3 h-3 text-muted" /> {displayPhone}
               </p>
             </div>
           </div>
@@ -109,12 +180,21 @@ export const AccountPage: React.FC = () => {
           </nav>
 
           <div className="pt-4 border-t border-line">
-            <button
-              onClick={handleReset}
-              className="text-xs text-muted hover:text-forest flex items-center gap-1.5 transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Reset demo seed data
-            </button>
+            {demoMode ? (
+              <button
+                onClick={handleReset}
+                className="text-xs text-muted hover:text-forest flex items-center gap-1.5 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Reset demo seed data
+              </button>
+            ) : (
+              <button
+                onClick={handleLogout}
+                className="text-xs text-red hover:underline flex items-center gap-1.5 transition-colors font-medium"
+              >
+                Sign out
+              </button>
+            )}
           </div>
         </div>
 

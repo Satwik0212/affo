@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Lock, Mail, Phone, User } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { authApi } from '../../lib/api/auth';
+import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 
 export const RegisterPage: React.FC = () => {
   const demoMode = isDemoMode();
+  const navigate = useNavigate();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
@@ -18,6 +22,7 @@ export const RegisterPage: React.FC = () => {
     password?: string;
   }>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const validate = (): boolean => {
     const nextErrors: {
@@ -42,14 +47,37 @@ export const RegisterPage: React.FC = () => {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setStatusMessage(null);
+    setApiError(null);
     if (!validate()) return;
-    setStatusMessage(
-      demoMode
-        ? 'Demo mode uses the built-in sample customer profile. Account creation is disabled.'
-        : 'Live registration is unavailable until backend session integration is enabled.'
-    );
+
+    if (demoMode) {
+      setStatusMessage(
+        'Demo mode uses the built-in sample customer profile. Account creation is disabled.'
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await authApi.register({
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim() || undefined,
+        password,
+      });
+      navigate('/account', { replace: true });
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setApiError(err.message);
+      } else {
+        setApiError(err instanceof Error ? err.message : 'Unable to create account right now.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -64,14 +92,14 @@ export const RegisterPage: React.FC = () => {
           </p>
         </div>
 
-        <div
-          role="note"
-          className="p-3.5 rounded-[10px] border border-amber-200 bg-amber-50 text-xs text-amber-800"
-        >
-          {demoMode
-            ? 'Demo mode active: registration is disabled in demo mode.'
-            : 'Live customer registration is currently unavailable pending backend session integration.'}
-        </div>
+        {demoMode && (
+          <div
+            role="note"
+            className="p-3.5 rounded-[10px] border border-amber-200 bg-amber-50 text-xs text-amber-800"
+          >
+            Demo mode active: registration is disabled in demo mode.
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <Input
@@ -125,6 +153,12 @@ export const RegisterPage: React.FC = () => {
             required
           />
 
+          {apiError && (
+            <p role="alert" className="text-xs text-red bg-red/10 border border-red/20 rounded-lg px-3 py-2">
+              {apiError}
+            </p>
+          )}
+
           {statusMessage && (
             <p role="status" className="text-xs text-muted bg-cream border border-line rounded-lg px-3 py-2">
               {statusMessage}
@@ -136,10 +170,10 @@ export const RegisterPage: React.FC = () => {
             variant="primary"
             size="lg"
             fullWidth
-            disabled={!demoMode}
+            isLoading={submitting}
             icon={<ArrowRight className="w-4 h-4" />}
           >
-            {demoMode ? 'Validate Form (Demo)' : 'Registration unavailable'}
+            {demoMode ? 'Validate Form (Demo)' : 'Create account'}
           </Button>
         </form>
 

@@ -46,6 +46,7 @@ export async function apiRequest<T>(
 
   const res = await fetch(url, {
     ...init,
+    credentials: 'include',
     headers,
   });
 
@@ -90,7 +91,10 @@ export const apiClient = {
 
   getHealth: async (): Promise<HealthResponse> => {
     const baseOrigin = API_BASE_URL.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-    const res = await fetch(`${baseOrigin}/health`, { method: 'GET' });
+    const res = await fetch(`${baseOrigin}/health`, {
+      method: 'GET',
+      credentials: 'include',
+    });
     if (!res.ok) {
       throw await parseErrorResponse(res);
     }

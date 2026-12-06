@@ -1,16 +1,24 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Lock, Mail } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { authApi } from '../../lib/api/auth';
+import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 
 export const LoginPage: React.FC = () => {
   const demoMode = isDemoMode();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/account';
+
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const validate = (): boolean => {
     const nextErrors: { identifier?: string; password?: string } = {};
@@ -24,14 +32,32 @@ export const LoginPage: React.FC = () => {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setStatusMessage(null);
+    setApiError(null);
     if (!validate()) return;
-    setStatusMessage(
-      demoMode
-        ? 'Demo mode uses the built-in sample customer profile. Live sign-in is disabled.'
-        : 'Live authentication is unavailable until backend session integration is enabled.'
-    );
+
+    if (demoMode) {
+      setStatusMessage(
+        'Demo mode uses the built-in sample customer profile. Live sign-in is disabled.'
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await authApi.login({ identifier: identifier.trim(), password });
+      navigate(from, { replace: true });
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setApiError(err.message);
+      } else {
+        setApiError(err instanceof Error ? err.message : 'Unable to sign in right now.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -46,14 +72,14 @@ export const LoginPage: React.FC = () => {
           </p>
         </div>
 
-        <div
-          role="note"
-          className="p-3.5 rounded-[10px] border border-amber-200 bg-amber-50 text-xs text-amber-800"
-        >
-          {demoMode
-            ? 'Demo mode active: browse the sample customer profile on the Account page without signing in.'
-            : 'Live customer login is currently unavailable pending backend session integration.'}
-        </div>
+        {demoMode && (
+          <div
+            role="note"
+            className="p-3.5 rounded-[10px] border border-amber-200 bg-amber-50 text-xs text-amber-800"
+          >
+            Demo mode active: browse the sample customer profile on the Account page without signing in.
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <Input
@@ -82,6 +108,12 @@ export const LoginPage: React.FC = () => {
             required
           />
 
+          {apiError && (
+            <p role="alert" className="text-xs text-red bg-red/10 border border-red/20 rounded-lg px-3 py-2">
+              {apiError}
+            </p>
+          )}
+
           {statusMessage && (
             <p role="status" className="text-xs text-muted bg-cream border border-line rounded-lg px-3 py-2">
               {statusMessage}
@@ -93,10 +125,10 @@ export const LoginPage: React.FC = () => {
             variant="primary"
             size="lg"
             fullWidth
-            disabled={!demoMode}
+            isLoading={submitting}
             icon={<ArrowRight className="w-4 h-4" />}
           >
-            {demoMode ? 'Continue in Demo Mode' : 'Sign in unavailable'}
+            {demoMode ? 'Continue in Demo Mode' : 'Sign in'}
           </Button>
         </form>
 
