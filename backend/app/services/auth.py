@@ -4,8 +4,7 @@ from datetime import UTC, datetime
 from typing import Literal, cast
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import get_settings
 from app.core.errors import AuthorizationError, ConflictError, ValidationDomainError
@@ -33,7 +32,7 @@ def to_auth_customer(user: User) -> AuthCustomer:
     )
 
 
-async def _create_user_session(session: AsyncSession, user: User) -> str:
+def _create_user_session(session: Session, user: User) -> str:
     raw_token = generate_session_token()
     settings = get_settings()
     user_session = UserSession(
@@ -42,12 +41,12 @@ async def _create_user_session(session: AsyncSession, user: User) -> str:
         expires_at=datetime.now(UTC) + settings.session_ttl,
     )
     session.add(user_session)
-    await session.flush()
+    session.flush()
     return raw_token
 
 
-async def register_user(
-    session: AsyncSession,
+def register_user(
+    session: Session,
     payload: RegisterRequest,
 ) -> tuple[AuthCustomer, str]:
     """Register a new customer user and issue an opaque session token."""
@@ -71,7 +70,7 @@ async def register_user(
         filters.append(func.lower(User.email) == email)
 
     existing_stmt = select(User.id).where(or_(*filters))
-    existing = (await session.execute(existing_stmt)).scalar_one_or_none()
+    existing = session.scalar(existing_stmt)
     if existing is not None:
         raise ConflictError("An account with this phone or email already exists.")
 
@@ -84,16 +83,16 @@ async def register_user(
         status="active",
     )
     session.add(user)
-    await session.flush()
-    await session.refresh(user)
+    session.flush()
+    session.refresh(user)
 
-    raw_token = await _create_user_session(session, user)
-    await session.commit()
+    raw_token = _create_user_session(session, user)
+    session.commit()
     return to_auth_customer(user), raw_token
 
 
-async def login_user(
-    session: AsyncSession,
+def login_user(
+    session: Session,
     payload: LoginRequest,
 ) -> tuple[AuthCustomer, str]:
     """Authenticate by phone or email and issue a new opaque session token."""
@@ -111,7 +110,7 @@ async def login_user(
             func.lower(User.email) == identifier.lower(),
         )
     )
-    user = (await session.execute(stmt)).scalar_one_or_none()
+    user = session.scalar(stmt)
     if (
         user is None
         or user.status != "active"
@@ -123,12 +122,12 @@ async def login_user(
             status_code=401,
         )
 
-    raw_token = await _create_user_session(session, user)
-    await session.commit()
+    raw_token = _create_user_session(session, user)
+    session.commit()
     return to_auth_customer(user), raw_token
 
 
-async def logout_session(session: AsyncSession, raw_token: str | None) -> None:
+def logout_session(session: Session, raw_token: str | None) -> None:
     """Revoke the current session token if present."""
     if not raw_token:
         return
@@ -137,13 +136,13 @@ async def logout_session(session: AsyncSession, raw_token: str | None) -> None:
         UserSession.token_hash == token_hash,
         UserSession.revoked_at.is_(None),
     )
-    record = (await session.execute(stmt)).scalar_one_or_none()
+    record = session.scalar(stmt)
     if record is not None:
         record.revoked_at = datetime.now(UTC)
-        await session.commit()
+        session.commit()
 
 
-async def authenticate_session_token(session: AsyncSession, raw_token: str | None) -> User:
+def authenticate_session_token(session: Session, raw_token: str | None) -> User:
     """Validate an opaque session token and return the active User or raise 401."""
     if not raw_token:
         raise AuthorizationError(
@@ -163,7 +162,7 @@ async def authenticate_session_token(session: AsyncSession, raw_token: str | Non
         )
         .options(selectinload(UserSession.user))
     )
-    user_session = (await session.execute(stmt)).scalar_one_or_none()
+    user_session = session.scalar(stmt)
     if user_session is None or user_session.user.status != "active":
         raise AuthorizationError(
             "Authentication required.",
