@@ -1,12 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
+import { ordersApi, type OrderDetail } from '../../lib/api/orders';
 import { formatCurrency, formatDateTime } from '../../lib/utils';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { Drawer } from '../../components/ui/Drawer';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { OrderStatus } from '../../types';
 import { businessInfo } from '../../config/business';
@@ -32,14 +37,176 @@ const ORDER_STEPS: OrderStatus[] = [
   'Delivered',
 ];
 
+const API_CANCELLABLE_STATUSES = new Set(['pending_payment', 'confirmed', 'processing']);
+
 export const OrderDetailPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
   const { getOrderById, cancelOrder, addToCart } = useAppStore();
   const toast = useToast();
 
+  const [apiOrder, setApiOrder] = useState<OrderDetail | null>(null);
+  const [loading, setLoading] = useState(!demoMode);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+  const [cancelling, setCancelling] = useState(false);
+
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   const [isHelpDrawerOpen, setIsHelpDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (demoMode) return;
+    if (!orderId) {
+      setNotFound(true);
+      setLoading(false);
+      return;
+    }
+    const targetId = orderId;
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setNotFound(false);
+      setError(null);
+      try {
+        const res = await ordersApi.getOrderById(targetId);
+        if (!cancelled) {
+          setApiOrder(res);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            navigate('/login', { replace: true });
+            return;
+          }
+          if (err instanceof ApiClientError && err.status === 404) {
+            setNotFound(true);
+          } else {
+            setError(err instanceof Error ? err.message : 'Failed to load order');
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, orderId, navigate, retryTick]);
+
+  const handleApiCancel = async () => {
+    if (!apiOrder || cancelling) return;
+    setCancelling(true);
+    try {
+      const updated = await ordersApi.cancelOrder(apiOrder.id, 'Customer cancelled');
+      setApiOrder(updated);
+      setIsCancelConfirmOpen(false);
+      toast.success('Order cancelled', `Order ${updated.number} is now ${updated.status}.`);
+    } catch (err) {
+      toast.error('Cancel failed', err instanceof Error ? err.message : 'Unable to cancel order.');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  if (!demoMode) {
+    if (loading) {
+      return (
+        <div className="max-w-4xl mx-auto px-4 py-12">
+          <Skeleton className="h-72 w-full rounded-card" />
+        </div>
+      );
+    }
+    if (error) {
+      return (
+        <div className="max-w-4xl mx-auto px-4 py-12">
+          <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+        </div>
+      );
+    }
+    if (notFound || !apiOrder) {
+      return (
+        <div className="max-w-[1280px] mx-auto px-4 py-20 text-center">
+          <EmptyState
+            title="Order not found"
+            description={`No recorded order found with reference "${orderId}".`}
+            actionLabel="View All Orders"
+            onAction={() => navigate('/orders')}
+          />
+        </div>
+      );
+    }
+    const apiCanCancel = API_CANCELLABLE_STATUSES.has(apiOrder.status);
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6 pb-20">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="font-heading text-3xl font-medium text-ink font-mono">{apiOrder.number}</h1>
+            <p className="text-xs text-muted mt-1">{formatDateTime(apiOrder.created_at)}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-mono px-2.5 py-1 rounded bg-cream border border-line text-ink">
+              {apiOrder.status}
+            </span>
+            <span className="text-xs font-mono px-2.5 py-1 rounded bg-mint/40 text-forest">
+              {apiOrder.payment_status}
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-card border border-line p-6 space-y-4">
+          <h2 className="font-heading text-lg font-medium text-ink">Items</h2>
+          <div className="divide-y divide-line text-xs">
+            {apiOrder.items.map((item) => (
+              <div key={item.variant_id} className="py-3 flex justify-between gap-4">
+                <div>
+                  <p className="font-medium text-ink">{item.name}</p>
+                  <p className="text-muted">
+                    {item.quantity} x {formatCurrency(item.unit_price.amount_minor / 100)}
+                  </p>
+                </div>
+                <span className="font-semibold text-ink tabular-nums">
+                  {formatCurrency(item.line_total.amount_minor / 100)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-between text-sm font-semibold text-ink pt-3 border-t border-line">
+            <span>Total</span>
+            <span className="tabular-nums">{formatCurrency(apiOrder.total.amount_minor / 100)}</span>
+          </div>
+        </div>
+
+        {apiCanCancel && (
+          <div>
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => setIsCancelConfirmOpen(true)}
+              icon={<XCircle className="w-4 h-4 text-red" />}
+            >
+              Cancel Order
+            </Button>
+          </div>
+        )}
+
+        <ConfirmDialog
+          isOpen={isCancelConfirmOpen}
+          onClose={() => setIsCancelConfirmOpen(false)}
+          onConfirm={handleApiCancel}
+          title="Cancel this order?"
+          description={`Are you sure you want to cancel order ${apiOrder.number}?`}
+          confirmText="Confirm Cancel"
+          isLoading={cancelling}
+          isDestructive={true}
+        />
+      </div>
+    );
+  }
 
   const order = getOrderById(orderId || '');
 

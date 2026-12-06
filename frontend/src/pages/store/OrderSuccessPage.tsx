@@ -1,9 +1,14 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import { useAppStore } from '../../store/AppStoreContext';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
+import { ordersApi, type OrderDetail } from '../../lib/api/orders';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { formatCurrency, formatDateTime } from '../../lib/utils';
 import {
   Check,
@@ -14,14 +19,63 @@ import {
 } from 'lucide-react';
 
 export const OrderSuccessPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
   const { getOrderById } = useAppStore();
 
-  const order = getOrderById(orderId || '');
+  const [apiOrder, setApiOrder] = useState<OrderDetail | null>(null);
+  const [loading, setLoading] = useState(!demoMode);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+
+  const order = demoMode ? getOrderById(orderId || '') : undefined;
 
   useEffect(() => {
-    if (order) {
+    if (demoMode) return;
+    if (!orderId) {
+      setNotFound(true);
+      setLoading(false);
+      return;
+    }
+    const targetId = orderId;
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setNotFound(false);
+      setError(null);
+      try {
+        const res = await ordersApi.getOrderById(targetId);
+        if (!cancelled) {
+          setApiOrder(res);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            navigate('/login', { replace: true });
+            return;
+          }
+          if (err instanceof ApiClientError && err.status === 404) {
+            setNotFound(true);
+          } else {
+            setError(err instanceof Error ? err.message : 'Failed to load order');
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, orderId, navigate, retryTick]);
+
+  useEffect(() => {
+    if ((demoMode && order) || (!demoMode && apiOrder)) {
       // Light, restrained celebration per Section 6
       confetti({
         particleCount: 35,
@@ -30,7 +84,81 @@ export const OrderSuccessPage: React.FC = () => {
         colors: ['#14612A', '#4FA52A', '#A6CE39'],
       });
     }
-  }, [order]);
+  }, [demoMode, order, apiOrder]);
+
+  if (!demoMode) {
+    if (loading) {
+      return (
+        <div className="max-w-2xl mx-auto px-4 py-16">
+          <Skeleton className="h-72 w-full rounded-card" />
+        </div>
+      );
+    }
+    if (error) {
+      return (
+        <div className="max-w-2xl mx-auto px-4 py-16">
+          <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+        </div>
+      );
+    }
+    if (notFound || !apiOrder) {
+      return (
+        <div className="max-w-[1280px] mx-auto px-4 py-20 text-center">
+          <EmptyState
+            title="Order not found"
+            description={`No recorded order found with reference ID "${orderId}".`}
+            actionLabel="View All Orders"
+            onAction={() => navigate('/orders')}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16 space-y-8 pb-24">
+        <div className="text-center space-y-3">
+          <div className="w-12 h-12 rounded-[10px] bg-forest text-white mx-auto flex items-center justify-center">
+            <Check className="w-6 h-6 stroke-[2]" />
+          </div>
+          <h1 className="font-heading text-3xl font-medium text-ink">
+            Order placed successfully
+          </h1>
+          <p className="text-sm text-muted max-w-sm mx-auto">
+            Order <span className="font-mono font-semibold text-ink">{apiOrder.number}</span> is{' '}
+            <span className="font-semibold text-ink">{apiOrder.status}</span>.
+          </p>
+        </div>
+
+        <div className="bg-white rounded-card border border-line p-6 sm:p-8 space-y-4">
+          <div className="flex justify-between text-xs border-b border-line pb-3">
+            <span className="text-muted">Payment Status</span>
+            <span className="font-mono font-semibold text-ink">{apiOrder.payment_status}</span>
+          </div>
+          <div className="divide-y divide-line text-xs">
+            {apiOrder.items.map((item) => (
+              <div key={item.variant_id} className="py-2 flex justify-between">
+                <span>{item.name} x {item.quantity}</span>
+                <span className="font-medium tabular-nums">
+                  {formatCurrency(item.line_total.amount_minor / 100)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-between text-sm font-semibold text-ink pt-3 border-t border-line">
+            <span>Total</span>
+            <span className="tabular-nums">{formatCurrency(apiOrder.total.amount_minor / 100)}</span>
+          </div>
+          <div className="pt-2 flex gap-3">
+            <Button variant="primary" size="md" fullWidth onClick={() => navigate(`/orders/${apiOrder.id}`)}>
+              View Order Details
+            </Button>
+            <Button variant="outline" size="md" fullWidth onClick={() => navigate('/shop')}>
+              Continue Shopping
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!order) {
     return (
