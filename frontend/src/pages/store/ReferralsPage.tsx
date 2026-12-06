@@ -1,6 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { isDemoMode } from '../../lib/api/config';
+import { engagementApi, type ReferralSummaryDto } from '../../lib/api/engagement';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { pricingConfig } from '../../config/pricing';
 import { formatCurrency, formatDate } from '../../lib/utils';
 import { Button } from '../../components/ui/Button';
@@ -17,10 +21,65 @@ import {
 } from 'lucide-react';
 
 export const ReferralsPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const { currentCustomer, referrals, dispatch } = useAppStore();
   const toast = useToast();
 
+  const [apiReferrals, setApiReferrals] = useState<ReferralSummaryDto | null>(null);
+  const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiRetryTick, setApiRetryTick] = useState(0);
+
   const [friendNameInput, setFriendNameInput] = useState('');
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setApiLoading(true);
+      setApiError(null);
+      try {
+        const res = await engagementApi.getReferrals();
+        if (!cancelled) setApiReferrals(res);
+      } catch (err) {
+        if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load referrals');
+      } finally {
+        if (!cancelled) setApiLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, apiRetryTick]);
+
+  if (!demoMode) {
+    if (apiLoading) return <div className="max-w-[1000px] mx-auto px-4 py-8"><Skeleton className="h-64 w-full rounded-card" /></div>;
+    if (apiError) return <div className="max-w-[1000px] mx-auto px-4 py-12"><ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} /></div>;
+    return (
+      <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-6 pb-20">
+        <div className="bg-white rounded-card border border-line p-6 space-y-2">
+          <p className="text-xs text-muted uppercase tracking-wider">Your Referral Code</p>
+          <p className="text-2xl font-mono font-semibold text-forest">{apiReferrals?.referral_code || '—'}</p>
+        </div>
+        <div className="bg-white rounded-card border border-line divide-y divide-line">
+          {(apiReferrals?.referrals ?? []).length === 0 ? (
+            <div className="p-6 text-center text-xs text-muted">No referrals recorded yet.</div>
+          ) : (
+            (apiReferrals?.referrals ?? []).map((r) => (
+              <div key={r.id} className="p-4 flex items-center justify-between text-xs">
+                <div>
+                  <p className="font-medium text-ink">{r.referred_name}</p>
+                  <p className="text-muted">{r.status} • {formatDate(r.created_at)}</p>
+                </div>
+                <span className="font-semibold tabular-nums">{formatCurrency(r.reward.amount_minor / 100)}</span>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
 
   // Customer's referrals
   const customerReferrals = referrals.filter(

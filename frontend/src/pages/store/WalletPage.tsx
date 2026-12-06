@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useSpring, useTransform } from 'framer-motion';
 import { useAppStore } from '../../store/AppStoreContext';
+import { isDemoMode } from '../../lib/api/config';
+import { engagementApi, type WalletSummaryDto, type WalletTransactionDto } from '../../lib/api/engagement';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { formatCurrency, formatDateTime } from '../../lib/utils';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
@@ -25,10 +29,76 @@ const AnimatedBalance: React.FC<{ value: number }> = ({ value }) => {
 };
 
 export const WalletPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const { currentCustomer, walletTransactions } = useAppStore();
+
+  const [apiWallet, setApiWallet] = useState<WalletSummaryDto | null>(null);
+  const [apiTxs, setApiTxs] = useState<WalletTransactionDto[]>([]);
+  const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiRetryTick, setApiRetryTick] = useState(0);
 
   const [typeFilter, setTypeFilter] = useState<'all' | WalletTransactionType>('all');
   const [isTopupModalOpen, setIsTopupModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setApiLoading(true);
+      setApiError(null);
+      try {
+        const [summary, txs] = await Promise.all([
+          engagementApi.getWallet(),
+          engagementApi.getWalletTransactions(),
+        ]);
+        if (!cancelled) {
+          setApiWallet(summary);
+          setApiTxs(txs);
+        }
+      } catch (err) {
+        if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load wallet');
+      } finally {
+        if (!cancelled) setApiLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, apiRetryTick]);
+
+  if (!demoMode) {
+    if (apiLoading) return <div className="max-w-[1000px] mx-auto px-4 py-8"><Skeleton className="h-64 w-full rounded-card" /></div>;
+    if (apiError) return <div className="max-w-[1000px] mx-auto px-4 py-12"><ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} /></div>;
+    return (
+      <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-8 pb-20">
+        <div className="bg-white rounded-card border border-line p-6">
+          <p className="text-xs text-muted uppercase tracking-wider">Wallet Balance</p>
+          <p className="text-3xl font-semibold text-ink mt-1 tabular-nums">
+            {formatCurrency((apiWallet?.balance.amount_minor ?? 0) / 100)}
+          </p>
+        </div>
+        <div className="bg-white rounded-card border border-line divide-y divide-line">
+          {apiTxs.length === 0 ? (
+            <div className="p-6 text-center text-xs text-muted">No wallet transactions yet.</div>
+          ) : (
+            apiTxs.map((tx) => (
+              <div key={tx.id} className="p-4 flex items-center justify-between text-xs">
+                <div>
+                  <p className="font-medium text-ink">{tx.reason}</p>
+                  <p className="text-muted">{formatDateTime(tx.created_at)}</p>
+                </div>
+                <span className={`font-semibold tabular-nums ${tx.type === 'credit' ? 'text-forest' : 'text-red'}`}>
+                  {tx.type === 'credit' ? '+' : '-'}{formatCurrency(tx.amount.amount_minor / 100)}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const customerTxs = walletTransactions.filter(
     (tx) => tx.customerId === currentCustomer.id
