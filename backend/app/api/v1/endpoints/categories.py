@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.schemas.catalogue import CatalogueCategory
@@ -14,8 +14,8 @@ router = APIRouter(prefix="/categories", tags=["catalogue"])
 
 
 @router.get("", response_model=PaginatedList[CatalogueCategory])
-async def get_categories(
-    db: Annotated[AsyncSession, Depends(get_db)],
+def get_categories(
+    db: Annotated[Session, Depends(get_db)],
 ) -> PaginatedList[CatalogueCategory]:
     """List active product categories."""
-    return await catalogue_service.list_categories(db)
+    return catalogue_service.list_categories(db)

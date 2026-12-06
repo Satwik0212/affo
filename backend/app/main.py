@@ -28,7 +28,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings.log_level)
     yield
-    await dispose_engine()
+    dispose_engine()
 
 
 def _error_response(

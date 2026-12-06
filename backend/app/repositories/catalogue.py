@@ -5,8 +5,7 @@ import uuid
 from typing import Literal
 
 from sqlalchemy import asc, desc, exists, func, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import ValidationDomainError
 from app.models.category import Category
@@ -43,19 +42,18 @@ def decode_offset_cursor(cursor: str | None) -> int:
         ) from exc
 
 
-async def list_active_categories(session: AsyncSession) -> list[Category]:
+def list_active_categories(session: Session) -> list[Category]:
     """Return all active categories in deterministic sort order."""
     stmt = (
         select(Category)
         .where(Category.is_active.is_(True))
         .order_by(Category.sort_order.asc(), Category.id.asc())
     )
-    result = await session.execute(stmt)
-    return list(result.scalars().all())
+    return list(session.scalars(stmt).all())
 
 
-async def _fetch_variant_availability(
-    session: AsyncSession,
+def _fetch_variant_availability(
+    session: Session,
     variant_ids: list[uuid.UUID],
 ) -> dict[uuid.UUID, bool]:
     """Map each variant ID to whether (on_hand - reserved) > 0."""
@@ -66,15 +64,15 @@ async def _fetch_variant_availability(
         InventoryBalance.on_hand,
         InventoryBalance.reserved,
     ).where(InventoryBalance.variant_id.in_(variant_ids))
-    result = await session.execute(stmt)
+    result = session.execute(stmt)
     return {
         row.variant_id: (row.on_hand - row.reserved) > 0
         for row in result.all()
     }
 
 
-async def list_products(
-    session: AsyncSession,
+def list_products(
+    session: Session,
     *,
     q: str | None = None,
     category_id: uuid.UUID | None = None,
@@ -143,8 +141,7 @@ async def list_products(
         )
 
     stmt = stmt.offset(offset).limit(limit + 1)
-    result = await session.execute(stmt)
-    rows = list(result.scalars().unique().all())
+    rows = list(session.scalars(stmt).unique().all())
 
     next_cursor: str | None = None
     if len(rows) > limit:
@@ -157,12 +154,12 @@ async def list_products(
         for variant in product.variants
         if variant.is_active
     ]
-    availability = await _fetch_variant_availability(session, variant_ids)
+    availability = _fetch_variant_availability(session, variant_ids)
     return rows, availability, next_cursor
 
 
-async def get_active_product_by_id(
-    session: AsyncSession,
+def get_active_product_by_id(
+    session: Session,
     product_id: uuid.UUID,
 ) -> tuple[Product, dict[uuid.UUID, bool]] | None:
     """Fetch a single active product by ID along with its variant availability map."""
@@ -180,11 +177,10 @@ async def get_active_product_by_id(
             selectinload(Product.media),
         )
     )
-    result = await session.execute(stmt)
-    product = result.scalar_one_or_none()
+    product = session.scalar(stmt)
     if product is None:
         return None
 
     variant_ids = [variant.id for variant in product.variants if variant.is_active]
-    availability = await _fetch_variant_availability(session, variant_ids)
+    availability = _fetch_variant_availability(session, variant_ids)
     return product, availability
