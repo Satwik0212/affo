@@ -80,13 +80,14 @@ export const CategoryPage: React.FC = () => {
   const catalogueMetaById = useMemo(() => {
     const map = new Map<
       string,
-      { isAvailable: boolean; categoryName: string; hasMultipleVariants: boolean }
+      { isAvailable: boolean; categoryName: string; hasMultipleVariants: boolean; singleVariantId?: string }
     >();
     for (const p of catalogueProducts) {
       map.set(p.id, {
         isAvailable: p.variants.some((v) => v.available),
         categoryName: p.category.name,
         hasMultipleVariants: p.variants.length > 1,
+        singleVariantId: p.variants.length === 1 ? p.variants[0].id : undefined,
       });
     }
     return map;
@@ -439,6 +440,7 @@ export const CategoryPage: React.FC = () => {
               isAvailable={catalogueMetaById.get(p.id)?.isAvailable}
               categoryName={catalogueMetaById.get(p.id)?.categoryName}
               hasMultipleVariants={catalogueMetaById.get(p.id)?.hasMultipleVariants}
+              singleVariantId={catalogueMetaById.get(p.id)?.singleVariantId}
             />
           ))}
         </div>
@@ -453,6 +455,7 @@ export const CategoryPage: React.FC = () => {
               isAvailable={catalogueMetaById.get(p.id)?.isAvailable}
               categoryName={catalogueMetaById.get(p.id)?.categoryName}
               hasMultipleVariants={catalogueMetaById.get(p.id)?.hasMultipleVariants}
+              singleVariantId={catalogueMetaById.get(p.id)?.singleVariantId}
             />
           ))}
         </div>
@@ -467,6 +470,7 @@ export const CategoryPage: React.FC = () => {
               isAvailable={catalogueMetaById.get(p.id)?.isAvailable}
               categoryName={catalogueMetaById.get(p.id)?.categoryName}
               hasMultipleVariants={catalogueMetaById.get(p.id)?.hasMultipleVariants}
+              singleVariantId={catalogueMetaById.get(p.id)?.singleVariantId}
             />
           ))}
         </div>

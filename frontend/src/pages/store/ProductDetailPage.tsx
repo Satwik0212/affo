@@ -4,6 +4,7 @@ import { useAppStore } from '../../store/AppStoreContext';
 import { catalogueApi } from '../../lib/api/catalogue';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
+import { ordersApi } from '../../lib/api/orders';
 import type { CatalogueProduct } from '../../lib/api/types';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -43,6 +44,7 @@ export const ProductDetailPage: React.FC = () => {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
+  const [addingToCart, setAddingToCart] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -161,16 +163,51 @@ export const ProductDetailPage: React.FC = () => {
         .slice(0, 4)
     : [];
 
-  const handleAddToCart = () => {
-    if (isOutOfStock || !isDemoMode()) return;
-    addToCart(product.id, quantity);
-    toast.success('Added to basket', `${quantity}x ${product.name} (${product.unitLabel})`);
+  const handleAddToCart = async () => {
+    if (isOutOfStock) return;
+    if (isDemoMode()) {
+      addToCart(product.id, quantity);
+      toast.success('Added to basket', `${quantity}x ${product.name} (${product.unitLabel})`);
+      return;
+    }
+    if (!selectedVariant) return;
+    setAddingToCart(true);
+    try {
+      await ordersApi.upsertCartItem(selectedVariant.id, quantity);
+      toast.success('Added to basket', `${quantity}x ${product.name} (${product.unitLabel})`);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        toast.info('Sign in required', 'Please sign in to add items to your basket.');
+        navigate('/login');
+        return;
+      }
+      toast.error('Could not add item', err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setAddingToCart(false);
+    }
   };
 
-  const handleBuyNow = () => {
-    if (isOutOfStock || !isDemoMode()) return;
-    addToCart(product.id, quantity);
-    navigate('/cart');
+  const handleBuyNow = async () => {
+    if (isOutOfStock) return;
+    if (isDemoMode()) {
+      addToCart(product.id, quantity);
+      navigate('/cart');
+      return;
+    }
+    if (!selectedVariant) return;
+    setAddingToCart(true);
+    try {
+      await ordersApi.upsertCartItem(selectedVariant.id, quantity);
+      navigate('/cart');
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        navigate('/login');
+        return;
+      }
+      toast.error('Could not proceed', err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setAddingToCart(false);
+    }
   };
 
   const handleShare = () => {
@@ -369,31 +406,27 @@ export const ProductDetailPage: React.FC = () => {
                 </span>
               </div>
 
-              {!isDemoMode() && (
-                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                  Live cart is unavailable until variant-aware cart integration is enabled.
-                </p>
-              )}
-
               <div className="flex items-center gap-3 pt-2">
                 <Button
                   variant="primary"
                   size="md"
                   onClick={handleAddToCart}
-                  disabled={!isDemoMode()}
+                  isLoading={addingToCart}
+                  disabled={!selectedVariant?.available}
                   icon={<Plus className="w-4 h-4" />}
                   className="flex-1"
                 >
-                  {isDemoMode() ? 'Add to basket' : 'Cart unavailable in API mode'}
+                  Add to basket
                 </Button>
                 <Button
                   variant="secondary"
                   size="md"
                   onClick={handleBuyNow}
-                  disabled={!isDemoMode()}
+                  isLoading={addingToCart}
+                  disabled={!selectedVariant?.available}
                   className="flex-1"
                 >
-                  {isDemoMode() ? 'Buy now' : 'Unavailable in API mode'}
+                  Buy now
                 </Button>
               </div>
             </div>

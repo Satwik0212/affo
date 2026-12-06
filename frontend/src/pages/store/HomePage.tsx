@@ -75,13 +75,14 @@ export const HomePage: React.FC = () => {
   const catalogueMetaById = React.useMemo(() => {
     const map = new Map<
       string,
-      { isAvailable: boolean; categoryName: string; hasMultipleVariants: boolean }
+      { isAvailable: boolean; categoryName: string; hasMultipleVariants: boolean; singleVariantId?: string }
     >();
     for (const p of catalogueProducts) {
       map.set(p.id, {
         isAvailable: p.variants.some((v) => v.available),
         categoryName: p.category.name,
         hasMultipleVariants: p.variants.length > 1,
+        singleVariantId: p.variants.length === 1 ? p.variants[0].id : undefined,
       });
     }
     return map;
@@ -329,6 +330,7 @@ export const HomePage: React.FC = () => {
                   isAvailable={meta?.isAvailable}
                   categoryName={meta?.categoryName}
                   hasMultipleVariants={meta?.hasMultipleVariants}
+                  singleVariantId={meta?.singleVariantId}
                 />
               );
             })}

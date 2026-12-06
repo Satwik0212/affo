@@ -1,9 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { ApiClientError } from '../../lib/api/client';
+import { isDemoMode } from '../../lib/api/config';
+import { ordersApi, type CartResponse } from '../../lib/api/orders';
 import { QuantityStepper } from '../../components/ui/QuantityStepper';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
+import { Skeleton } from '../../components/ui/Skeleton';
 import { ProductCard } from '../../components/storefront/ProductCard';
 import { formatCurrency } from '../../lib/utils';
 import { pricingConfig } from '../../config/pricing';
@@ -20,6 +25,7 @@ import {
 } from 'lucide-react';
 
 export const CartPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const {
     detailedCart,
@@ -37,9 +43,163 @@ export const CartPage: React.FC = () => {
   } = useAppStore();
   const toast = useToast();
 
+  const [apiCart, setApiCart] = useState<CartResponse | null>(null);
+  const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiUnauthorized, setApiUnauthorized] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+
   const [isCouponOpen, setIsCouponOpen] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setApiLoading(true);
+      setApiUnauthorized(false);
+      setApiError(null);
+      try {
+        const res = await ordersApi.getCart();
+        if (!cancelled) {
+          setApiCart(res);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            setApiUnauthorized(true);
+          } else {
+            setApiError(err instanceof Error ? err.message : 'Failed to load basket');
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setApiLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, retryTick]);
+
+  const handleApiQtyChange = async (variantId: string, newQty: number) => {
+    try {
+      if (newQty <= 0) {
+        await ordersApi.removeCartItem(variantId);
+        setApiCart((prev) =>
+          prev ? { items: prev.items.filter((i) => i.variant_id !== variantId) } : prev
+        );
+      } else {
+        const updated = await ordersApi.upsertCartItem(variantId, newQty);
+        setApiCart(updated);
+      }
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        navigate('/login');
+        return;
+      }
+      toast.error('Basket update failed', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  if (!demoMode) {
+    if (apiLoading) {
+      return (
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8">
+          <Skeleton className="h-64 w-full rounded-card" />
+        </div>
+      );
+    }
+    if (apiUnauthorized) {
+      return (
+        <div className="max-w-md mx-auto px-4 py-16 text-center">
+          <EmptyState
+            title="Sign in to view your basket"
+            description="Your persistent basket is linked to your Annapurna customer account."
+            actionLabel="Sign in"
+            onAction={() => navigate('/login')}
+          />
+        </div>
+      );
+    }
+    if (apiError) {
+      return (
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12">
+          <ErrorState message={apiError} onRetry={() => setRetryTick((t) => t + 1)} />
+        </div>
+      );
+    }
+    const items = apiCart?.items ?? [];
+    if (items.length === 0) {
+      return (
+        <div className="max-w-md mx-auto px-4 py-16 text-center">
+          <EmptyState
+            title="Your basket is empty"
+            description="You haven't added any fresh produce to your basket yet."
+            actionLabel="Start shopping"
+            onAction={() => navigate('/shop')}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8 pb-20">
+        <div>
+          <h1 className="font-heading text-3xl font-medium text-ink">
+            Shopping Basket ({items.length} item{items.length !== 1 ? 's' : ''})
+          </h1>
+          <p className="text-xs text-muted mt-1">
+            Final totals, delivery fees, and discounts are calculated by the server at checkout.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-8 bg-white rounded-card border border-line divide-y divide-line">
+            {items.map((item) => (
+              <div key={item.variant_id} className="p-4 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-ink font-mono truncate">{item.variant_id}</p>
+                  {item.display_price && (
+                    <p className="text-xs text-muted mt-0.5">
+                      Unit price: {formatCurrency(item.display_price.amount_minor / 100)}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <QuantityStepper
+                    quantity={item.quantity}
+                    min={0}
+                    showDeleteAtMin={true}
+                    onChange={(newQty) => handleApiQtyChange(item.variant_id, newQty)}
+                    size="sm"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="lg:col-span-4 bg-white rounded-card border border-line p-6 space-y-4">
+            <h2 className="font-heading text-lg font-medium text-ink">Order Summary</h2>
+            <p className="text-xs text-muted">
+              Authoritative subtotal, delivery fee, tax, and payable total will be quoted on checkout.
+            </p>
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              onClick={() => navigate('/checkout')}
+              icon={<ArrowRight className="w-4 h-4" />}
+            >
+              Proceed to Checkout
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const freeDeliveryThreshold = pricingConfig.freeDeliveryThreshold;
   const amountToFree = Math.max(0, freeDeliveryThreshold - cartSubtotal);
