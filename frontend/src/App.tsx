@@ -16,6 +16,8 @@ const CartPage = lazy(() => import('./pages/store/CartPage').then((m) => ({ defa
 const CheckoutPage = lazy(() => import('./pages/store/CheckoutPage').then((m) => ({ default: m.CheckoutPage })));
 const OrderSuccessPage = lazy(() => import('./pages/store/OrderSuccessPage').then((m) => ({ default: m.OrderSuccessPage })));
 const AccountPage = lazy(() => import('./pages/store/AccountPage').then((m) => ({ default: m.AccountPage })));
+const LoginPage = lazy(() => import('./pages/store/LoginPage').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/store/RegisterPage').then((m) => ({ default: m.RegisterPage })));
 const OrdersPage = lazy(() => import('./pages/store/OrdersPage').then((m) => ({ default: m.OrdersPage })));
 const OrderDetailPage = lazy(() => import('./pages/store/OrderDetailPage').then((m) => ({ default: m.OrderDetailPage })));
 const WalletPage = lazy(() => import('./pages/store/WalletPage').then((m) => ({ default: m.WalletPage })));
@@ -72,6 +74,8 @@ export const App: React.FC = () => {
                 <Route path="checkout" element={<CheckoutPage />} />
                 <Route path="order-success/:orderId" element={<OrderSuccessPage />} />
                 <Route path="account" element={<AccountPage />} />
+                <Route path="login" element={<LoginPage />} />
+                <Route path="register" element={<RegisterPage />} />
                 <Route path="orders" element={<OrdersPage />} />
                 <Route path="orders/:orderId" element={<OrderDetailPage />} />
                 <Route path="wallet" element={<WalletPage />} />
