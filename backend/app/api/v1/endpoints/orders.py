@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.core.errors import NotFoundError, ValidationDomainError
 from app.db.session import get_db
+from app.dependencies.security import rate_limit_orders, require_csrf_origin
 from app.models.order import Order
 from app.models.user import User
 from app.repositories import orders as orders_repo
@@ -127,7 +128,12 @@ def _run_cancel_order_sync(
     return _to_order_detail(order)
 
 
-@router.post("", response_model=OrderDetail, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=OrderDetail,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_csrf_origin), Depends(rate_limit_orders)],
+)
 def create_order(
     payload: CreateOrderRequest,
     current_user: Annotated[User, Depends(get_current_user)],
@@ -213,7 +219,11 @@ def get_order_by_id(
     return _to_order_detail(order)
 
 
-@router.post("/{order_id}/cancel", response_model=OrderDetail)
+@router.post(
+    "/{order_id}/cancel",
+    response_model=OrderDetail,
+    dependencies=[Depends(require_csrf_origin)],
+)
 def cancel_order(
     order_id: str,
     current_user: Annotated[User, Depends(get_current_user)],

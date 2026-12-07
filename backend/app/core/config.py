@@ -3,11 +3,14 @@
 from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
+from urllib.parse import urlparse
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+_LOCALHOST_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
 
 
 class Settings(BaseSettings):
@@ -25,6 +28,10 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     session_cookie_name: str = "affo_session"
     session_ttl_days: int = Field(default=14, ge=1)
+    cookie_secure: bool | None = None
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    cookie_domain: str | None = None
+    cookie_path: str = "/"
 
     database_url: str | None = None
     test_database_url: str | None = None
@@ -57,6 +64,54 @@ class Settings(BaseSettings):
     def session_ttl(self) -> timedelta:
         """Return the configured user session TTL as a timedelta."""
         return timedelta(days=self.session_ttl_days)
+
+    @property
+    def is_production(self) -> bool:
+        """Return True when running in production environment."""
+        return self.app_env.strip().lower() == "production"
+
+    @property
+    def effective_cookie_secure(self) -> bool:
+        """Return whether session cookies must set the Secure attribute."""
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.is_production
+
+    @property
+    def api_docs_enabled(self) -> bool:
+        """Return False in production so OpenAPI/Swagger/ReDoc are disabled."""
+        return not self.is_production
+
+    @property
+    def fastapi_docs_kwargs(self) -> dict[str, str | None]:
+        """Return FastAPI docs_url/redoc_url/openapi_url kwargs for the active environment."""
+        if self.is_production:
+            return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+        return {"docs_url": "/docs", "redoc_url": "/redoc", "openapi_url": "/openapi.json"}
+
+    @model_validator(mode="after")
+    def validate_production_settings(self) -> "Settings":
+        """Fail closed in production when required security/database settings are unsafe."""
+        if not self.is_production:
+            return self
+
+        if not self.database_url or not self.database_url.strip():
+            raise ValueError("DATABASE_URL must be configured when APP_ENV=production.")
+
+        if not self.cors_origins:
+            raise ValueError("CORS_ORIGINS must not be empty when APP_ENV=production.")
+
+        for origin in self.cors_origins:
+            parsed = urlparse(origin)
+            hostname = (parsed.hostname or "").lower()
+            if not parsed.scheme or not hostname:
+                raise ValueError(f"Invalid CORS origin in production: {origin!r}")
+            if hostname in _LOCALHOST_HOSTS:
+                raise ValueError(
+                    f"Localhost CORS origin {origin!r} is forbidden when APP_ENV=production."
+                )
+
+        return self
 
     def require_database_url(self) -> str:
         """Return the configured database URL or raise a clear configuration error."""

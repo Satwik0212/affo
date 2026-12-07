@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.errors import DomainError
+from app.core.headers import SecurityHeadersMiddleware
 from app.core.logging import configure_logging
 from app.core.request_context import (
     generate_request_id,
@@ -53,8 +54,13 @@ def _error_response(
 def create_app() -> FastAPI:
     """Construct and configure the FastAPI application instance."""
     settings = get_settings()
-    application = FastAPI(title=settings.app_name, lifespan=lifespan)
+    application = FastAPI(
+        title=settings.app_name,
+        lifespan=lifespan,
+        **settings.fastapi_docs_kwargs,
+    )
 
+    application.add_middleware(SecurityHeadersMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
