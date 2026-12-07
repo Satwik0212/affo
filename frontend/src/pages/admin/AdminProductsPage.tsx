@@ -36,37 +36,6 @@ export const AdminProductsPage: React.FC = () => {
     retry: apiRetry,
   } = useCatalogueData();
 
-  if (!demoMode) {
-    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
-    if (apiError) return <ErrorState message={apiError} onRetry={apiRetry} />;
-    return (
-      <div className="space-y-6 pb-20">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-heading text-2xl font-normal text-ink">Produce Catalog</h2>
-            <p className="text-xs text-muted font-mono mt-0.5">{apiProducts.length} products</p>
-          </div>
-          <Button variant="primary" size="sm" onClick={() => navigate('/admin/products/new')} icon={<Plus className="w-4 h-4" />}>
-            Add Produce
-          </Button>
-        </div>
-        <div className="bg-white rounded-card border border-line divide-y divide-line">
-          {apiProducts.map((p) => (
-            <div key={p.id} className="p-4 flex items-center justify-between gap-4">
-              <div>
-                <p className="font-medium text-ink text-sm">{p.name}</p>
-                <p className="text-xs text-muted">{p.category.name} • {p.variants.length} variant(s)</p>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => navigate(`/admin/products/${encodeURIComponent(p.id)}/edit`)} icon={<Edit2 className="w-3.5 h-3.5" />}>
-                Edit
-              </Button>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -117,6 +86,37 @@ export const AdminProductsPage: React.FC = () => {
     const start = (currentPage - 1) * pageSize;
     return filteredProducts.slice(start, start + pageSize);
   }, [filteredProducts, currentPage]);
+
+  if (!demoMode) {
+    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
+    if (apiError) return <ErrorState message={apiError} onRetry={apiRetry} />;
+    return (
+      <div className="space-y-6 pb-20">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-heading text-2xl font-normal text-ink">Produce Catalog</h2>
+            <p className="text-xs text-muted font-mono mt-0.5">{apiProducts.length} products</p>
+          </div>
+          <Button variant="primary" size="sm" onClick={() => navigate('/admin/products/new')} icon={<Plus className="w-4 h-4" />}>
+            Add Produce
+          </Button>
+        </div>
+        <div className="bg-white rounded-card border border-line divide-y divide-line">
+          {apiProducts.map((p) => (
+            <div key={p.id} className="p-4 flex items-center justify-between gap-4">
+              <div>
+                <p className="font-medium text-ink text-sm">{p.name}</p>
+                <p className="text-xs text-muted">{p.category.name} • {p.variants.length} variant(s)</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => navigate(`/admin/products/${encodeURIComponent(p.id)}/edit`)} icon={<Edit2 className="w-3.5 h-3.5" />}>
+                Edit
+              </Button>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   // Selection handlers
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -247,11 +247,15 @@ interface CheckoutAddressItem {
           return;
         }
         setSubmitError(err instanceof Error ? err.message : 'Unable to place order.');
-        setIdempotencyKey(
-          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-            ? crypto.randomUUID()
-            : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`
-        );
+        // Preserve idempotency key on network/timeout/5xx errors so safe retries do not duplicate orders.
+        const isClientError = err instanceof ApiClientError && err.status >= 400 && err.status < 500;
+        if (isClientError) {
+          setIdempotencyKey(
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? crypto.randomUUID()
+              : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`
+          );
+        }
       } finally {
         setSubmittingOrder(false);
       }

@@ -4,6 +4,7 @@ import { useAppStore } from '../../store/AppStoreContext';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { ordersApi, type CartResponse } from '../../lib/api/orders';
+import { resolveCartVariantMeta, type CartVariantMeta } from '../../lib/api/cartDisplay';
 import { QuantityStepper } from '../../components/ui/QuantityStepper';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -44,6 +45,7 @@ export const CartPage: React.FC = () => {
   const toast = useToast();
 
   const [apiCart, setApiCart] = useState<CartResponse | null>(null);
+  const [variantMeta, setVariantMeta] = useState<Record<string, CartVariantMeta>>({});
   const [apiLoading, setApiLoading] = useState(!demoMode);
   const [apiUnauthorized, setApiUnauthorized] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -62,8 +64,10 @@ export const CartPage: React.FC = () => {
       setApiError(null);
       try {
         const res = await ordersApi.getCart();
+        const meta = await resolveCartVariantMeta(res.items);
         if (!cancelled) {
           setApiCart(res);
+          setVariantMeta(meta);
         }
       } catch (err) {
         if (!cancelled) {
@@ -158,27 +162,42 @@ export const CartPage: React.FC = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-8 bg-white rounded-card border border-line divide-y divide-line">
-            {items.map((item) => (
-              <div key={item.variant_id} className="p-4 flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-ink font-mono truncate">{item.variant_id}</p>
-                  {item.display_price && (
-                    <p className="text-xs text-muted mt-0.5">
-                      Unit price: {formatCurrency(item.display_price.amount_minor / 100)}
-                    </p>
-                  )}
+            {items.map((item) => {
+              const meta = variantMeta[item.variant_id];
+              return (
+                <div key={item.variant_id} className="p-4 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {meta?.image && (
+                      <img
+                        src={getProductImageUrl(meta.image)}
+                        alt={meta.productName}
+                        className="w-12 h-12 rounded-[8px] object-cover border border-line shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink truncate">
+                        {meta ? meta.productName : 'Produce item'}
+                      </p>
+                      <p className="text-xs text-muted mt-0.5">
+                        {meta ? meta.unit : 'Item details unavailable'}
+                        {item.display_price
+                          ? ` • ${formatCurrency(item.display_price.amount_minor / 100)}`
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <QuantityStepper
+                      quantity={item.quantity}
+                      min={0}
+                      showDeleteAtMin={true}
+                      onChange={(newQty) => handleApiQtyChange(item.variant_id, newQty)}
+                      size="sm"
+                    />
+                  </div>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <QuantityStepper
-                    quantity={item.quantity}
-                    min={0}
-                    showDeleteAtMin={true}
-                    onChange={(newQty) => handleApiQtyChange(item.variant_id, newQty)}
-                    size="sm"
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="lg:col-span-4 bg-white rounded-card border border-line p-6 space-y-4">

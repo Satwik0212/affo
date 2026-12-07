@@ -270,7 +270,10 @@ export const ShopPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3 self-start md:self-end">
-            <span className="text-xs font-mono text-muted bg-white/80 border border-line/80 px-3 py-1.5 rounded-full shadow-2xs">
+            <span
+              aria-live="polite"
+              className="text-xs font-mono text-muted bg-white/80 border border-line/80 px-3 py-1.5 rounded-full shadow-2xs"
+            >
               <strong className="text-forest font-semibold">{filteredProducts.length}</strong>{' '}
               {filteredProducts.length === 1 ? 'item' : 'items'} available
             </span>

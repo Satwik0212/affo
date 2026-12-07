@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -22,6 +22,8 @@ export const Modal: React.FC<ModalProps> = ({
   maxWidth = 'md',
   showCloseButton = true,
 }) => {
+  const titleId = useId();
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -54,11 +56,15 @@ export const Modal: React.FC<ModalProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
+            aria-hidden="true"
             className="fixed inset-0 bg-forest/40 backdrop-blur-sm"
           />
 
           {/* Modal Card */}
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
             initial={{ opacity: 0, scale: 0.95, y: 15 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 15 }}
@@ -71,7 +77,7 @@ export const Modal: React.FC<ModalProps> = ({
             {(title || showCloseButton) && (
               <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-cream/30">
                 <div>
-                  {title && <h3 className="font-heading text-lg font-bold text-app-text">{title}</h3>}
+                  {title && <h3 id={titleId} className="font-heading text-lg font-bold text-app-text">{title}</h3>}
                   {description && <p className="text-xs text-muted mt-0.5">{description}</p>}
                 </div>
                 {showCloseButton && (

@@ -40,7 +40,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               className
             )}
             {...props}
-          />
+          >
+            {options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
           <div className="absolute right-3.5 text-muted pointer-events-none flex items-center">
             <ChevronDown className="w-4 h-4" />
           </div>

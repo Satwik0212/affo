@@ -13,6 +13,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { useAppStore } from '../../store/AppStoreContext';
+import { isDemoMode } from '../../lib/api/config';
 import { cn } from '../../lib/utils';
 
 export interface AdminSidebarProps {
@@ -20,6 +21,7 @@ export interface AdminSidebarProps {
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({ onCloseMobile }) => {
+  const demoMode = isDemoMode();
   const { lowStockProducts, pendingOrdersCount } = useAppStore();
 
   const navItems = [
@@ -29,13 +31,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ onCloseMobile }) => 
       to: '/admin/orders',
       label: 'Orders',
       icon: ShoppingBag,
-      badge: pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
+      badge: demoMode && pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
     },
     {
       to: '/admin/inventory',
       label: 'Inventory',
       icon: Boxes,
-      badge: lowStockProducts.length > 0 ? lowStockProducts.length : undefined,
+      badge: demoMode && lowStockProducts.length > 0 ? lowStockProducts.length : undefined,
     },
     { to: '/admin/customers', label: 'Customers', icon: Users },
     { to: '/admin/wallet', label: 'Wallet Ledger', icon: Wallet },

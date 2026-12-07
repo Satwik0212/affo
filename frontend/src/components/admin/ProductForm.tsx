@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -48,13 +48,22 @@ export const ProductForm: React.FC<ProductFormProps> = ({
   initialProduct,
   isEditing = false,
 }) => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const { categories, dispatch } = useAppStore();
   const toast = useToast();
 
+  const [apiCategories, setApiCategories] = useState<Array<{ id: string; name: string }>>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(!demoMode);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [categoriesRetryTick, setCategoriesRetryTick] = useState(0);
+
   const [imagePreview, setImagePreview] = useState<string>(
-    initialProduct?.image || '/images/products/apple.jpg'
+    initialProduct?.image || (demoMode ? '/images/products/apple.jpg' : '')
   );
+  const [imageError, setImageError] = useState<string | null>(null);
+
+  const availableCategories = demoMode ? categories : apiCategories;
 
   const {
     register,
@@ -67,27 +76,75 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     defaultValues: {
       name: initialProduct?.name || '',
       description: initialProduct?.description || '',
-      categoryId: initialProduct?.categoryId || categories[0]?.id || '',
+      categoryId: initialProduct?.categoryId || (demoMode ? categories[0]?.id || '' : ''),
       price: initialProduct?.price || 100,
-      compareAtPrice: initialProduct?.compareAtPrice || null,
+      compareAtPrice: demoMode ? initialProduct?.compareAtPrice || null : null,
       unitLabel: initialProduct?.unitLabel || '1 kg',
-      stockQuantity: initialProduct?.stockQuantity ?? 25,
+      stockQuantity: demoMode ? initialProduct?.stockQuantity ?? 25 : initialProduct?.stockQuantity ?? 0,
       isActive: initialProduct?.isActive ?? true,
     },
   });
 
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function loadCategories() {
+      setCategoriesLoading(true);
+      setCategoriesError(null);
+      try {
+        const res = await catalogueApi.getCategories();
+        if (!cancelled) {
+          const mapped = res.items.map((c) => ({ id: c.id, name: c.name }));
+          setApiCategories(mapped);
+          if (mapped.length > 0 && (!initialProduct?.categoryId || !mapped.some((c) => c.id === initialProduct.categoryId))) {
+            setValue('categoryId', mapped[0].id, { shouldValidate: true });
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setCategoriesError(err instanceof Error ? err.message : 'Failed to load categories');
+        }
+      } finally {
+        if (!cancelled) {
+          setCategoriesLoading(false);
+        }
+      }
+    }
+    loadCategories();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, categoriesRetryTick, initialProduct?.categoryId, setValue]);
+
   const formValues = watch();
 
   const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!demoMode) {
+      setImageError('Local browser file uploads (blob: URLs) are not supported in API mode. Enter an HTTPS or /images/ URL instead.');
+      toast.error('Unsupported in API Mode', 'Enter an HTTPS or /images/ image URL instead of uploading a local file.');
+      return;
+    }
     const file = e.target.files?.[0];
     if (file) {
       const localUrl = URL.createObjectURL(file);
+      setImageError(null);
       setImagePreview(localUrl);
     }
   };
 
   const onSubmit = async (data: ProductFormData) => {
-    if (!isDemoMode()) {
+    if (!demoMode) {
+      const trimmedImage = imagePreview.trim();
+      if (trimmedImage.startsWith('blob:')) {
+        const msg = 'Temporary blob: image URLs cannot be saved in API mode. Use a hosted HTTPS or /images/ URL.';
+        setImageError(msg);
+        toast.error('Invalid Image URL', msg);
+        return;
+      }
+      if (categoriesLoading || categoriesError || apiCategories.length === 0) {
+        toast.error('Categories Unavailable', 'Wait for live categories to load before saving.');
+        return;
+      }
       try {
         const payload = {
           name: data.name,
@@ -96,7 +153,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
           unit: data.unitLabel,
           price_minor: Math.round(data.price * 100),
           is_active: data.isActive,
-          image_url: imagePreview || undefined,
+          image_url: trimmedImage || undefined,
         };
         if (isEditing && initialProduct) {
           await catalogueApi.updateAdminProduct(initialProduct.id, payload);
@@ -145,12 +202,12 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     id: initialProduct?.id || 'prod-preview',
     name: formValues.name || 'Produce Name Preview',
     description: formValues.description || 'Description preview...',
-    categoryId: formValues.categoryId || categories[0]?.id || '',
+    categoryId: formValues.categoryId || availableCategories[0]?.id || '',
     image: imagePreview,
     price: formValues.price || 99,
-    compareAtPrice: formValues.compareAtPrice || undefined,
+    compareAtPrice: demoMode ? formValues.compareAtPrice || undefined : undefined,
     unitLabel: formValues.unitLabel || '1 kg',
-    stockQuantity: formValues.stockQuantity ?? 10,
+    stockQuantity: demoMode ? formValues.stockQuantity ?? 10 : 1,
     isActive: formValues.isActive ?? true,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -216,14 +273,30 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 </label>
                 <select
                   {...register('categoryId')}
-                  className="w-full bg-cream/40 text-ink rounded-[10px] border border-line px-3 h-12 text-xs focus:outline-none focus:border-forest"
+                  disabled={!demoMode && categoriesLoading}
+                  className="w-full bg-cream/40 text-ink rounded-[10px] border border-line px-3 h-12 text-xs focus:outline-none focus:border-forest disabled:opacity-60"
                 >
-                  {categories.map((c) => (
+                  {!demoMode && categoriesLoading && (
+                    <option value="">Loading categories...</option>
+                  )}
+                  {availableCategories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
                   ))}
                 </select>
+                {!demoMode && categoriesError && (
+                  <div className="mt-1 flex items-center gap-2 text-xs text-red font-mono">
+                    <span>{categoriesError}</span>
+                    <button
+                      type="button"
+                      onClick={() => setCategoriesRetryTick((t) => t + 1)}
+                      className="underline text-forest"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
                 {errors.categoryId && (
                   <p className="mt-1 text-xs text-red font-mono">{errors.categoryId.message}</p>
                 )}
@@ -263,26 +336,44 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 required
               />
 
-              <Input
-                label="Compare-At Price (₹) - Optional"
-                type="number"
-                placeholder="Shows strike-through if higher"
-                {...register('compareAtPrice')}
-                error={errors.compareAtPrice?.message}
-              />
+              {demoMode ? (
+                <Input
+                  label="Compare-At Price (₹) - Optional"
+                  type="number"
+                  placeholder="Shows strike-through if higher"
+                  {...register('compareAtPrice')}
+                  error={errors.compareAtPrice?.message}
+                />
+              ) : (
+                <div className="rounded-[10px] border border-line bg-cream/40 px-3 py-2.5 flex flex-col justify-center">
+                  <span className="text-xs font-medium text-ink">Compare-At Price</span>
+                  <span className="text-[11px] text-muted mt-0.5">
+                    Unavailable in API mode (not supported by catalogue write contract).
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Stock Quantity & Active Status */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-              <Input
-                label="Stock Quantity (Units)"
-                type="number"
-                min="0"
-                {...register('stockQuantity')}
-                error={errors.stockQuantity?.message}
-                helperText="≤ 10 triggers low stock warning"
-                required
-              />
+              {demoMode ? (
+                <Input
+                  label="Stock Quantity (Units)"
+                  type="number"
+                  min="0"
+                  {...register('stockQuantity')}
+                  error={errors.stockQuantity?.message}
+                  helperText="≤ 10 triggers low stock warning"
+                  required
+                />
+              ) : (
+                <div className="rounded-[10px] border border-line bg-cream/40 px-3 py-2.5 flex flex-col justify-center">
+                  <span className="text-xs font-medium text-ink">Stock Quantity</span>
+                  <span className="text-[11px] text-muted mt-0.5">
+                    Read-only here in API mode; manage stock in Farm Inventory.
+                  </span>
+                </div>
+              )}
 
               <div className="pt-2">
                 <label className="flex items-start gap-3 cursor-pointer select-none">
@@ -303,32 +394,58 @@ export const ProductForm: React.FC<ProductFormProps> = ({
               </div>
             </div>
 
-            {/* Image Upload Simulator */}
+            {/* Image Upload Simulator / URL */}
             <div>
               <label className="block text-xs font-medium text-ink mb-1.5">
                 Produce Photograph
               </label>
               <div className="flex items-center gap-4 p-4 bg-cream/40 rounded-card border border-dashed border-line">
                 <img
-                  src={imagePreview}
+                  src={imagePreview || '/images/products/apple.jpg'}
                   alt="Preview"
-                  className="w-16 h-16 rounded-[8px] object-cover bg-white border border-line"
+                  className="w-16 h-16 rounded-[8px] object-cover bg-white border border-line shrink-0"
                 />
-                <div className="space-y-1">
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-white border border-line hover:border-forest text-xs font-medium text-ink cursor-pointer transition-colors">
-                    <Upload className="w-3.5 h-3.5 text-forest" />
-                    <span>Upload Local Image</span>
+                {demoMode ? (
+                  <div className="space-y-1">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-white border border-line hover:border-forest text-xs font-medium text-ink cursor-pointer transition-colors">
+                      <Upload className="w-3.5 h-3.5 text-forest" />
+                      <span>Upload Local Image</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageFileChange}
+                        className="hidden"
+                      />
+                    </label>
+                    <p className="text-[11px] text-muted font-mono">
+                      Local preview object for browser demo
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex-1 space-y-1.5">
                     <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageFileChange}
-                      className="hidden"
+                      type="url"
+                      value={imagePreview}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setImagePreview(val);
+                        if (val.trim().startsWith('blob:')) {
+                          setImageError('Temporary blob: URLs are not supported in API mode.');
+                        } else {
+                          setImageError(null);
+                        }
+                      }}
+                      placeholder="https://... or /images/products/apple.jpg"
+                      className="w-full bg-white text-ink rounded-[8px] border border-line px-3 py-2 text-xs focus:outline-none focus:border-forest"
                     />
-                  </label>
-                  <p className="text-[11px] text-muted font-mono">
-                    Local preview object for browser demo
-                  </p>
-                </div>
+                    <p className="text-[11px] text-muted font-mono">
+                      Provide a hosted HTTPS or /images/ path (local blob: uploads are disabled in API mode).
+                    </p>
+                    {imageError && (
+                      <p className="text-xs text-red font-mono">{imageError}</p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 

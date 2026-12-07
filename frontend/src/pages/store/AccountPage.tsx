@@ -103,25 +103,25 @@ export const AccountPage: React.FC = () => {
   const navMenuItems = [
     {
       title: 'Orders & Tracking',
-      subtitle: `${customerOrders.length} orders placed`,
+      subtitle: demoMode ? `${customerOrders.length} orders placed` : 'View order history',
       icon: ShoppingBag,
       to: '/orders',
     },
     {
       title: 'Annapurna Wallet',
-      subtitle: `Balance: ${formatCurrency(currentCustomer.walletBalance)}`,
+      subtitle: demoMode ? `Balance: ${formatCurrency(currentCustomer.walletBalance)}` : 'View wallet & ledger',
       icon: Wallet,
       to: '/wallet',
     },
     {
       title: 'Refer & Earn',
-      subtitle: `Code: ${currentCustomer.referralCode}`,
+      subtitle: demoMode ? `Code: ${currentCustomer.referralCode}` : 'View referral program',
       icon: Gift,
       to: '/referrals',
     },
     {
       title: 'Profile & Addresses',
-      subtitle: `${currentCustomer.addresses.length} delivery addresses`,
+      subtitle: demoMode ? `${currentCustomer.addresses.length} delivery addresses` : 'Manage saved addresses',
       icon: MapPin,
       to: '/profile',
     },
@@ -200,93 +200,115 @@ export const AccountPage: React.FC = () => {
 
         {/* Right: Overview & Recent Order */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Quick Wallet Highlight */}
-          <div className="p-5 bg-mint rounded-card border border-line flex items-center justify-between">
-            <div>
-              <span className="text-[11px] uppercase tracking-wider text-muted font-medium">
-                Wallet Balance
-              </span>
-              <div className="font-heading text-2xl font-semibold text-ink mt-0.5 tabular-nums">
-                {formatCurrency(currentCustomer.walletBalance)}
+          {demoMode ? (
+            <>
+              {/* Quick Wallet Highlight */}
+              <div className="p-5 bg-mint rounded-card border border-line flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] uppercase tracking-wider text-muted font-medium">
+                    Wallet Balance
+                  </span>
+                  <div className="font-heading text-2xl font-semibold text-ink mt-0.5 tabular-nums">
+                    {formatCurrency(currentCustomer.walletBalance)}
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/wallet')}
+                >
+                  View ledger
+                </Button>
               </div>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate('/wallet')}
-            >
-              View ledger
-            </Button>
-          </div>
 
-          {/* Recent Order Preview */}
-          <div className="bg-white rounded-card border border-line p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-line">
-              <h3 className="font-heading text-base font-medium text-ink">
-                Recent order
-              </h3>
-              <Link
-                to="/orders"
-                className="text-xs font-semibold text-forest hover:underline flex items-center gap-1"
-              >
-                <span>All orders ({customerOrders.length})</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            {recentOrder ? (
-              <div className="space-y-4 text-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <span className="font-mono font-semibold text-ink">{recentOrder.id}</span>
-                    <span className="text-muted ml-2">Placed {formatDate(recentOrder.createdAt)}</span>
-                  </div>
-                  <StatusBadge status={recentOrder.orderStatus} />
-                </div>
-
-                {/* Thumbnails */}
-                <div className="flex items-center gap-3 overflow-x-auto py-1">
-                  {recentOrder.items.map((it, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center gap-2 p-2 rounded-[8px] bg-cream border border-line shrink-0"
-                    >
-                      <img
-                        src={it.image}
-                        alt={it.name}
-                        className="w-10 h-10 rounded-[6px] object-cover"
-                      />
-                      <div>
-                        <p className="font-medium text-ink text-[11px] truncate max-w-[120px]">
-                          {it.name}
-                        </p>
-                        <p className="text-[10px] text-muted">{it.quantity} x {it.unitLabel}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-line">
-                  <div>
-                    <span className="text-muted text-[11px]">Total:</span>
-                    <span className="font-semibold text-ink tabular-nums ml-1.5">
-                      {formatCurrency(recentOrder.total)}
-                    </span>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigate(`/orders/${recentOrder.id}`)}
-                    icon={<ArrowRight className="w-3.5 h-3.5" />}
+              {/* Recent Order Preview */}
+              <div className="bg-white rounded-card border border-line p-6 space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-line">
+                  <h3 className="font-heading text-base font-medium text-ink">
+                    Recent order
+                  </h3>
+                  <Link
+                    to="/orders"
+                    className="text-xs font-semibold text-forest hover:underline flex items-center gap-1"
                   >
-                    View order
-                  </Button>
+                    <span>All orders ({customerOrders.length})</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
+
+                {recentOrder ? (
+                  <div className="space-y-4 text-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-semibold text-ink">{recentOrder.id}</span>
+                        <span className="text-muted ml-2">Placed {formatDate(recentOrder.createdAt)}</span>
+                      </div>
+                      <StatusBadge status={recentOrder.orderStatus} />
+                    </div>
+
+                    {/* Thumbnails */}
+                    <div className="flex items-center gap-3 overflow-x-auto py-1">
+                      {recentOrder.items.map((it, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center gap-2 p-2 rounded-[8px] bg-cream border border-line shrink-0"
+                        >
+                          <img
+                            src={it.image}
+                            alt={it.name}
+                            className="w-10 h-10 rounded-[6px] object-cover"
+                          />
+                          <div>
+                            <p className="font-medium text-ink text-[11px] truncate max-w-[120px]">
+                              {it.name}
+                            </p>
+                            <p className="text-[10px] text-muted">{it.quantity} x {it.unitLabel}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-line">
+                      <div>
+                        <span className="text-muted text-[11px]">Total:</span>
+                        <span className="font-semibold text-ink tabular-nums ml-1.5">
+                          {formatCurrency(recentOrder.total)}
+                        </span>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => navigate(`/orders/${recentOrder.id}`)}
+                        icon={<ArrowRight className="w-3.5 h-3.5" />}
+                      >
+                        View order
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted py-4 text-center">No orders placed yet.</p>
+                )}
               </div>
-            ) : (
-              <p className="text-xs text-muted py-4 text-center">No orders placed yet.</p>
-            )}
-          </div>
+            </>
+          ) : (
+            <div className="bg-white rounded-card border border-line p-6 space-y-4">
+              <h3 className="font-heading text-base font-medium text-ink">
+                Account Overview
+              </h3>
+              <p className="text-xs text-muted">
+                Signed in as <span className="font-medium text-ink">{displayName || 'Customer'}</span>
+                {apiCustomer?.email ? ` (${apiCustomer.email})` : ''}.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Button variant="outline" size="sm" onClick={() => navigate('/orders')}>
+                  View Orders
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => navigate('/profile')}>
+                  Manage Profile &amp; Addresses
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

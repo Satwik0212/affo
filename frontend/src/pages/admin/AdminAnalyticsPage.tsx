@@ -56,39 +56,6 @@ export const AdminAnalyticsPage: React.FC = () => {
     };
   }, [demoMode, apiRetryTick]);
 
-  if (!demoMode) {
-    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
-    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
-    if (!apiSummary) return null;
-    return (
-      <div className="space-y-6 pb-20">
-        <div className="flex items-center justify-between">
-          <h2 className="font-heading text-2xl font-normal text-ink">Analytics &amp; Reports</h2>
-          <a
-            href={adminApi.exportOrdersCsvUrl()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-line bg-white text-xs font-medium text-ink hover:bg-cream"
-          >
-            <Download className="w-3.5 h-3.5" /> Export Orders CSV
-          </a>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-white rounded-card border border-line p-5">
-            <p className="text-xs text-muted">Total Orders</p>
-            <p className="text-2xl font-semibold text-ink mt-1">{apiSummary.total_orders}</p>
-          </div>
-          <div className="bg-white rounded-card border border-line p-5">
-            <p className="text-xs text-muted">Total Revenue</p>
-            <p className="text-2xl font-semibold text-ink mt-1">{formatCurrency(apiSummary.total_revenue.amount_minor / 100)}</p>
-          </div>
-          <div className="bg-white rounded-card border border-line p-5">
-            <p className="text-xs text-muted">Total Customers</p>
-            <p className="text-2xl font-semibold text-ink mt-1">{apiSummary.total_customers}</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const [dateRange, setDateRange] = useState<'7' | '30' | 'all'>('7');
 
   const multiplier = dateRange === '7' ? 1 : dateRange === '30' ? 2.8 : 4.5;
@@ -148,6 +115,39 @@ export const AdminAnalyticsPage: React.FC = () => {
       { name: 'Cancelled', count: counts.Cancelled },
     ];
   }, [orders]);
+
+  if (!demoMode) {
+    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
+    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
+    if (!apiSummary) return null;
+    return (
+      <div className="space-y-6 pb-20">
+        <div className="flex items-center justify-between">
+          <h2 className="font-heading text-2xl font-normal text-ink">Analytics &amp; Reports</h2>
+          <a
+            href={adminApi.exportOrdersCsvUrl()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-line bg-white text-xs font-medium text-ink hover:bg-cream"
+          >
+            <Download className="w-3.5 h-3.5" /> Export Orders CSV
+          </a>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white rounded-card border border-line p-5">
+            <p className="text-xs text-muted">Total Orders</p>
+            <p className="text-2xl font-semibold text-ink mt-1">{apiSummary.total_orders}</p>
+          </div>
+          <div className="bg-white rounded-card border border-line p-5">
+            <p className="text-xs text-muted">Total Revenue</p>
+            <p className="text-2xl font-semibold text-ink mt-1">{formatCurrency(apiSummary.total_revenue.amount_minor / 100)}</p>
+          </div>
+          <div className="bg-white rounded-card border border-line p-5">
+            <p className="text-xs text-muted">Total Customers</p>
+            <p className="text-2xl font-semibold text-ink mt-1">{apiSummary.total_customers}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const FOREST_PALETTE = ['#14612A', '#3A7D44', '#6B9E5A', '#9BBF72', '#C6E08D', '#4B6B40'];
 

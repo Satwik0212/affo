@@ -75,6 +75,38 @@ export const AdminInventoryPage: React.FC = () => {
     }
   };
 
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [stockStatusFilter, setStockStatusFilter] = useState<'all' | 'in-stock' | 'low-stock' | 'out-of-stock'>('all');
+
+  // Adjustment Modal state
+  const [targetProduct, setTargetProduct] = useState<Product | null>(null);
+  const [adjustMode, setAdjustMode] = useState<'set' | 'delta'>('delta');
+  const [adjustValue, setAdjustValue] = useState<number>(10);
+  const [adjustReason, setAdjustReason] = useState('Morning harvest received');
+
+  const filteredProducts = useMemo(() => {
+    return products.filter((p) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        if (!p.name.toLowerCase().includes(q) && !p.id.toLowerCase().includes(q)) {
+          return false;
+        }
+      }
+
+      if (categoryFilter !== 'all' && p.categoryId !== categoryFilter) {
+        return false;
+      }
+
+      const status = getStockStatus(p.stockQuantity);
+      if (stockStatusFilter === 'in-stock' && status !== 'In Stock') return false;
+      if (stockStatusFilter === 'low-stock' && status !== 'Low Stock') return false;
+      if (stockStatusFilter === 'out-of-stock' && status !== 'Out of Stock') return false;
+
+      return true;
+    });
+  }, [products, searchQuery, categoryFilter, stockStatusFilter]);
+
   if (!demoMode) {
     if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
     if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
@@ -117,38 +149,6 @@ export const AdminInventoryPage: React.FC = () => {
       </div>
     );
   }
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [stockStatusFilter, setStockStatusFilter] = useState<'all' | 'in-stock' | 'low-stock' | 'out-of-stock'>('all');
-
-  // Adjustment Modal state
-  const [targetProduct, setTargetProduct] = useState<Product | null>(null);
-  const [adjustMode, setAdjustMode] = useState<'set' | 'delta'>('delta');
-  const [adjustValue, setAdjustValue] = useState<number>(10);
-  const [adjustReason, setAdjustReason] = useState('Morning harvest received');
-
-  const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        if (!p.name.toLowerCase().includes(q) && !p.id.toLowerCase().includes(q)) {
-          return false;
-        }
-      }
-
-      if (categoryFilter !== 'all' && p.categoryId !== categoryFilter) {
-        return false;
-      }
-
-      const status = getStockStatus(p.stockQuantity);
-      if (stockStatusFilter === 'in-stock' && status !== 'In Stock') return false;
-      if (stockStatusFilter === 'low-stock' && status !== 'Low Stock') return false;
-      if (stockStatusFilter === 'out-of-stock' && status !== 'Out of Stock') return false;
-
-      return true;
-    });
-  }, [products, searchQuery, categoryFilter, stockStatusFilter]);
 
   const handleOpenAdjust = (p: Product) => {
     setTargetProduct(p);
