@@ -1,7 +1,7 @@
 """Order creation, history, detail, and cancellation schemas."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -14,7 +14,7 @@ class CreateOrderRequest(BaseModel):
     address_id: str = Field(min_length=1)
     slot_id: str | None = None
     coupon_code: str | None = None
-    payment_method: str = Field(min_length=1, max_length=32)
+    payment_method: Literal["cod"]
     wallet_amount_minor: int | None = Field(default=None, ge=0)
     quote_id: str | None = None
 

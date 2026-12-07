@@ -50,6 +50,11 @@ def upsert_cart_item(
             "Quantity must be at least 1.",
             fields=[{"field": "quantity", "message": "Must be at least 1."}],
         )
+    if quantity > 99:
+        raise ValidationDomainError(
+            "Quantity must not exceed 99.",
+            fields=[{"field": "quantity", "message": "Must not exceed 99."}],
+        )
 
     try:
         parsed_variant_id = uuid.UUID(variant_id)
@@ -61,6 +66,12 @@ def upsert_cart_item(
         raise NotFoundError(f"Product variant {variant_id} not found")
 
     cart = carts_repo.get_or_create_cart(session, user.id)
+    existing_variant_ids = {item.variant_id for item in cart.items}
+    if parsed_variant_id not in existing_variant_ids and len(existing_variant_ids) >= 50:
+        raise ValidationDomainError(
+            "Cart cannot exceed 50 distinct items.",
+            fields=[{"field": "variant_id", "message": "Maximum 50 distinct items allowed."}],
+        )
     carts_repo.upsert_cart_item(session, cart.id, parsed_variant_id, quantity)
     session.commit()
 
