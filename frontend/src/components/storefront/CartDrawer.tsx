@@ -82,7 +82,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
           prev ? { items: prev.items.filter((i) => i.variant_id !== variantId) } : prev
         );
       } else {
-        const updated = await ordersApi.upsertCartItem(variantId, newQty);
+        const updated = await ordersApi.upsertCartItem(variantId, Math.min(99, newQty));
         setApiCart(updated);
       }
     } catch (err) {
@@ -160,6 +160,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                   </div>
                   <QuantityStepper
                     quantity={item.quantity}
+                    max={99}
                     min={0}
                     showDeleteAtMin={true}
                     onChange={(newQty) => handleApiQtyChange(item.variant_id, newQty)}
@@ -340,7 +341,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                   <div className="shrink-0 flex flex-col items-end gap-1">
                     <QuantityStepper
                       quantity={item.quantity}
-                      max={item.product.stockQuantity}
+                      max={Math.min(99, item.product.stockQuantity)}
                       min={0}
                       showDeleteAtMin={true}
                       onChange={(newQty) => {

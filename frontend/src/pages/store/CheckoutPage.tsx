@@ -237,6 +237,7 @@ interface CheckoutAddressItem {
           {
             address_id: apiAddressId,
             payment_method: 'cod',
+            quote_id: apiQuote?.quote_id,
           },
           idempotencyKey
         );
