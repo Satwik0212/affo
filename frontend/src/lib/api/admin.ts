@@ -1,7 +1,7 @@
 import { apiClient, assertApiMode } from './client';
 import { API_BASE_URL, isDemoMode } from './config';
 import type { OrderDetail, OrderSummary } from './orders';
-import type { Money, PaginatedList } from './types';
+import type { CatalogueCategory, Money, PaginatedList } from './types';
 
 export interface AdminOrderStatusPayload {
   status: string;
@@ -48,7 +48,58 @@ export interface AdminReportSummary {
   total_customers: number;
 }
 
+export interface AdminProductVariantSummary {
+  id: string;
+  sku: string;
+  label: string;
+  unit: string;
+  price: Money;
+  is_active: boolean;
+  on_hand: number;
+  reserved: number;
+  available: boolean;
+}
+
+export interface AdminProductDetail {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  status: string;
+  is_featured: boolean;
+  category: CatalogueCategory;
+  images: Array<{ url: string; alt: string }>;
+  media_video_url?: string | null;
+  variants: AdminProductVariantSummary[];
+  total_on_hand: number;
+  total_reserved: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export const adminApi = {
+  getProducts(params?: {
+    status?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<PaginatedList<AdminProductDetail>> {
+    if (isDemoMode()) return assertApiMode('adminApi.getProducts');
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== 'all') qs.set('status', params.status);
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    return apiClient.get<PaginatedList<AdminProductDetail>>(
+      `/admin/products${query ? `?${query}` : ''}`
+    );
+  },
+
+  getProductById(productId: string): Promise<AdminProductDetail> {
+    if (isDemoMode()) return assertApiMode('adminApi.getProductById');
+    return apiClient.get<AdminProductDetail>(
+      `/admin/products/${encodeURIComponent(productId)}`
+    );
+  },
   getOrders(params?: { status?: string; cursor?: string }): Promise<PaginatedList<OrderSummary>> {
     if (isDemoMode()) return assertApiMode('adminApi.getOrders');
     const qs = new URLSearchParams();

@@ -70,6 +70,14 @@ export interface OrderSummary {
   created_at: string;
 }
 
+export interface OrderStatusEventDto {
+  id: string;
+  from_status?: string | null;
+  to_status: string;
+  reason?: string | null;
+  created_at: string;
+}
+
 export interface OrderDetail extends OrderSummary {
   items: Array<{
     variant_id: string;
@@ -78,6 +86,14 @@ export interface OrderDetail extends OrderSummary {
     unit_price: Money;
     line_total: Money;
   }>;
+  subtotal?: Money | null;
+  discount?: Money | null;
+  delivery_fee?: Money | null;
+  tax?: Money | null;
+  wallet_applied?: Money | null;
+  amount_due?: Money | null;
+  address_snapshot?: Record<string, unknown> | null;
+  status_events?: OrderStatusEventDto[];
   payment_action?: Record<string, unknown>;
 }
 
