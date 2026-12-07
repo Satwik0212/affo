@@ -144,6 +144,15 @@ def test_orm_metadata_scope_includes_approved_tables_only() -> None:
         "payment_attempts",
         "payment_events",
         "idempotency_records",
+        "reviews",
+        "wallets",
+        "wallet_transactions",
+        "referral_codes",
+        "referrals",
+        "coupons",
+        "notifications",
+        "audit_events",
+        "contact_requests",
     }
     assert set(Base.metadata.tables.keys()) == expected_tables
 
@@ -154,10 +163,7 @@ def test_orm_metadata_scope_includes_approved_tables_only() -> None:
         "inventory",
         "payments",
         "refunds",
-        "coupons",
         "wallet",
-        "referrals",
-        "audit_events",
     ):
         assert deferred_table not in Base.metadata.tables
 

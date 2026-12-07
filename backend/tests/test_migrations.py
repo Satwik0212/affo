@@ -1156,7 +1156,7 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
                 reupgraded_version = conn.execute(
                     text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
-            assert reupgraded_version == "0005_checkout_orders_payments_schema"
+            assert reupgraded_version == "0006_engagement_ops_schema"
             final_tables = set(inspect(engine).get_table_names())
             assert (
                 CATALOGUE_TABLES | IDENTITY_TABLES | CART_INVENTORY_TABLES | S5_TABLES
