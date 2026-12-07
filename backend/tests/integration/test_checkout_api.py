@@ -151,7 +151,11 @@ def test_checkout_quote_and_orders_endpoints(monkeypatch) -> None:
     )
 
     monkeypatch.setattr(checkout_endpoint, "_run_quote_sync", lambda *_, **__: quote_res)
-    monkeypatch.setattr(orders_endpoint, "_run_create_order_sync", lambda *_, **__: (201, order_detail))
+    monkeypatch.setattr(
+        orders_endpoint,
+        "_run_create_order_sync",
+        lambda *_, **__: (201, order_detail),
+    )
     monkeypatch.setattr(
         orders_endpoint,
         "_run_cancel_order_sync",
@@ -227,10 +231,17 @@ def test_cart_quantity_max_99_and_50_line_limit(monkeypatch) -> None:
     from app.repositories import carts as carts_repo
 
     variant_ids = [uuid.uuid4() for _ in range(51)]
-    existing_items = [SimpleNamespace(variant_id=vid, quantity=1, variant=None) for vid in variant_ids[:50]]
+    existing_items = [
+        SimpleNamespace(variant_id=vid, quantity=1, variant=None)
+        for vid in variant_ids[:50]
+    ]
     fake_cart = SimpleNamespace(id=uuid.uuid4(), items=existing_items)
 
-    monkeypatch.setattr(carts_repo, "get_active_variant", lambda *_: SimpleNamespace(id=variant_ids[50]))
+    monkeypatch.setattr(
+        carts_repo,
+        "get_active_variant",
+        lambda *_: SimpleNamespace(id=variant_ids[50]),
+    )
     monkeypatch.setattr(carts_repo, "get_or_create_cart", lambda *_: fake_cart)
     monkeypatch.setattr(carts_repo, "upsert_cart_item", lambda *_: None)
     monkeypatch.setattr(carts_repo, "get_cart_with_items", lambda *_: fake_cart)
@@ -253,7 +264,11 @@ def test_integrity_error_handler_returns_409_without_leaking_sql(monkeypatch) ->
     from sqlalchemy.exc import IntegrityError
 
     def raise_integrity(*_, **__):
-        raise IntegrityError("INSERT INTO orders ...", {}, Exception("duplicate key value violates unique constraint uq_orders"))
+        raise IntegrityError(
+            "INSERT INTO orders ...",
+            {},
+            Exception("duplicate key value violates unique constraint uq_orders"),
+        )
 
     monkeypatch.setattr(orders_endpoint, "_run_create_order_sync", raise_integrity)
     addr_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"

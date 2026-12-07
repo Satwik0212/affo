@@ -355,11 +355,20 @@ def create_order_from_cart(
 
     unsupported_fields: list[dict[str, str]] = []
     if slot_id is not None:
-        unsupported_fields.append({"field": "slot_id", "message": "Delivery slot selection is not yet supported."})
+        unsupported_fields.append(
+            {"field": "slot_id", "message": "Delivery slot selection is not yet supported."}
+        )
     if coupon_code is not None:
-        unsupported_fields.append({"field": "coupon_code", "message": "Coupons are not yet supported."})
+        unsupported_fields.append(
+            {"field": "coupon_code", "message": "Coupons are not yet supported."}
+        )
     if wallet_amount_minor is not None:
-        unsupported_fields.append({"field": "wallet_amount_minor", "message": "Wallet payments are not yet supported."})
+        unsupported_fields.append(
+            {
+                "field": "wallet_amount_minor",
+                "message": "Wallet payments are not yet supported.",
+            }
+        )
     if unsupported_fields:
         raise ValidationDomainError(
             "Unsupported order request fields.",
