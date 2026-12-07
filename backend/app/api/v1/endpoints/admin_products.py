@@ -4,7 +4,7 @@ import re
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -17,8 +17,15 @@ from app.models.product import Product
 from app.models.product_media import ProductMedia
 from app.models.product_variant import ProductVariant
 from app.models.user import User
-from app.schemas.admin import AdminProductPayload, AdminProductUpdatePayload
-from app.schemas.catalogue import CatalogueProduct
+from app.repositories.catalogue import decode_offset_cursor, encode_offset_cursor
+from app.schemas.admin import (
+    AdminProductDetail,
+    AdminProductPayload,
+    AdminProductUpdatePayload,
+    AdminProductVariantSummary,
+)
+from app.schemas.catalogue import CatalogueCategory, CatalogueImage, CatalogueProduct
+from app.schemas.common import Money, PaginatedList
 from app.services.catalogue import _to_product_dto
 
 router = APIRouter(prefix="/admin/products", tags=["admin-products"])
@@ -27,6 +34,140 @@ router = APIRouter(prefix="/admin/products", tags=["admin-products"])
 def _slugify(name: str) -> str:
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "product"
     return f"{base[:180]}-{uuid.uuid4().hex[:6]}"
+
+
+def _to_admin_product_detail(
+    product: Product,
+    balances_by_variant_id: dict[uuid.UUID, InventoryBalance],
+) -> AdminProductDetail:
+    variant_dtos: list[AdminProductVariantSummary] = []
+    total_on_hand = 0
+    total_reserved = 0
+    for variant in sorted(product.variants, key=lambda v: (v.sort_order, v.id)):
+        bal = balances_by_variant_id.get(variant.id)
+        on_hand = bal.on_hand if bal is not None else 0
+        reserved = bal.reserved if bal is not None else 0
+        total_on_hand += on_hand
+        total_reserved += reserved
+        variant_dtos.append(
+            AdminProductVariantSummary(
+                id=str(variant.id),
+                sku=variant.sku,
+                label=variant.label,
+                unit=variant.unit,
+                price=Money(amount_minor=variant.price_minor, currency=variant.currency),
+                is_active=variant.is_active,
+                on_hand=on_hand,
+                reserved=reserved,
+                available=variant.is_active and (on_hand - reserved) > 0,
+            )
+        )
+
+    images = [
+        CatalogueImage(url=m.url, alt=m.alt_text)
+        for m in sorted(product.media, key=lambda m: (not m.is_primary, m.sort_order, m.id))
+        if m.media_type == "image"
+    ]
+    return AdminProductDetail(
+        id=str(product.id),
+        slug=product.slug,
+        name=product.name,
+        description=product.description,
+        status=product.status,
+        is_featured=product.is_featured,
+        category=CatalogueCategory(
+            id=str(product.category.id),
+            name=product.category.name,
+            slug=product.category.slug,
+            parent_id=str(product.category.parent_id) if product.category.parent_id else None,
+        ),
+        images=images,
+        media_video_url=product.media_video_url,
+        variants=variant_dtos,
+        total_on_hand=total_on_hand,
+        total_reserved=total_reserved,
+        created_at=product.created_at,
+        updated_at=product.updated_at,
+    )
+
+
+@router.get("", response_model=PaginatedList[AdminProductDetail])
+def list_admin_products(
+    _: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    cursor: str | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=100),
+    product_status: str | None = Query(default=None, alias="status"),
+) -> PaginatedList[AdminProductDetail]:
+    """List all products (draft, active, archived) with variants and inventory summary."""
+    offset = decode_offset_cursor(cursor)
+    stmt = (
+        select(Product)
+        .options(
+            selectinload(Product.category),
+            selectinload(Product.media),
+            selectinload(Product.variants),
+        )
+        .order_by(Product.created_at.desc(), Product.id.desc())
+    )
+    if product_status and product_status != "all":
+        stmt = stmt.where(Product.status == product_status)
+    rows = list(db.scalars(stmt.offset(offset).limit(limit + 1)).all())
+    next_cursor: str | None = None
+    if len(rows) > limit:
+        rows = rows[:limit]
+        next_cursor = encode_offset_cursor(offset + limit)
+
+    variant_ids = [v.id for p in rows for v in p.variants]
+    balances: dict[uuid.UUID, InventoryBalance] = {}
+    if variant_ids:
+        balances = {
+            b.variant_id: b
+            for b in db.scalars(
+                select(InventoryBalance).where(InventoryBalance.variant_id.in_(variant_ids))
+            )
+        }
+    return PaginatedList(
+        items=[_to_admin_product_detail(p, balances) for p in rows],
+        next_cursor=next_cursor,
+    )
+
+
+@router.get("/{product_id}", response_model=AdminProductDetail)
+def get_admin_product(
+    product_id: str,
+    _: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AdminProductDetail:
+    """Fetch a single product (any status) with variants and inventory summary."""
+    try:
+        parsed_id = uuid.UUID(product_id)
+    except ValueError as exc:
+        raise NotFoundError(f"Product {product_id} not found") from exc
+
+    stmt = (
+        select(Product)
+        .where(Product.id == parsed_id)
+        .options(
+            selectinload(Product.category),
+            selectinload(Product.media),
+            selectinload(Product.variants),
+        )
+    )
+    product = db.scalar(stmt)
+    if product is None:
+        raise NotFoundError(f"Product {product_id} not found")
+
+    variant_ids = [v.id for v in product.variants]
+    balances: dict[uuid.UUID, InventoryBalance] = {}
+    if variant_ids:
+        balances = {
+            b.variant_id: b
+            for b in db.scalars(
+                select(InventoryBalance).where(InventoryBalance.variant_id.in_(variant_ids))
+            )
+        }
+    return _to_admin_product_detail(product, balances)
 
 
 @router.post("", response_model=CatalogueProduct, status_code=status.HTTP_201_CREATED)

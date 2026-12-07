@@ -4,6 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.catalogue import CatalogueCategory, CatalogueImage
 from app.schemas.common import Money
 
 
@@ -63,3 +64,36 @@ class AdminReportSummary(BaseModel):
     pending_orders: int
     active_products: int
     total_customers: int
+
+
+class AdminProductVariantSummary(BaseModel):
+    """Admin variant DTO including inventory summary."""
+
+    id: str
+    sku: str
+    label: str
+    unit: str
+    price: Money
+    is_active: bool
+    on_hand: int
+    reserved: int
+    available: bool
+
+
+class AdminProductDetail(BaseModel):
+    """Admin product DTO including draft/active/archived status and inventory summary."""
+
+    id: str
+    slug: str
+    name: str
+    description: str
+    status: str
+    is_featured: bool
+    category: CatalogueCategory
+    images: list[CatalogueImage]
+    media_video_url: str | None = None
+    variants: list[AdminProductVariantSummary]
+    total_on_hand: int
+    total_reserved: int
+    created_at: datetime
+    updated_at: datetime
