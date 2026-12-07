@@ -65,6 +65,7 @@ export const ProfilePage: React.FC = () => {
   const toast = useToast();
 
   const [apiAddresses, setApiAddresses] = useState<Address[]>([]);
+  const [apiProfile, setApiProfile] = useState<{ name: string; phone: string } | null>(null);
   const [loading, setLoading] = useState(!demoMode);
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
@@ -104,6 +105,7 @@ export const ProfilePage: React.FC = () => {
           addressesApi.list(),
         ]);
         if (!cancelled) {
+          setApiProfile({ name: me.name, phone: me.phone });
           resetProfileForm({
             name: me.name,
             mobile: me.phone,
@@ -163,6 +165,7 @@ export const ProfilePage: React.FC = () => {
         phone: data.mobile,
         email: data.email || undefined,
       });
+      setApiProfile({ name: updated.name, phone: updated.phone });
       resetProfileForm({
         name: updated.name,
         mobile: updated.phone,
@@ -177,10 +180,10 @@ export const ProfilePage: React.FC = () => {
   const handleOpenAddAddress = () => {
     setEditingAddress(null);
     resetAddressForm({
-      name: currentCustomer.name,
-      mobile: currentCustomer.mobile,
-      city: 'Gurugram',
-      pinCode: '122002',
+      name: demoMode ? currentCustomer.name : (apiProfile?.name || ''),
+      mobile: demoMode ? currentCustomer.mobile : (apiProfile?.phone || ''),
+      city: demoMode ? 'Gurugram' : '',
+      pinCode: demoMode ? '122002' : '',
       line: '',
       locality: '',
       deliveryNote: '',

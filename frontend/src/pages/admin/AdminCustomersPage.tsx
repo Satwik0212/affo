@@ -40,27 +40,6 @@ export const AdminCustomersPage: React.FC = () => {
     };
   }, [demoMode, apiRetryTick]);
 
-  if (!demoMode) {
-    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
-    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
-    return (
-      <div className="space-y-6 pb-20">
-        <h2 className="font-heading text-2xl font-normal text-ink">Customer Directory ({apiCustomers.length})</h2>
-        <div className="bg-white rounded-card border border-line divide-y divide-line">
-          {apiCustomers.map((c) => (
-            <div key={c.id} className="p-4 flex items-center justify-between text-xs">
-              <div>
-                <p className="font-medium text-ink text-sm">{c.name}</p>
-                <p className="text-muted">{c.phone} {c.email ? `• ${c.email}` : ''}</p>
-              </div>
-              <span className="font-mono text-muted">{c.status}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
 
@@ -87,6 +66,27 @@ export const AdminCustomersPage: React.FC = () => {
       return true;
     });
   }, [customers, searchQuery]);
+
+  if (!demoMode) {
+    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
+    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
+    return (
+      <div className="space-y-6 pb-20">
+        <h2 className="font-heading text-2xl font-normal text-ink">Customer Directory ({apiCustomers.length})</h2>
+        <div className="bg-white rounded-card border border-line divide-y divide-line">
+          {apiCustomers.map((c) => (
+            <div key={c.id} className="p-4 flex items-center justify-between text-xs">
+              <div>
+                <p className="font-medium text-ink text-sm">{c.name}</p>
+                <p className="text-muted">{c.phone} {c.email ? `• ${c.email}` : ''}</p>
+              </div>
+              <span className="font-mono text-muted">{c.status}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   const customerOrders = selectedCustomer
     ? orders.filter((o) => o.customerId === selectedCustomer.id)

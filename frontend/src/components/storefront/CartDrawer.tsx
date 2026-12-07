@@ -8,6 +8,7 @@ import { useAppStore } from '../../store/AppStoreContext';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { ordersApi, type CartResponse } from '../../lib/api/orders';
+import { resolveCartVariantMeta, type CartVariantMeta } from '../../lib/api/cartDisplay';
 import { formatCurrency } from '../../lib/utils';
 import { pricingConfig } from '../../config/pricing';
 import { ShoppingBag, ArrowRight, Sparkles, AlertCircle } from 'lucide-react';
@@ -33,6 +34,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
   } = useAppStore();
 
   const [apiCart, setApiCart] = useState<CartResponse | null>(null);
+  const [variantMeta, setVariantMeta] = useState<Record<string, CartVariantMeta>>({});
   const [apiLoading, setApiLoading] = useState(false);
   const [apiUnauthorized, setApiUnauthorized] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -47,8 +49,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
       setApiError(null);
       try {
         const res = await ordersApi.getCart();
+        const meta = await resolveCartVariantMeta(res.items);
         if (!cancelled) {
           setApiCart(res);
+          setVariantMeta(meta);
         }
       } catch (err) {
         if (!cancelled) {
@@ -130,25 +134,40 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
           <div className="py-12 text-center text-xs text-muted">Your basket is empty.</div>
         ) : (
           <div className="divide-y divide-border/60">
-            {apiItems.map((item) => (
-              <div key={item.variant_id} className="py-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs font-mono font-semibold text-app-text truncate">{item.variant_id}</p>
-                  {item.display_price && (
-                    <p className="text-xs text-muted">
-                      {formatCurrency(item.display_price.amount_minor / 100)}
-                    </p>
-                  )}
+            {apiItems.map((item) => {
+              const meta = variantMeta[item.variant_id];
+              return (
+                <div key={item.variant_id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {meta?.image && (
+                      <img
+                        src={getProductImageUrl(meta.image)}
+                        alt={meta.productName}
+                        className="w-10 h-10 rounded-[6px] object-cover border border-line shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-app-text truncate">
+                        {meta ? meta.productName : 'Produce item'}
+                      </p>
+                      <p className="text-[11px] text-muted truncate">
+                        {meta ? meta.unit : 'Item details unavailable'}
+                        {item.display_price
+                          ? ` • ${formatCurrency(item.display_price.amount_minor / 100)}`
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <QuantityStepper
+                    quantity={item.quantity}
+                    min={0}
+                    showDeleteAtMin={true}
+                    onChange={(newQty) => handleApiQtyChange(item.variant_id, newQty)}
+                    size="sm"
+                  />
                 </div>
-                <QuantityStepper
-                  quantity={item.quantity}
-                  min={0}
-                  showDeleteAtMin={true}
-                  onChange={(newQty) => handleApiQtyChange(item.variant_id, newQty)}
-                  size="sm"
-                />
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Drawer>

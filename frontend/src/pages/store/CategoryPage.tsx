@@ -420,6 +420,13 @@ export const CategoryPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
+            <span
+              aria-live="polite"
+              className="text-xs font-mono text-muted bg-white/80 border border-line/80 px-3 py-1.5 rounded-full shadow-2xs"
+            >
+              <strong className="text-forest font-semibold">{categoryProducts.length}</strong>{' '}
+              {categoryProducts.length === 1 ? 'item' : 'items'}
+            </span>
             <div className="relative">
               <select
                 value={sortParam}

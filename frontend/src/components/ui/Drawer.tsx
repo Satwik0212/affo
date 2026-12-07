@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -23,6 +23,8 @@ export const Drawer: React.FC<DrawerProps> = ({
   placement = 'right',
   widthClass = 'max-w-md w-full',
 }) => {
+  const titleId = useId();
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -60,12 +62,15 @@ export const Drawer: React.FC<DrawerProps> = ({
           onClose();
         }}
         className="fixed inset-0 bg-forest/40 backdrop-blur-sm cursor-pointer transition-opacity duration-300 animate-fade-in"
-        aria-label="Close cart backdrop"
+        aria-hidden="true"
       />
 
       {/* Drawer Panel Container */}
       <div className={cn('fixed flex pointer-events-none', containerClasses[placement])}>
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={title ? titleId : undefined}
           className={cn(
             'relative bg-surface shadow-floating flex flex-col h-full border-border pointer-events-auto transition-transform duration-300 ease-out',
             slideInClasses[placement],
@@ -78,7 +83,7 @@ export const Drawer: React.FC<DrawerProps> = ({
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-cream/40 shrink-0">
             <div>
-              {title && <h3 className="font-heading text-lg font-bold text-app-text">{title}</h3>}
+              {title && <h3 id={titleId} className="font-heading text-lg font-bold text-app-text">{title}</h3>}
               {subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}
             </div>
             {/* Close "X" Cross Button */}

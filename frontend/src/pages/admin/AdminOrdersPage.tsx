@@ -48,6 +48,36 @@ export const AdminOrdersPage: React.FC = () => {
     };
   }, [demoMode, apiRetryTick]);
 
+  const urlStatus = (searchParams.get('status') as any) || 'all';
+  const [selectedStatus, setSelectedStatus] = useState<'all' | OrderStatus>(urlStatus);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const statusList: Array<'all' | OrderStatus> = [
+    'all',
+    'Pending',
+    'Confirmed',
+    'Processing',
+    'Out for Delivery',
+    'Delivered',
+    'Cancelled',
+  ];
+
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      if (selectedStatus !== 'all' && o.orderStatus !== selectedStatus) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchId = o.id.toLowerCase().includes(q);
+        const matchName = o.customerName?.toLowerCase().includes(q);
+        const matchMobile = o.customerMobile?.toLowerCase().includes(q);
+        if (!matchId && !matchName && !matchMobile) return false;
+      }
+      return true;
+    });
+  }, [orders, selectedStatus, searchQuery]);
+
   if (!demoMode) {
     if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
     if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
@@ -89,36 +119,6 @@ export const AdminOrdersPage: React.FC = () => {
       </div>
     );
   }
-
-  const urlStatus = (searchParams.get('status') as any) || 'all';
-  const [selectedStatus, setSelectedStatus] = useState<'all' | OrderStatus>(urlStatus);
-  const [searchQuery, setSearchQuery] = useState('');
-
-  const statusList: Array<'all' | OrderStatus> = [
-    'all',
-    'Pending',
-    'Confirmed',
-    'Processing',
-    'Out for Delivery',
-    'Delivered',
-    'Cancelled',
-  ];
-
-  const filteredOrders = useMemo(() => {
-    return orders.filter((o) => {
-      if (selectedStatus !== 'all' && o.orderStatus !== selectedStatus) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchId = o.id.toLowerCase().includes(q);
-        const matchName = o.customerName?.toLowerCase().includes(q);
-        const matchMobile = o.customerMobile?.toLowerCase().includes(q);
-        if (!matchId && !matchName && !matchMobile) return false;
-      }
-      return true;
-    });
-  }, [orders, selectedStatus, searchQuery]);
 
   return (
     <div className="space-y-6 pb-20">
