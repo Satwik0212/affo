@@ -16,6 +16,7 @@ import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 import { formatCurrency } from '../../lib/utils';
 import { getProductImageUrl } from '../../lib/images';
+import { getAllowlistedYouTubeEmbedUrl } from '../../lib/media';
 import {
   ChevronRight,
   ShieldCheck,
@@ -61,6 +62,7 @@ export const ProductDetailPage: React.FC = () => {
         const res = await catalogueApi.getProductById(productId);
         if (!cancelled) {
           setApiProduct(res);
+          setActiveImageIdx(0);
           const firstAvail = res.variants.find((v) => v.available) ?? res.variants[0];
           setSelectedVariantId(firstAvail?.id ?? null);
         }
@@ -149,13 +151,19 @@ export const ProductDetailPage: React.FC = () => {
 
   const baseImageUrl = getProductImageUrl(product.id, product.image);
 
-  const galleryImages = [
-    { label: 'Harvest photo', src: baseImageUrl },
-    { label: 'Detail texture', src: baseImageUrl },
-    { label: 'Pack view', src: baseImageUrl },
-  ];
+  const galleryImages =
+    apiProduct.images.length > 0
+      ? apiProduct.images.map((img, idx) => ({
+          label: img.alt || `${product.name} photo ${idx + 1}`,
+          alt: img.alt || `${product.name} photo ${idx + 1}`,
+          src: getProductImageUrl(product.id, img.url),
+        }))
+      : [{ label: product.name, alt: product.name, src: baseImageUrl }];
 
-  const currentImage = galleryImages[activeImageIdx]?.src || baseImageUrl;
+  const safeImageIdx = activeImageIdx < galleryImages.length ? activeImageIdx : 0;
+  const currentImage = galleryImages[safeImageIdx]?.src || baseImageUrl;
+  const currentAlt = galleryImages[safeImageIdx]?.alt || product.name;
+  const youtubeEmbedUrl = getAllowlistedYouTubeEmbedUrl(apiProduct.media_video_url);
 
   const relatedProducts = isDemoMode()
     ? activeProducts
@@ -258,7 +266,7 @@ export const ProductDetailPage: React.FC = () => {
           <div className="relative aspect-[4/5] w-full rounded-card overflow-hidden bg-cream border border-line group">
             <img
               src={currentImage}
-              alt={product.name}
+              alt={currentAlt}
               className="w-full h-full object-cover transition-transform duration-500 cursor-zoom-in"
               onClick={() => setIsZoomModalOpen(true)}
             />
@@ -290,25 +298,49 @@ export const ProductDetailPage: React.FC = () => {
           </div>
 
           {/* Thumbnails */}
-          <div className="flex gap-3">
-            {galleryImages.map((img, idx) => (
-              <button
-                key={idx}
-                onClick={() => setActiveImageIdx(idx)}
-                className={`relative w-20 aspect-[4/5] rounded-[8px] overflow-hidden bg-cream transition-all border ${
-                  activeImageIdx === idx
-                    ? 'border-forest ring-1 ring-forest'
-                    : 'border-line opacity-75 hover:opacity-100'
-                }`}
-              >
-                <img
-                  src={img.src}
-                  alt={`Thumbnail ${idx + 1}`}
-                  className="w-full h-full object-cover"
+          {galleryImages.length > 1 && (
+            <div className="flex gap-3 overflow-x-auto pb-1">
+              {galleryImages.map((img, idx) => (
+                <button
+                  key={`${img.src}-${idx}`}
+                  type="button"
+                  onClick={() => setActiveImageIdx(idx)}
+                  aria-label={`View ${img.label}`}
+                  aria-pressed={safeImageIdx === idx}
+                  className={`relative w-20 shrink-0 aspect-[4/5] rounded-[8px] overflow-hidden bg-cream transition-all border cursor-pointer ${
+                    safeImageIdx === idx
+                      ? 'border-forest ring-1 ring-forest'
+                      : 'border-line opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <img
+                    src={img.src}
+                    alt={img.alt}
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Allowlisted YouTube Harvest Video */}
+          {youtubeEmbedUrl && (
+            <div className="rounded-card overflow-hidden border border-line bg-cream">
+              <div className="px-3.5 py-2 border-b border-line text-xs font-medium text-ink">
+                Farm Harvest Video
+              </div>
+              <div className="aspect-video w-full bg-black">
+                <iframe
+                  src={youtubeEmbedUrl}
+                  title={`${product.name} harvest video`}
+                  className="w-full h-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
                 />
-              </button>
-            ))}
-          </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Column: Sticky Buy Box */}
