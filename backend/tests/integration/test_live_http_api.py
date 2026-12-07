@@ -20,6 +20,8 @@ from app.main import create_app
 from app.models import Category, InventoryBalance, Product, ProductVariant, User
 from tests.test_migrations import _make_alembic_config, assert_distinct_test_database_target
 
+CSRF_HEADERS = {"Origin": "http://localhost:5173"}
+
 
 @pytest.fixture(scope="module")
 def pg_engine() -> Generator[Engine, None, None]:
@@ -199,7 +201,7 @@ def test_live_auth_register_login_session_and_duplicate_conflict(live_client: Te
     assert me_res.status_code == 200
     assert me_res.json()["email"] == "asha@example.com"
 
-    logout_res = live_client.post("/api/v1/auth/logout")
+    logout_res = live_client.post("/api/v1/auth/logout", headers=CSRF_HEADERS)
     assert logout_res.status_code == 204
     assert live_client.get("/api/v1/me").status_code == 401
 
@@ -267,6 +269,7 @@ def test_live_cart_quote_cod_order_idempotency_and_cancellation(
     # Add address
     addr_res = live_client.post(
         "/api/v1/addresses",
+        headers=CSRF_HEADERS,
         json={
             "recipient_name": "Ravi Kumar",
             "phone": "9876501234",
@@ -281,36 +284,56 @@ def test_live_cart_quote_cod_order_idempotency_and_cancellation(
     address_id = addr_res.json()["id"]
 
     # Cart add, update, 422 on 0 qty, remove, re-add
-    add_res = live_client.put(f"/api/v1/cart/items/{variant_id}", json={"quantity": 1})
+    add_res = live_client.put(
+        f"/api/v1/cart/items/{variant_id}",
+        headers=CSRF_HEADERS,
+        json={"quantity": 1},
+    )
     assert add_res.status_code == 200
     cart_res = live_client.get("/api/v1/cart")
     assert cart_res.status_code == 200
     assert cart_res.json()["items"][0]["quantity"] == 1
 
-    upd_res = live_client.put(f"/api/v1/cart/items/{variant_id}", json={"quantity": 2})
+    upd_res = live_client.put(
+        f"/api/v1/cart/items/{variant_id}",
+        headers=CSRF_HEADERS,
+        json={"quantity": 2},
+    )
     assert upd_res.status_code == 200
     assert upd_res.json()["items"][0]["quantity"] == 2
 
-    invalid_qty = live_client.put(f"/api/v1/cart/items/{variant_id}", json={"quantity": 0})
+    invalid_qty = live_client.put(
+        f"/api/v1/cart/items/{variant_id}",
+        headers=CSRF_HEADERS,
+        json={"quantity": 0},
+    )
     _assert_error_envelope(invalid_qty, expected_status=422)
 
-    del_res = live_client.delete(f"/api/v1/cart/items/{variant_id}")
+    del_res = live_client.delete(f"/api/v1/cart/items/{variant_id}", headers=CSRF_HEADERS)
     assert del_res.status_code == 204
     assert live_client.get("/api/v1/cart").json()["items"] == []
 
     # Re-add 2 units for checkout
-    readd_res = live_client.put(f"/api/v1/cart/items/{variant_id}", json={"quantity": 2})
+    readd_res = live_client.put(
+        f"/api/v1/cart/items/{variant_id}",
+        headers=CSRF_HEADERS,
+        json={"quantity": 2},
+    )
     assert readd_res.status_code == 200
 
     # Quote
-    quote_res = live_client.post("/api/v1/checkout/quote", json={"address_id": address_id})
+    quote_res = live_client.post(
+        "/api/v1/checkout/quote",
+        headers=CSRF_HEADERS,
+        json={"address_id": address_id},
+    )
     assert quote_res.status_code == 200
     quote_id = quote_res.json()["quote_id"]
 
     # Invalid payment method -> 422
     bad_pm = live_client.post(
         "/api/v1/orders",
-        headers={"Idempotency-Key": "idem-bad-pm"},
+        headers={**CSRF_HEADERS, "Idempotency-Key": "idem-bad-pm"},
         json={"quote_id": quote_id, "address_id": address_id, "payment_method": "crypto"},
     )
     _assert_error_envelope(bad_pm, expected_status=422)
@@ -320,7 +343,7 @@ def test_live_cart_quote_cod_order_idempotency_and_cancellation(
     order_payload = {"quote_id": quote_id, "address_id": address_id, "payment_method": "cod"}
     order_res = live_client.post(
         "/api/v1/orders",
-        headers={"Idempotency-Key": idem_key},
+        headers={**CSRF_HEADERS, "Idempotency-Key": idem_key},
         json=order_payload,
     )
     assert order_res.status_code == 201
@@ -337,7 +360,7 @@ def test_live_cart_quote_cod_order_idempotency_and_cancellation(
     # Idempotency replay
     replay_res = live_client.post(
         "/api/v1/orders",
-        headers={"Idempotency-Key": idem_key},
+        headers={**CSRF_HEADERS, "Idempotency-Key": idem_key},
         json=order_payload,
     )
     assert replay_res.status_code in (200, 201)
@@ -346,7 +369,7 @@ def test_live_cart_quote_cod_order_idempotency_and_cancellation(
     # Idempotency conflict with different payload
     conflict_res = live_client.post(
         "/api/v1/orders",
-        headers={"Idempotency-Key": idem_key},
+        headers={**CSRF_HEADERS, "Idempotency-Key": idem_key},
         json={
             "quote_id": str(uuid.uuid4()),
             "address_id": address_id,
@@ -356,7 +379,7 @@ def test_live_cart_quote_cod_order_idempotency_and_cancellation(
     _assert_error_envelope(conflict_res, expected_status=409)
 
     # Order cancellation releases inventory
-    cancel_res = live_client.post(f"/api/v1/orders/{order_id}/cancel")
+    cancel_res = live_client.post(f"/api/v1/orders/{order_id}/cancel", headers=CSRF_HEADERS)
     assert cancel_res.status_code == 200
     assert cancel_res.json()["status"] == "cancelled"
 
@@ -385,7 +408,7 @@ def test_live_admin_authorization_403_and_admin_access(
     _assert_error_envelope(forbidden_res, expected_status=403)
 
     admin_email = _create_admin_user(pg_engine)
-    live_client.post("/api/v1/auth/logout")
+    live_client.post("/api/v1/auth/logout", headers=CSRF_HEADERS)
     login_res = live_client.post(
         "/api/v1/auth/login",
         json={"identifier": admin_email, "password": "AdminPass123!"},
@@ -434,7 +457,11 @@ def test_live_cart_concurrency_and_reservation_expiry(
         def _upsert(qty: int) -> int:
             with TestClient(app) as c:
                 c.cookies.update(cookies)
-                r = c.put(f"/api/v1/cart/items/{variant_id}", json={"quantity": qty})
+                r = c.put(
+                    f"/api/v1/cart/items/{variant_id}",
+                    headers=CSRF_HEADERS,
+                    json={"quantity": qty},
+                )
                 return r.status_code
 
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -443,6 +470,7 @@ def test_live_cart_concurrency_and_reservation_expiry(
 
         addr_res = client.post(
             "/api/v1/addresses",
+            headers=CSRF_HEADERS,
             json={
                 "recipient_name": "Concurrent User",
                 "phone": "9876540099",
@@ -457,6 +485,7 @@ def test_live_cart_concurrency_and_reservation_expiry(
         address_id = addr_res.json()["id"]
         quote_res = client.post(
             "/api/v1/checkout/quote",
+            headers=CSRF_HEADERS,
             json={"address_id": address_id},
         )
         assert quote_res.status_code == 200
@@ -472,7 +501,7 @@ def test_live_cart_concurrency_and_reservation_expiry(
 
         expired_order_res = client.post(
             "/api/v1/orders",
-            headers={"Idempotency-Key": f"idem-exp-{uuid.uuid4().hex[:8]}"},
+            headers={**CSRF_HEADERS, "Idempotency-Key": f"idem-exp-{uuid.uuid4().hex[:8]}"},
             json={"quote_id": quote_id, "address_id": address_id, "payment_method": "cod"},
         )
         assert expired_order_res.status_code in (409, 422)
