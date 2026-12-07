@@ -1,6 +1,12 @@
 import { API_BASE_URL } from './config';
 import type { ApiErrorDetail, ApiErrorResponse, HealthResponse } from './types';
 
+export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
+
+export interface ApiRequestInit extends RequestInit {
+  timeoutMs?: number;
+}
+
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
@@ -33,9 +39,70 @@ async function parseErrorResponse(res: Response): Promise<ApiClientError> {
   });
 }
 
+async function fetchWithTimeout(
+  url: string,
+  init: ApiRequestInit = {}
+): Promise<Response> {
+  const { timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS, signal: externalSignal, ...fetchInit } = init;
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timerId =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : undefined;
+
+  try {
+    return await fetch(url, {
+      ...fetchInit,
+      credentials: 'include',
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof ApiClientError) {
+      throw err;
+    }
+    if (timedOut) {
+      throw new ApiClientError(408, {
+        code: 'request_timeout',
+        message: 'Request timed out. Please try again.',
+      });
+    }
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiClientError(0, {
+        code: 'request_aborted',
+        message: 'Request was cancelled.',
+      });
+    }
+    throw new ApiClientError(0, {
+      code: 'network_error',
+      message: 'Network error. Please check your connection and try again.',
+    });
+  } finally {
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
+    }
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
-  init: RequestInit = {}
+  init: ApiRequestInit = {}
 ): Promise<T> {
   const url = `${API_BASE_URL.replace(/\/+$/, '')}${path.startsWith('/') ? path : `/${path}`}`;
   const headers = new Headers(init.headers);
@@ -44,9 +111,8 @@ export async function apiRequest<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     ...init,
-    credentials: 'include',
     headers,
   });
 
@@ -62,38 +128,38 @@ export async function apiRequest<T>(
 }
 
 export const apiClient = {
-  get: <T>(path: string, init?: RequestInit) =>
+  get: <T>(path: string, init?: ApiRequestInit) =>
     apiRequest<T>(path, { ...init, method: 'GET' }),
 
-  post: <T>(path: string, body?: unknown, init?: RequestInit) =>
+  post: <T>(path: string, body?: unknown, init?: ApiRequestInit) =>
     apiRequest<T>(path, {
       ...init,
       method: 'POST',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
 
-  put: <T>(path: string, body?: unknown, init?: RequestInit) =>
+  put: <T>(path: string, body?: unknown, init?: ApiRequestInit) =>
     apiRequest<T>(path, {
       ...init,
       method: 'PUT',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
 
-  patch: <T>(path: string, body?: unknown, init?: RequestInit) =>
+  patch: <T>(path: string, body?: unknown, init?: ApiRequestInit) =>
     apiRequest<T>(path, {
       ...init,
       method: 'PATCH',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
 
-  delete: <T>(path: string, init?: RequestInit) =>
+  delete: <T>(path: string, init?: ApiRequestInit) =>
     apiRequest<T>(path, { ...init, method: 'DELETE' }),
 
-  getHealth: async (): Promise<HealthResponse> => {
+  getHealth: async (init?: ApiRequestInit): Promise<HealthResponse> => {
     const baseOrigin = API_BASE_URL.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-    const res = await fetch(`${baseOrigin}/health`, {
+    const res = await fetchWithTimeout(`${baseOrigin}/health`, {
+      ...init,
       method: 'GET',
-      credentials: 'include',
     });
     if (!res.ok) {
       throw await parseErrorResponse(res);

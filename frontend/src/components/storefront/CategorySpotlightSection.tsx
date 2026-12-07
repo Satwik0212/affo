@@ -1,7 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Sparkles, X, Leaf, CheckCircle2 } from 'lucide-react';
+import { isDemoMode } from '../../lib/api/config';
+import type { CatalogueCategory } from '../../lib/api/types';
 import { getCategoryImageUrl } from '../../lib/images';
 
 export interface CategoryItem {
@@ -69,27 +71,70 @@ export const CATEGORIES_DATA: CategoryItem[] = [
     title: 'Cold-Pressed Elixirs',
     description: 'Freshly extracted Amla booster shots, citrus cleansers, and wild turmeric tonics bottled cold with zero added water or sugar.',
     highlights: ['Hydraulic cold-pressed', 'Unpasteurized & raw', 'Zero water or sugar'],
-    image: getCategoryImageUrl('juices'),
-    href: '/category/juices',
+    image: getCategoryImageUrl('juices-beverages'),
+    href: '/category/juices-beverages',
   },
   {
-    id: 'salads',
+    id: 'salads-dips',
     name: 'Salads & Dips',
     shortName: 'Salads & Dips',
     badge: 'Kitchen Ready',
     title: 'Ready-to-Eat Salads & Dips',
     description: 'Pre-washed crisp artisan salad bowls, stone-ground village chutneys, and nourishing seed dressings.',
     highlights: ['Ready to consume', 'Triple-washed greens', 'Stone-ground dressings'],
-    image: getCategoryImageUrl('salads'),
+    image: getCategoryImageUrl('salads-dips'),
     href: '/category/salads-dips',
   },
 ];
 
-export const CategorySpotlightSection: React.FC = () => {
+export interface CategorySpotlightSectionProps {
+  categories?: CatalogueCategory[];
+}
+
+export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> = ({
+  categories = [],
+}) => {
+  const demoMode = isDemoMode();
+  const displayCategories = useMemo<CategoryItem[]>(() => {
+    if (demoMode) {
+      return CATEGORIES_DATA;
+    }
+    if (categories.length === 0) {
+      return [];
+    }
+    const spotlightBySlug = new Map(
+      CATEGORIES_DATA.map((item) => [item.href.replace('/category/', ''), item])
+    );
+    return categories.map((cat) => {
+      const editorial = spotlightBySlug.get(cat.slug);
+      return {
+        id: cat.id,
+        name: cat.name,
+        shortName: cat.name,
+        badge: editorial?.badge || 'Fresh Harvest',
+        title: editorial?.title || cat.name,
+        description:
+          editorial?.description ||
+          `Browse fresh ${cat.name.toLowerCase()} directly from partner farms.`,
+        highlights: editorial?.highlights || ['Farm fresh', 'Quality checked', 'Direct dispatch'],
+        image: getCategoryImageUrl(cat.slug),
+        href: `/category/${encodeURIComponent(cat.slug)}`,
+      };
+    });
+  }, [demoMode, categories]);
+
   // Initially null: ONLY the category top strip is visible
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const leaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    return () => {
+      if (leaveTimerRef.current) {
+        clearTimeout(leaveTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleCardMouseEnter = (idx: number) => {
     if (leaveTimerRef.current) {
@@ -131,7 +176,10 @@ export const CategorySpotlightSection: React.FC = () => {
     setHoveredIndex(null);
   };
 
-  const current = hoveredIndex !== null ? CATEGORIES_DATA[hoveredIndex] : null;
+  const current = hoveredIndex !== null ? displayCategories[hoveredIndex] : null;
+  if (displayCategories.length === 0) {
+    return null;
+  }
 
   return (
     <section
@@ -174,7 +222,7 @@ export const CategorySpotlightSection: React.FC = () => {
       >
         {/* TOP STRIP: ALL 6 CATEGORIES AS COMPLETE IMAGE SQUARE CARDS */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 lg:gap-6 relative z-10">
-          {CATEGORIES_DATA.map((cat, idx) => {
+          {displayCategories.map((cat, idx) => {
             const isHovered = idx === hoveredIndex;
 
             return (

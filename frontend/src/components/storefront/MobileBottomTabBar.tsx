@@ -1,11 +1,35 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Home, Compass, ShoppingBag, Wallet, User } from 'lucide-react';
+import { isDemoMode } from '../../lib/api/config';
+import { ordersApi } from '../../lib/api/orders';
 import { useAppStore } from '../../store/AppStoreContext';
 import { cn } from '../../lib/utils';
 
 export const MobileBottomTabBar: React.FC = () => {
-  const { cartCount } = useAppStore();
+  const demoMode = isDemoMode();
+  const { cartCount: demoCartCount } = useAppStore();
+  const [apiCartCount, setApiCartCount] = useState(0);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    ordersApi
+      .getCart()
+      .then((res) => {
+        if (!cancelled) {
+          setApiCartCount(res.items.reduce((sum, item) => sum + item.quantity, 0));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setApiCartCount(0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode]);
+
+  const cartCount = demoMode ? demoCartCount : apiCartCount;
 
   const tabs = [
     { to: '/', label: 'Home', icon: Home },

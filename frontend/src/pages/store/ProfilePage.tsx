@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAppStore } from '../../store/AppStoreContext';
 import { addressesApi, type AddressDto } from '../../lib/api/addresses';
-import { authApi } from '../../lib/api/auth';
+import { authApi, type DeletionRequestResponse } from '../../lib/api/auth';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { Address } from '../../types';
@@ -72,6 +72,10 @@ export const ProfilePage: React.FC = () => {
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
+  const [deletionSubmitting, setDeletionSubmitting] = useState(false);
+  const [deletionResult, setDeletionResult] = useState<DeletionRequestResponse | null>(null);
+  const [deletionError, setDeletionError] = useState<string | null>(null);
 
   // Profile Form
   const {
@@ -548,6 +552,96 @@ export const ProfilePage: React.FC = () => {
         title="Delete Address?"
         description="Are you sure you want to remove this delivery destination from your account?"
         isDestructive={true}
+      />
+
+      {/* F09: Account Deletion Request (API mode only) */}
+      {!demoMode && (
+        <div className="bg-white rounded-card border border-red/30 p-6 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="font-heading text-lg font-medium text-ink">
+                Account Deletion
+              </h2>
+              <p className="text-xs text-muted leading-relaxed">
+                Submit a request to permanently delete your Annapurna account and personal data.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={deletionSubmitting || Boolean(deletionResult)}
+              isLoading={deletionSubmitting}
+              className="border-red/40 text-red hover:bg-red/5 shrink-0"
+              onClick={() => {
+                setDeletionError(null);
+                setIsDeleteAccountModalOpen(true);
+              }}
+            >
+              Request account deletion
+            </Button>
+          </div>
+
+          {deletionError && (
+            <div
+              role="alert"
+              className="text-xs text-red bg-red/5 border border-red/20 rounded-[8px] px-3 py-2"
+            >
+              {deletionError}
+            </div>
+          )}
+
+          {deletionResult && (
+            <div
+              role="status"
+              className="text-xs text-forest bg-mint/40 border border-forest/20 rounded-[8px] px-3 py-2 space-y-0.5"
+            >
+              <div className="font-semibold">
+                Deletion request submitted (Status: {deletionResult.status})
+              </div>
+              <div className="text-[11px] text-muted">
+                Request ID: {deletionResult.request_id} • Submitted:{' '}
+                {new Date(deletionResult.submitted_at).toLocaleString()}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={isDeleteAccountModalOpen}
+        onClose={() => {
+          if (!deletionSubmitting) setIsDeleteAccountModalOpen(false);
+        }}
+        onConfirm={async () => {
+          if (deletionSubmitting) return;
+          setDeletionSubmitting(true);
+          setDeletionError(null);
+          try {
+            const res = await authApi.requestDeletion();
+            setDeletionResult(res);
+            setIsDeleteAccountModalOpen(false);
+            toast.success(
+              'Deletion Requested',
+              `Request ${res.request_id} recorded (${res.status}).`
+            );
+          } catch (err) {
+            const msg =
+              err instanceof Error
+                ? err.message
+                : 'Unable to submit account deletion request.';
+            setDeletionError(msg);
+            setIsDeleteAccountModalOpen(false);
+            toast.error('Request Failed', msg);
+          } finally {
+            setDeletionSubmitting(false);
+          }
+        }}
+        title="Request Account Deletion?"
+        description="This submits a formal deletion request for your account. Your local browser state will not be erased until processed."
+        confirmText="Submit Deletion Request"
+        isDestructive={true}
+        isLoading={deletionSubmitting}
       />
     </div>
   );

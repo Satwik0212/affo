@@ -1,7 +1,11 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, ShoppingBag, Sparkles } from 'lucide-react';
 import SushiConveyorMenu, { ConveyorDish } from '../ui/sushi-conveyor-menu';
+import { isDemoMode } from '../../lib/api/config';
+import { ApiClientError } from '../../lib/api/client';
+import { ordersApi } from '../../lib/api/orders';
+import type { CatalogueProduct } from '../../lib/api/types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { useToast } from '../ui/Toast';
 
@@ -118,22 +122,63 @@ export const SEASONAL_RECIPES: ConveyorDish[] = [
   },
 ];
 
-export const SeasonalRecipesSection: React.FC = () => {
+export interface SeasonalRecipesSectionProps {
+  apiProducts?: CatalogueProduct[];
+}
+
+export const SeasonalRecipesSection: React.FC<SeasonalRecipesSectionProps> = ({
+  apiProducts = [],
+}) => {
+  const demoMode = isDemoMode();
+  const navigate = useNavigate();
   const { addToCart } = useAppStore();
   const toast = useToast();
 
-  const handleAddRecipeBundle = (dish: ConveyorDish) => {
+  const handleAddRecipeBundle = async (dish: ConveyorDish) => {
     const ingredientIds = dish.ingredientProductIds || [];
     if (ingredientIds.length === 0) return;
 
-    ingredientIds.forEach((id) => {
-      addToCart(id, 1);
-    });
+    if (demoMode) {
+      ingredientIds.forEach((id) => {
+        addToCart(id, 1);
+      });
 
-    toast.success(
-      'Recipe Bundle Added!',
-      `Added all ${ingredientIds.length} farm ingredients for "${dish.name}" to your basket.`
-    );
+      toast.success(
+        'Recipe Bundle Added!',
+        `Added all ${ingredientIds.length} farm ingredients for "${dish.name}" to your basket.`
+      );
+      return;
+    }
+
+    const matchedVariants = ingredientIds
+      .map((slug) => apiProducts.find((p) => p.slug === slug))
+      .filter((p): p is CatalogueProduct => Boolean(p))
+      .map((p) => (p.variants.length === 1 && p.variants[0].available ? p.variants[0] : null))
+      .filter((v): v is NonNullable<typeof v> => v !== null);
+
+    if (matchedVariants.length === 0) {
+      toast.info(
+        'Bundle Unavailable',
+        'Select individual farm ingredients directly from the live shop.'
+      );
+      navigate('/shop');
+      return;
+    }
+
+    try {
+      await Promise.all(matchedVariants.map((v) => ordersApi.upsertCartItem(v.id, 1)));
+      toast.success(
+        'Ingredients Added!',
+        `Added ${matchedVariants.length} available ingredient(s) for "${dish.name}" to your basket.`
+      );
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        toast.info('Sign in required', 'Please sign in to add recipe ingredients to your basket.');
+        navigate('/login');
+        return;
+      }
+      toast.error('Failed to add bundle', err instanceof Error ? err.message : 'Unable to update cart');
+    }
   };
 
   return (

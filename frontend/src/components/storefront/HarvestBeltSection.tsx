@@ -1,5 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import DishOrbitCarousel, { Dish } from '../ui/dish-orbit-carousel';
+import { isDemoMode } from '../../lib/api/config';
+import { ApiClientError } from '../../lib/api/client';
+import { ordersApi } from '../../lib/api/orders';
+import type { CatalogueProduct } from '../../lib/api/types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { useToast } from '../ui/Toast';
 
@@ -81,16 +86,58 @@ export const HARVEST_DISHES: Dish[] = [
   },
 ];
 
-export const HarvestBeltSection: React.FC = () => {
+export interface HarvestBeltSectionProps {
+  apiProducts?: CatalogueProduct[];
+}
+
+export const HarvestBeltSection: React.FC<HarvestBeltSectionProps> = ({
+  apiProducts = [],
+}) => {
+  const demoMode = isDemoMode();
+  const navigate = useNavigate();
   const { addToCart } = useAppStore();
   const toast = useToast();
 
-  const handleOrder = (dish: Dish) => {
-    if (dish.productId) {
-      addToCart(dish.productId, 1);
-      toast.success('Added to Basket!', `${dish.title} ${dish.subtitle} (${dish.price})`);
-    } else {
-      toast.success('Added to Basket!', `${dish.title} ${dish.subtitle}`);
+  const handleOrder = async (dish: Dish) => {
+    if (demoMode) {
+      if (dish.productId) {
+        addToCart(dish.productId, 1);
+        toast.success('Added to Basket!', `${dish.title} ${dish.subtitle} (${dish.price})`);
+      } else {
+        toast.success('Added to Basket!', `${dish.title} ${dish.subtitle}`);
+      }
+      return;
+    }
+
+    const matched = apiProducts.find(
+      (p) =>
+        p.slug === dish.productId ||
+        p.name.toLowerCase().includes(dish.subtitle.toLowerCase())
+    );
+    if (!matched) {
+      toast.info('Browse in Shop', 'Find fresh seasonal picks in the live catalogue.');
+      navigate(`/shop?q=${encodeURIComponent(dish.subtitle)}`);
+      return;
+    }
+    if (matched.variants.length !== 1) {
+      navigate(`/product/${encodeURIComponent(matched.id)}`);
+      return;
+    }
+    const singleVariant = matched.variants[0];
+    if (!singleVariant.available) {
+      toast.error('Unavailable', `${matched.name} is currently out of stock.`);
+      return;
+    }
+    try {
+      await ordersApi.upsertCartItem(singleVariant.id, 1);
+      toast.success('Added to Basket!', `${matched.name} (${singleVariant.unit})`);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        toast.info('Sign in required', 'Please sign in to add items to your basket.');
+        navigate('/login');
+        return;
+      }
+      toast.error('Failed to add', err instanceof Error ? err.message : 'Unable to update cart');
     }
   };
 

@@ -3,27 +3,36 @@ import { catalogueApi, type CatalogueQueryParams } from './catalogue';
 import { isDemoMode } from './config';
 import type { CatalogueCategory, CatalogueProduct } from './types';
 
+export interface UseCatalogueOptions {
+  skipProducts?: boolean;
+}
+
 export interface UseCatalogueResult {
   products: CatalogueProduct[];
   categories: CatalogueCategory[];
   nextCursor: string | null;
   loading: boolean;
+  loadingMore: boolean;
   error: string | null;
   retry: () => void;
+  loadMore: () => Promise<void>;
 }
 
 /**
  * Loads catalogue categories and products via `catalogueApi`.
  * In `demo` mode, resolves immediately from `demoAdapter` without network calls.
- * In `api` mode, provides loading, error, and retry states for `/api/v1`.
+ * In `api` mode, provides loading, cursor pagination (`loadMore`), error, and retry states for `/api/v1`.
  */
 export function useCatalogueData(
-  params?: CatalogueQueryParams
+  params?: CatalogueQueryParams,
+  options?: UseCatalogueOptions
 ): UseCatalogueResult {
+  const skipProducts = Boolean(options?.skipProducts);
   const [products, setProducts] = useState<CatalogueProduct[]>([]);
   const [categories, setCategories] = useState<CatalogueCategory[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(!isDemoMode());
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
@@ -37,10 +46,18 @@ export function useCatalogueData(
       setError(null);
       setNextCursor(null);
       try {
-        const [catsRes, prodsRes] = await Promise.all([
-          catalogueApi.getCategories(),
-          catalogueApi.getProducts(params),
-        ]);
+        const catsPromise = catalogueApi.getCategories();
+        const prodsPromise = skipProducts
+          ? Promise.resolve({ items: [] as CatalogueProduct[], next_cursor: null })
+          : catalogueApi.getProducts({
+              q: params?.q,
+              category_id: params?.category_id,
+              available_only: params?.available_only,
+              sort: params?.sort,
+              limit: params?.limit,
+            });
+
+        const [catsRes, prodsRes] = await Promise.all([catsPromise, prodsPromise]);
         if (!cancelled) {
           setCategories(catsRes.items);
           setProducts(prodsRes.items);
@@ -63,7 +80,63 @@ export function useCatalogueData(
     return () => {
       cancelled = true;
     };
-  }, [params?.q, params?.category_id, params?.available_only, params?.sort, params?.cursor, params?.limit, tick]);
+  }, [
+    skipProducts,
+    params?.q,
+    params?.category_id,
+    params?.available_only,
+    params?.sort,
+    params?.limit,
+    tick,
+  ]);
 
-  return { products, categories, nextCursor, loading, error, retry };
+  const loadMore = useCallback(async () => {
+    if (skipProducts || !nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await catalogueApi.getProducts({
+        q: params?.q,
+        category_id: params?.category_id,
+        available_only: params?.available_only,
+        sort: params?.sort,
+        cursor: nextCursor,
+        limit: params?.limit,
+      });
+      setProducts((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        const merged = [...prev];
+        for (const item of res.items) {
+          if (!seen.has(item.id)) {
+            merged.push(item);
+          }
+        }
+        return merged;
+      });
+      setNextCursor(res.next_cursor);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load more products');
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [
+    skipProducts,
+    nextCursor,
+    loadingMore,
+    params?.q,
+    params?.category_id,
+    params?.available_only,
+    params?.sort,
+    params?.limit,
+  ]);
+
+  return {
+    products,
+    categories,
+    nextCursor,
+    loading,
+    loadingMore,
+    error,
+    retry,
+    loadMore,
+  };
 }
