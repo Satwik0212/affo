@@ -27,9 +27,24 @@ def upgrade() -> None:
         sa.Column("author_name", sa.String(length=120), nullable=False),
         sa.Column("rating", sa.Integer(), nullable=False),
         sa.Column("comment", sa.Text(), nullable=False),
-        sa.Column("status", sa.String(length=32), server_default=sa.text("'published'"), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "status",
+            sa.String(length=32),
+            server_default=sa.text("'published'"),
+            nullable=False,
+        ),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint(r"author_name ~ '\S'", name="ck_reviews_author_name_non_empty"),
         sa.CheckConstraint("rating >= 1 AND rating <= 5", name="ck_reviews_rating_range"),
         sa.CheckConstraint(r"comment ~ '\S'", name="ck_reviews_comment_non_empty"),
@@ -66,8 +81,18 @@ def upgrade() -> None:
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("balance_minor", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("currency", sa.String(length=3), server_default=sa.text("'INR'"), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint("balance_minor >= 0", name="ck_wallets_balance_minor_non_negative"),
         sa.CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_wallets_currency_iso_4217"),
         sa.ForeignKeyConstraint(
@@ -90,10 +115,18 @@ def upgrade() -> None:
         sa.Column("reason", sa.String(length=255), nullable=False),
         sa.Column("reference_type", sa.String(length=64), nullable=True),
         sa.Column("reference_id", sa.Uuid(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint("type IN ('credit', 'debit')", name="ck_wallet_transactions_type_valid"),
         sa.CheckConstraint("amount_minor > 0", name="ck_wallet_transactions_amount_minor_positive"),
-        sa.CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_wallet_transactions_currency_iso_4217"),
+        sa.CheckConstraint(
+            "currency ~ '^[A-Z]{3}$'",
+            name="ck_wallet_transactions_currency_iso_4217",
+        ),
         sa.CheckConstraint(r"reason ~ '\S'", name="ck_wallet_transactions_reason_non_empty"),
         sa.ForeignKeyConstraint(
             ["wallet_id"],
@@ -115,7 +148,12 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("code", sa.String(length=32), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint(r"code ~ '\S'", name="ck_referral_codes_code_non_empty"),
         sa.ForeignKeyConstraint(
             ["user_id"],
@@ -134,11 +172,26 @@ def upgrade() -> None:
         sa.Column("referrer_user_id", sa.Uuid(), nullable=False),
         sa.Column("referred_user_id", sa.Uuid(), nullable=True),
         sa.Column("referred_name", sa.String(length=120), nullable=False),
-        sa.Column("status", sa.String(length=32), server_default=sa.text("'pending'"), nullable=False),
+        sa.Column(
+            "status",
+            sa.String(length=32),
+            server_default=sa.text("'pending'"),
+            nullable=False,
+        ),
         sa.Column("reward_minor", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("currency", sa.String(length=3), server_default=sa.text("'INR'"), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint(r"referred_name ~ '\S'", name="ck_referrals_referred_name_non_empty"),
         sa.CheckConstraint(
             "status IN ('pending', 'qualified', 'rewarded', 'cancelled')",
@@ -184,10 +237,23 @@ def upgrade() -> None:
         sa.Column("is_active", sa.Boolean(), server_default=sa.text("true"), nullable=False),
         sa.Column("starts_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint(r"code ~ '\S'", name="ck_coupons_code_non_empty"),
-        sa.CheckConstraint("discount_type IN ('percentage', 'fixed')", name="ck_coupons_discount_type_valid"),
+        sa.CheckConstraint(
+            "discount_type IN ('percentage', 'fixed')",
+            name="ck_coupons_discount_type_valid",
+        ),
         sa.CheckConstraint("discount_value > 0", name="ck_coupons_discount_value_positive"),
         sa.CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_coupons_currency_iso_4217"),
         sa.CheckConstraint("min_order_minor >= 0", name="ck_coupons_min_order_minor_non_negative"),
@@ -204,12 +270,22 @@ def upgrade() -> None:
         "notifications",
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("user_id", sa.Uuid(), nullable=False),
-        sa.Column("channel", sa.String(length=32), server_default=sa.text("'in_app'"), nullable=False),
+        sa.Column(
+            "channel",
+            sa.String(length=32),
+            server_default=sa.text("'in_app'"),
+            nullable=False,
+        ),
         sa.Column("title", sa.String(length=200), nullable=False),
         sa.Column("body", sa.Text(), nullable=False),
         sa.Column("is_read", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("read_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint(
             "channel IN ('in_app', 'email', 'sms', 'whatsapp')",
             name="ck_notifications_channel_valid",
@@ -244,7 +320,12 @@ def upgrade() -> None:
             server_default=sa.text("'{}'::jsonb"),
             nullable=False,
         ),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint(r"action ~ '\S'", name="ck_audit_events_action_non_empty"),
         sa.CheckConstraint(r"entity_type ~ '\S'", name="ck_audit_events_entity_type_non_empty"),
         sa.ForeignKeyConstraint(
@@ -276,8 +357,18 @@ def upgrade() -> None:
         sa.Column("contact", sa.String(length=120), nullable=False),
         sa.Column("message", sa.Text(), nullable=False),
         sa.Column("status", sa.String(length=32), server_default=sa.text("'open'"), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint(r"name ~ '\S'", name="ck_contact_requests_name_non_empty"),
         sa.CheckConstraint(r"contact ~ '\S'", name="ck_contact_requests_contact_non_empty"),
         sa.CheckConstraint(r"message ~ '\S'", name="ck_contact_requests_message_non_empty"),
@@ -320,7 +411,10 @@ def downgrade() -> None:
 
     op.drop_table("referral_codes")
 
-    op.drop_index("ix_wallet_transactions_wallet_id_created_at_id", table_name="wallet_transactions")
+    op.drop_index(
+        "ix_wallet_transactions_wallet_id_created_at_id",
+        table_name="wallet_transactions",
+    )
     op.drop_table("wallet_transactions")
 
     op.drop_table("wallets")
