@@ -151,7 +151,7 @@ def test_checkout_quote_and_orders_endpoints(monkeypatch) -> None:
     )
 
     monkeypatch.setattr(checkout_endpoint, "_run_quote_sync", lambda *_, **__: quote_res)
-    monkeypatch.setattr(orders_endpoint, "_run_create_order_sync", lambda *_, **__: order_detail)
+    monkeypatch.setattr(orders_endpoint, "_run_create_order_sync", lambda *_, **__: (201, order_detail))
     monkeypatch.setattr(
         orders_endpoint,
         "_run_cancel_order_sync",
@@ -180,7 +180,7 @@ def test_checkout_quote_and_orders_endpoints(monkeypatch) -> None:
             json={"address_id": addr_id, "payment_method": "cod"},
             headers={"Idempotency-Key": "idem-order-1"},
         )
-        assert created.status_code == 200
+        assert created.status_code == 201
         assert created.json()["payment_status"] == "cod_pending"
 
         listed = client.get("/api/v1/orders")
@@ -197,3 +197,74 @@ def test_checkout_quote_and_orders_endpoints(monkeypatch) -> None:
         )
         assert cancelled.status_code == 200
         assert cancelled.json()["status"] == "cancelled"
+
+        bad_payment = client.post(
+            "/api/v1/orders",
+            json={"address_id": addr_id, "payment_method": "upi"},
+            headers={"Idempotency-Key": "idem-order-bad-pm"},
+        )
+        assert bad_payment.status_code == 422
+
+
+def test_order_rejects_unsupported_slot_coupon_wallet_fields(monkeypatch) -> None:
+    addr_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+    with _client_with_auth() as client:
+        for field, val in [
+            ("slot_id", "slot-1"),
+            ("coupon_code", "ANNA10"),
+            ("wallet_amount_minor", 500),
+        ]:
+            res = client.post(
+                "/api/v1/orders",
+                json={"address_id": addr_id, "payment_method": "cod", field: val},
+                headers={"Idempotency-Key": f"idem-{field}"},
+            )
+            assert res.status_code == 422
+            assert res.json()["error"]["code"] == "validation_error"
+
+
+def test_cart_quantity_max_99_and_50_line_limit(monkeypatch) -> None:
+    from app.repositories import carts as carts_repo
+
+    variant_ids = [uuid.uuid4() for _ in range(51)]
+    existing_items = [SimpleNamespace(variant_id=vid, quantity=1, variant=None) for vid in variant_ids[:50]]
+    fake_cart = SimpleNamespace(id=uuid.uuid4(), items=existing_items)
+
+    monkeypatch.setattr(carts_repo, "get_active_variant", lambda *_: SimpleNamespace(id=variant_ids[50]))
+    monkeypatch.setattr(carts_repo, "get_or_create_cart", lambda *_: fake_cart)
+    monkeypatch.setattr(carts_repo, "upsert_cart_item", lambda *_: None)
+    monkeypatch.setattr(carts_repo, "get_cart_with_items", lambda *_: fake_cart)
+
+    with _client_with_auth() as client:
+        over_max = client.put(f"/api/v1/cart/items/{variant_ids[0]}", json={"quantity": 100})
+        assert over_max.status_code == 422
+
+        # Updating existing line in a 50-line cart is allowed
+        ok_existing = client.put(f"/api/v1/cart/items/{variant_ids[0]}", json={"quantity": 2})
+        assert ok_existing.status_code == 200
+
+        # Adding 51st distinct line is rejected with 422
+        over_lines = client.put(f"/api/v1/cart/items/{variant_ids[50]}", json={"quantity": 1})
+        assert over_lines.status_code == 422
+        assert over_lines.json()["error"]["code"] == "validation_error"
+
+
+def test_integrity_error_handler_returns_409_without_leaking_sql(monkeypatch) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    def raise_integrity(*_, **__):
+        raise IntegrityError("INSERT INTO orders ...", {}, Exception("duplicate key value violates unique constraint uq_orders"))
+
+    monkeypatch.setattr(orders_endpoint, "_run_create_order_sync", raise_integrity)
+    addr_id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+    with _client_with_auth() as client:
+        res = client.post(
+            "/api/v1/orders",
+            json={"address_id": addr_id, "payment_method": "cod"},
+            headers={"Idempotency-Key": "idem-integrity"},
+        )
+        assert res.status_code == 409
+        body = res.json()
+        assert body["error"]["code"] == "conflict"
+        assert "uq_orders" not in body["error"]["message"]
+        assert "INSERT" not in body["error"]["message"]

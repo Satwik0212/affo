@@ -322,6 +322,9 @@ def create_order_from_cart(
     payment_method: str,
     idempotency_key: str,
     quote_id: uuid.UUID | None = None,
+    slot_id: str | None = None,
+    coupon_code: str | None = None,
+    wallet_amount_minor: int | None = None,
     provider: str | None = None,
     now: datetime | None = None,
     settings: Settings | None = None,
@@ -350,12 +353,28 @@ def create_order_from_cart(
             f"Idempotency key must be between 1 and {_IDEMPOTENCY_KEY_MAX_LEN} characters."
         )
 
+    unsupported_fields: list[dict[str, str]] = []
+    if slot_id is not None:
+        unsupported_fields.append({"field": "slot_id", "message": "Delivery slot selection is not yet supported."})
+    if coupon_code is not None:
+        unsupported_fields.append({"field": "coupon_code", "message": "Coupons are not yet supported."})
+    if wallet_amount_minor is not None:
+        unsupported_fields.append({"field": "wallet_amount_minor", "message": "Wallet payments are not yet supported."})
+    if unsupported_fields:
+        raise ValidationDomainError(
+            "Unsupported order request fields.",
+            fields=unsupported_fields,
+        )
+
     request_hash = compute_request_hash(
         {
             "user_id": str(user_id),
             "address_id": str(address_id),
             "payment_method": normalized_method,
             "quote_id": str(quote_id) if quote_id is not None else None,
+            "slot_id": slot_id,
+            "coupon_code": coupon_code,
+            "wallet_amount_minor": wallet_amount_minor,
         }
     )
 

@@ -3,7 +3,8 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -66,7 +67,10 @@ def _run_create_order_sync(
     payment_method: str,
     idempotency_key: str,
     quote_id: uuid.UUID | None,
-) -> OrderDetail:
+    slot_id: str | None = None,
+    coupon_code: str | None = None,
+    wallet_amount_minor: int | None = None,
+) -> tuple[int, OrderDetail]:
     result = checkout_service.create_order_from_cart(
         sync_db,
         user_id=user_id,
@@ -74,8 +78,11 @@ def _run_create_order_sync(
         payment_method=payment_method,
         idempotency_key=idempotency_key,
         quote_id=quote_id,
+        slot_id=slot_id,
+        coupon_code=coupon_code,
+        wallet_amount_minor=wallet_amount_minor,
     )
-    return _to_order_detail(result.order)
+    return result.response_status, _to_order_detail(result.order)
 
 
 def _run_cancel_order_sync(
@@ -94,13 +101,13 @@ def _run_cancel_order_sync(
     return _to_order_detail(order)
 
 
-@router.post("", response_model=OrderDetail)
+@router.post("", response_model=OrderDetail, status_code=status.HTTP_201_CREATED)
 def create_order(
     payload: CreateOrderRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
-) -> OrderDetail:
+) -> JSONResponse:
     """Create an idempotent order from the customer's cart."""
     if not idempotency_key or not idempotency_key.strip():
         raise ValidationDomainError(
@@ -126,16 +133,19 @@ def create_order(
                 fields=[{"field": "quote_id", "message": "Must be a valid UUID."}],
             ) from exc
 
-    detail = _run_create_order_sync(
+    response_status, detail = _run_create_order_sync(
         db,
         user_id=current_user.id,
         address_id=parsed_address_id,
         payment_method=payload.payment_method,
         idempotency_key=idempotency_key.strip(),
         quote_id=parsed_quote_id,
+        slot_id=payload.slot_id,
+        coupon_code=payload.coupon_code,
+        wallet_amount_minor=payload.wallet_amount_minor,
     )
     db.commit()
-    return detail
+    return JSONResponse(status_code=response_status, content=detail.model_dump(mode="json"))
 
 
 @router.get("", response_model=PaginatedList[OrderSummary])

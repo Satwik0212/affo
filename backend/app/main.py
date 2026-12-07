@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 
 from app.api.router import api_router
 from app.core.config import get_settings
@@ -100,6 +101,14 @@ def create_app() -> FastAPI:
             code="validation_error",
             message="Request validation failed",
             fields=fields,
+        )
+
+    @application.exception_handler(IntegrityError)
+    async def handle_integrity_error(_: Request, __: IntegrityError) -> JSONResponse:
+        return _error_response(
+            status_code=409,
+            code="conflict",
+            message="Request conflicts with existing data.",
         )
 
     application.include_router(api_router)

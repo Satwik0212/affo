@@ -8,7 +8,7 @@ from app.schemas.common import Money
 class CartItemUpsertRequest(BaseModel):
     """Idempotent set-quantity request body for a cart line."""
 
-    quantity: int = Field(ge=1, le=100)
+    quantity: int = Field(ge=1, le=99)
 
 
 class CartLine(BaseModel):

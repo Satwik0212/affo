@@ -3,6 +3,7 @@
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.cart import Cart, CartItem
@@ -21,14 +22,20 @@ def get_cart_with_items(session: Session, user_id: uuid.UUID) -> Cart | None:
 
 
 def get_or_create_cart(session: Session, user_id: uuid.UUID) -> Cart:
-    """Return the user's cart, creating one if it does not exist."""
+    """Return the user's cart, creating one safely under concurrent requests."""
     cart = get_cart_with_items(session, user_id)
     if cart is not None:
         return cart
-    cart = Cart(user_id=user_id)
-    session.add(cart)
+    stmt = (
+        pg_insert(Cart)
+        .values(user_id=user_id)
+        .on_conflict_do_nothing(index_elements=[Cart.user_id])
+    )
+    session.execute(stmt)
     session.flush()
-    return cart
+    created = get_cart_with_items(session, user_id)
+    assert created is not None
+    return created
 
 
 def get_active_variant(
