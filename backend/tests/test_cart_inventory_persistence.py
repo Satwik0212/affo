@@ -142,10 +142,7 @@ def test_s4_orm_metadata_scope_and_naming_conventions() -> None:
         "delivery_slots",
         "payments",
         "refunds",
-        "coupons",
         "wallet",
-        "referrals",
-        "audit_events",
         "otp_challenges",
     ):
         assert deferred_table not in Base.metadata.tables

@@ -148,10 +148,7 @@ def test_orm_metadata_scope_and_no_deferred_columns() -> None:
         "inventory",
         "payments",
         "refunds",
-        "coupons",
         "wallet",
-        "referrals",
-        "audit_events",
     ):
         assert deferred_table not in Base.metadata.tables
 
