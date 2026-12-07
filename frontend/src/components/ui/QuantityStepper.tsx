@@ -14,7 +14,7 @@ export interface QuantityStepperProps {
 
 export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   quantity,
-  max,
+  max = 99,
   min = 1,
   onChange,
   size = 'md',
@@ -33,8 +33,8 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
 
   const handleIncrement = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!isMax) {
-      onChange(quantity + 1);
+    if (!disabled && !isMax) {
+      onChange(Math.min(max, quantity + 1));
     }
   };
 

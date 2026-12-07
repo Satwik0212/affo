@@ -97,7 +97,7 @@ export const CartPage: React.FC = () => {
           prev ? { items: prev.items.filter((i) => i.variant_id !== variantId) } : prev
         );
       } else {
-        const updated = await ordersApi.upsertCartItem(variantId, newQty);
+        const updated = await ordersApi.upsertCartItem(variantId, Math.min(99, newQty));
         setApiCart(updated);
       }
     } catch (err) {
@@ -189,6 +189,7 @@ export const CartPage: React.FC = () => {
                   <div className="flex items-center gap-3 shrink-0">
                     <QuantityStepper
                       quantity={item.quantity}
+                      max={99}
                       min={0}
                       showDeleteAtMin={true}
                       onChange={(newQty) => handleApiQtyChange(item.variant_id, newQty)}
@@ -384,7 +385,7 @@ export const CartPage: React.FC = () => {
                   <div className="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-line">
                     <QuantityStepper
                       quantity={item.quantity}
-                      max={item.product.stockQuantity}
+                      max={Math.min(99, item.product.stockQuantity)}
                       min={0}
                       showDeleteAtMin={true}
                       onChange={(newQty) => {

@@ -58,6 +58,7 @@ export interface CreateOrderRequest {
   coupon_code?: string;
   payment_method: string;
   wallet_amount_minor?: number;
+  quote_id?: string;
 }
 
 export interface OrderSummary {
