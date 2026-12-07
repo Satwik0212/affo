@@ -91,7 +91,10 @@ def test_register_and_login_set_httponly_cookie_and_logout_clears(monkeypatch) -
         assert login_res.status_code == 200
         assert "affo_session=opaque-token-login" in login_res.headers.get("set-cookie", "")
 
-        logout_res = client.post("/api/v1/auth/logout")
+        logout_res = client.post(
+            "/api/v1/auth/logout",
+            headers={"Origin": "http://localhost:5173"},
+        )
         assert logout_res.status_code == 204
         assert revoked_tokens == ["opaque-token-login"]
 

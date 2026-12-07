@@ -50,3 +50,30 @@ def generate_session_token() -> str:
 def hash_session_token(raw_token: str) -> str:
     """Hash an opaque session token using SHA-256 for server-side storage."""
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def build_session_cookie_kwargs(settings: object) -> dict[str, object]:
+    """Return consistent cookie attributes for setting and deleting session cookies."""
+    kwargs: dict[str, object] = {
+        "key": settings.session_cookie_name,
+        "path": settings.cookie_path,
+        "httponly": True,
+        "secure": settings.effective_cookie_secure,
+        "samesite": settings.cookie_samesite,
+    }
+    if settings.cookie_domain:
+        kwargs["domain"] = settings.cookie_domain
+    return kwargs
+
+
+def set_session_cookie(response: object, raw_token: str, settings: object) -> None:
+    """Set the session cookie with secure attributes."""
+    kwargs = build_session_cookie_kwargs(settings)
+    max_age = int(settings.session_ttl.total_seconds())
+    response.set_cookie(value=raw_token, max_age=max_age, **kwargs)
+
+
+def delete_session_cookie(response: object, settings: object) -> None:
+    """Delete the session cookie using matching security attributes."""
+    kwargs = build_session_cookie_kwargs(settings)
+    response.delete_cookie(**kwargs)

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.core.errors import ValidationDomainError
 from app.db.session import get_db
+from app.dependencies.security import rate_limit_checkout_quote, require_csrf_origin
 from app.models.user import User
 from app.schemas.checkout import QuoteLineItem, QuoteRequest, QuoteResponse
 from app.schemas.common import Money
@@ -52,7 +53,11 @@ def _run_quote_sync(
     )
 
 
-@router.post("/quote", response_model=QuoteResponse)
+@router.post(
+    "/quote",
+    response_model=QuoteResponse,
+    dependencies=[Depends(require_csrf_origin), Depends(rate_limit_checkout_quote)],
+)
 def create_checkout_quote(
     payload: QuoteRequest,
     current_user: Annotated[User, Depends(get_current_user)],

@@ -6,27 +6,25 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.security import delete_session_cookie, set_session_cookie
 from app.db.session import get_db
+from app.dependencies.security import (
+    rate_limit_login,
+    rate_limit_register,
+    require_csrf_origin,
+)
 from app.schemas.auth import AuthCustomer, LoginRequest, RegisterRequest
 from app.services import auth as auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _set_session_cookie(response: Response, raw_token: str) -> None:
-    settings = get_settings()
-    response.set_cookie(
-        key=settings.session_cookie_name,
-        value=raw_token,
-        httponly=True,
-        samesite="lax",
-        secure=settings.app_env == "production",
-        max_age=int(settings.session_ttl.total_seconds()),
-        path="/",
-    )
-
-
-@router.post("/register", response_model=AuthCustomer, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=AuthCustomer,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit_register)],
+)
 def register(
     payload: RegisterRequest,
     response: Response,
@@ -34,11 +32,15 @@ def register(
 ) -> AuthCustomer:
     """Register a new customer account and issue an HttpOnly session cookie."""
     customer, raw_token = auth_service.register_user(db, payload)
-    _set_session_cookie(response, raw_token)
+    set_session_cookie(response, raw_token, get_settings())
     return customer
 
 
-@router.post("/login", response_model=AuthCustomer)
+@router.post(
+    "/login",
+    response_model=AuthCustomer,
+    dependencies=[Depends(rate_limit_login)],
+)
 def login(
     payload: LoginRequest,
     response: Response,
@@ -46,11 +48,15 @@ def login(
 ) -> AuthCustomer:
     """Authenticate an existing customer or admin and issue an HttpOnly session cookie."""
     customer, raw_token = auth_service.login_user(db, payload)
-    _set_session_cookie(response, raw_token)
+    set_session_cookie(response, raw_token, get_settings())
     return customer
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_csrf_origin)],
+)
 def logout(
     request: Request,
     response: Response,
@@ -60,8 +66,4 @@ def logout(
     settings = get_settings()
     raw_token = request.cookies.get(settings.session_cookie_name)
     auth_service.logout_session(db, raw_token)
-    response.delete_cookie(
-        key=settings.session_cookie_name,
-        path="/",
-        samesite="lax",
-    )
+    delete_session_cookie(response, settings)
