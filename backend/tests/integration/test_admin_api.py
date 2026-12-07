@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, require_admin
 from app.api.v1.endpoints import admin_inventory as admin_inv_ep
 from app.api.v1.endpoints import admin_orders as admin_ord_ep
 from app.db.session import get_db
@@ -25,6 +25,13 @@ from app.services import inventory as inventory_service
 class _FakeSyncSession:
     def commit(self) -> None:
         return None
+
+    def scalars(self, _):
+        class _Res:
+            def all(self):
+                return []
+
+        return _Res()
 
 
 def _sample_user(*, role: str) -> SimpleNamespace:
@@ -87,6 +94,86 @@ def test_customer_gets_403_on_all_admin_routes() -> None:
         for res in admin_requests:
             assert res.status_code == 403
             assert res.json()["error"]["code"] == "forbidden"
+
+
+def test_admin_products_list_and_detail_include_draft_and_inventory() -> None:
+    now = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    cat_id = uuid.UUID("11111111-1111-1111-1111-111111111111")
+    prod_id = uuid.UUID("22222222-2222-2222-2222-222222222222")
+    var_id = uuid.UUID("33333333-3333-3333-3333-333333333333")
+
+    draft_product = SimpleNamespace(
+        id=prod_id,
+        slug="draft-mango",
+        name="Draft Alphonso Mango",
+        description="Seasonal draft",
+        status="draft",
+        is_featured=False,
+        media_video_url=None,
+        created_at=now,
+        updated_at=now,
+        category=SimpleNamespace(
+            id=cat_id, name="Fruits", slug="fruits", parent_id=None
+        ),
+        media=[],
+        variants=[
+            SimpleNamespace(
+                id=var_id,
+                sku="SKU-MANG",
+                label="1 kg",
+                unit="1 kg",
+                price_minor=25000,
+                currency="INR",
+                is_active=True,
+                sort_order=0,
+            )
+        ],
+    )
+    balance = SimpleNamespace(variant_id=var_id, on_hand=15, reserved=3)
+
+    class _FakeDb:
+        def scalars(self, stmt):
+            sql = str(stmt)
+            if "inventory_balances" in sql:
+                return [balance]
+
+            class _Res:
+                def all(self_inner):
+                    return [draft_product]
+
+            return _Res()
+
+        def scalar(self, stmt):
+            if stmt.compile().params.get("id_1") == prod_id:
+                return draft_product
+            return None
+
+    def _override_db():
+        yield _FakeDb()
+
+    app = create_app()
+    app.dependency_overrides[get_db] = _override_db
+    app.dependency_overrides[require_admin] = lambda: SimpleNamespace(
+        id=uuid.uuid4(), role="admin", status="active"
+    )
+
+    with TestClient(app) as client:
+        listed = client.get("/api/v1/admin/products")
+        assert listed.status_code == 200
+        body = listed.json()
+        assert len(body["items"]) == 1
+        item = body["items"][0]
+        assert item["status"] == "draft"
+        assert item["total_on_hand"] == 15
+        assert item["total_reserved"] == 3
+        assert item["variants"][0]["available"] is True
+
+        detail = client.get(f"/api/v1/admin/products/{prod_id}")
+        assert detail.status_code == 200
+        assert detail.json()["id"] == str(prod_id)
+
+        missing = client.get(f"/api/v1/admin/products/{uuid.uuid4()}")
+        assert missing.status_code == 404
 
 
 def test_admin_inventory_orders_customers_and_reports(monkeypatch) -> None:

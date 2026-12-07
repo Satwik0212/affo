@@ -19,6 +19,7 @@ from app.schemas.order import (
     CreateOrderRequest,
     OrderDetail,
     OrderLineItem,
+    OrderStatusEventDTO,
     OrderSummary,
 )
 from app.services import checkout as checkout_service
@@ -38,7 +39,15 @@ def _to_order_summary(order: Order) -> OrderSummary:
     )
 
 
+def _optional_money(order: Order, field: str) -> Money | None:
+    val = getattr(order, field, None)
+    if val is None:
+        return None
+    return Money(amount_minor=val, currency=order.currency)
+
+
 def _to_order_detail(order: Order) -> OrderDetail:
+    raw_events = getattr(order, "status_events", []) or []
     return OrderDetail(
         id=str(order.id),
         number=order.order_number,
@@ -46,6 +55,23 @@ def _to_order_detail(order: Order) -> OrderDetail:
         payment_status=order.payment_status,
         total=Money(amount_minor=order.total_minor, currency=order.currency),
         created_at=order.created_at,
+        subtotal=_optional_money(order, "subtotal_minor"),
+        discount=_optional_money(order, "discount_minor"),
+        delivery_fee=_optional_money(order, "delivery_fee_minor"),
+        tax=_optional_money(order, "tax_minor"),
+        wallet_applied=_optional_money(order, "wallet_applied_minor"),
+        amount_due=_optional_money(order, "amount_due_minor"),
+        address_snapshot=getattr(order, "address_snapshot", None),
+        status_events=[
+            OrderStatusEventDTO(
+                id=str(ev.id),
+                from_status=ev.from_status,
+                to_status=ev.to_status,
+                reason=ev.reason,
+                created_at=ev.created_at,
+            )
+            for ev in raw_events
+        ],
         items=[
             OrderLineItem(
                 variant_id=str(item.variant_id),
