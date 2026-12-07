@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { catalogueApi } from '../../lib/api/catalogue';
+import { isDemoMode } from '../../lib/api/config';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
 import type { CatalogueProduct } from '../../lib/api/types';
 import type { Category } from '../../types';
@@ -28,16 +30,73 @@ import { getCategoryImageUrl } from '../../lib/images';
 const LAYOUT_PREF_KEY = 'ANNAPURNA_SHOP_LAYOUT';
 
 export const CategoryPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [resolvedApiCategories, setResolvedApiCategories] = useState<
+    Array<{ id: string; name: string; slug: string }>
+  >([]);
+  const [categoriesChecked, setCategoriesChecked] = useState(demoMode);
+
+  const queryParam = searchParams.get('q') || '';
+  const sortParam = searchParams.get('sort') || 'featured';
+  const inStockOnlyParam = searchParams.get('inStock') === 'true';
+  const onOfferOnlyParam = searchParams.get('onOffer') === 'true';
+  const maxPriceParam = Number(searchParams.get('maxPrice')) || 1000;
+
+  const apiSort: 'featured' | 'price_asc' | 'price_desc' =
+    sortParam === 'price-asc' || sortParam === 'price_asc'
+      ? 'price_asc'
+      : sortParam === 'price-desc' || sortParam === 'price_desc'
+      ? 'price_desc'
+      : 'featured';
+
+  React.useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    catalogueApi
+      .getCategories()
+      .then((res) => {
+        if (!cancelled) {
+          setResolvedApiCategories(res.items);
+          setCategoriesChecked(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCategoriesChecked(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode]);
+
+  const targetApiCategory = useMemo(
+    () => resolvedApiCategories.find((c) => c.slug === (slug || '')),
+    [resolvedApiCategories, slug]
+  );
+
   const {
     products: catalogueProducts,
     categories: catalogueCategories,
+    nextCursor,
     loading: catalogueLoading,
+    loadingMore,
     error: catalogueError,
     retry: retryCatalogue,
-  } = useCatalogueData();
+    loadMore,
+  } = useCatalogueData(
+    demoMode
+      ? undefined
+      : {
+          q: queryParam.trim() || undefined,
+          category_id: targetApiCategory?.id,
+          available_only: inStockOnlyParam || undefined,
+          sort: apiSort,
+          limit: 20,
+        },
+    { skipProducts: !demoMode && !targetApiCategory?.id }
+  );
 
   const categories: Category[] = useMemo(
     () =>
@@ -103,12 +162,6 @@ export const CategoryPage: React.FC = () => {
     [catalogueProducts]
   );
 
-  const queryParam = searchParams.get('q') || '';
-  const sortParam = searchParams.get('sort') || 'featured';
-  const inStockOnlyParam = searchParams.get('inStock') === 'true';
-  const onOfferOnlyParam = searchParams.get('onOffer') === 'true';
-  const maxPriceParam = Number(searchParams.get('maxPrice')) || 1000;
-
   const [layout, setLayout] = useState<'grid' | 'list' | 'compact'>(() => {
     const saved = localStorage.getItem(LAYOUT_PREF_KEY);
     if (saved === 'list' || saved === 'compact' || saved === 'grid') return saved;
@@ -138,6 +191,7 @@ export const CategoryPage: React.FC = () => {
 
   const categoryProducts = useMemo(() => {
     if (!category) return [];
+    if (!demoMode) return activeProducts;
     return activeProducts
       .filter((p) => p.categoryId === category.id)
       .filter((p) => {
@@ -182,8 +236,10 @@ export const CategoryPage: React.FC = () => {
         return 0;
       });
   }, [
+    demoMode,
     category,
     activeProducts,
+    catalogueMetaById,
     queryParam,
     inStockOnlyParam,
     onOfferOnlyParam,
@@ -198,6 +254,14 @@ export const CategoryPage: React.FC = () => {
     (maxPriceParam < 1000 ? 1 : 0);
 
   const hasActiveFilters = activeFilterCount > 0;
+
+  if (!demoMode && (!categoriesChecked || (catalogueLoading && !category))) {
+    return (
+      <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8">
+        <GridSkeleton count={8} />
+      </div>
+    );
+  }
 
   if (!category) {
     return (
@@ -473,6 +537,19 @@ export const CategoryPage: React.FC = () => {
               singleVariantId={catalogueMetaById.get(p.id)?.singleVariantId}
             />
           ))}
+        </div>
+      )}
+
+      {!demoMode && nextCursor && !catalogueLoading && !catalogueError && (
+        <div className="flex justify-center pt-4">
+          <Button
+            variant="outline"
+            size="md"
+            isLoading={loadingMore}
+            onClick={() => void loadMore()}
+          >
+            Load more in {category.name}
+          </Button>
         </div>
       )}
 

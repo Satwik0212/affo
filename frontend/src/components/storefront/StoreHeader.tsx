@@ -1,5 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { authApi, type AuthCustomer } from '../../lib/api/auth';
+import { catalogueApi } from '../../lib/api/catalogue';
+import { isDemoMode } from '../../lib/api/config';
+import { ordersApi } from '../../lib/api/orders';
+import type { CatalogueCategory, CatalogueProduct } from '../../lib/api/types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { CartDrawer } from './CartDrawer';
 import { formatCurrency } from '../../lib/utils';
@@ -21,9 +26,21 @@ import { pricingConfig } from '../../config/pricing';
 import { Marquee } from '../ui/Marquee';
 
 export const StoreHeader: React.FC = () => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const location = useLocation();
-  const { cartCount, cartTotal, currentCustomer, products } = useAppStore();
+  const {
+    cartCount: demoCartCount,
+    cartTotal: demoCartTotal,
+    currentCustomer: demoCustomer,
+    products: demoProducts,
+  } = useAppStore();
+
+  const [apiCartCount, setApiCartCount] = useState(0);
+  const [apiCartTotal, setApiCartTotal] = useState(0);
+  const [apiCustomer, setApiCustomer] = useState<AuthCustomer | null>(null);
+  const [apiCategories, setApiCategories] = useState<CatalogueCategory[]>([]);
+  const [apiSearchResults, setApiSearchResults] = useState<CatalogueProduct[]>([]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
@@ -37,6 +54,74 @@ export const StoreHeader: React.FC = () => {
   const searchRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    catalogueApi
+      .getCategories()
+      .then((res) => {
+        if (!cancelled) setApiCategories(res.items);
+      })
+      .catch(() => {});
+    ordersApi
+      .getCart()
+      .then((res) => {
+        if (!cancelled) {
+          setApiCartCount(res.items.reduce((sum, i) => sum + i.quantity, 0));
+          setApiCartTotal(
+            res.items.reduce(
+              (sum, i) => sum + ((i.display_price?.amount_minor ?? 0) / 100) * i.quantity,
+              0
+            )
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setApiCartCount(0);
+          setApiCartTotal(0);
+        }
+      });
+    authApi
+      .getMe()
+      .then((me) => {
+        if (!cancelled) setApiCustomer(me);
+      })
+      .catch(() => {
+        if (!cancelled) setApiCustomer(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, location.pathname]);
+
+  useEffect(() => {
+    if (demoMode || !isSearchExpanded) return;
+    const q = searchQuery.trim();
+    if (!q) {
+      setApiSearchResults([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      catalogueApi
+        .getProducts({ q, limit: 5 })
+        .then((res) => {
+          if (!cancelled) setApiSearchResults(res.items);
+        })
+        .catch(() => {
+          if (!cancelled) setApiSearchResults([]);
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [demoMode, isSearchExpanded, searchQuery]);
+
+  const cartCount = demoMode ? demoCartCount : apiCartCount;
+  const cartTotal = demoMode ? demoCartTotal : apiCartTotal;
 
   // Close search and account popovers when clicking outside
   useEffect(() => {
@@ -65,15 +150,25 @@ export const StoreHeader: React.FC = () => {
     setIsCartOpen(false);
   }, [location.pathname]);
 
-  const searchSuggestions = searchQuery.trim()
-    ? products
-        .filter(
-          (p) =>
-            p.isActive &&
-            p.name.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-        .slice(0, 5)
-    : [];
+  const searchSuggestions: Array<{ id: string; name: string; price?: number }> = demoMode
+    ? searchQuery.trim()
+      ? demoProducts
+          .filter(
+            (p) =>
+              p.isActive &&
+              p.name.toLowerCase().includes(searchQuery.toLowerCase())
+          )
+          .slice(0, 5)
+          .map((p) => ({ id: p.id, name: p.name, price: p.price }))
+      : []
+    : apiSearchResults.map((p) => ({
+        id: p.id,
+        name: p.name,
+        price:
+          p.variants.length === 1
+            ? p.variants[0].price.amount_minor / 100
+            : undefined,
+      }));
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,16 +186,24 @@ export const StoreHeader: React.FC = () => {
     }
   };
 
-  // Nav links per specification: Shop, Fruits, Vegetables, Organics, Exotics, Juices, Offers
-  const navLinks = [
-    { label: 'Shop All', to: '/shop' },
-    { label: 'Fruits', to: '/category/fruits' },
-    { label: 'Vegetables', to: '/category/vegetables' },
-    { label: 'Organics', to: '/category/organics' },
-    { label: 'Exotics', to: '/category/exotics' },
-    { label: 'Juices', to: '/category/juices-beverages' },
-    { label: 'Offers', to: '/shop?onOffer=true' },
-  ];
+  // Nav links per specification: Shop, categories (from API in API mode when available), Offers
+  const navLinks = demoMode
+    ? [
+        { label: 'Shop All', to: '/shop' },
+        { label: 'Fruits', to: '/category/fruits' },
+        { label: 'Vegetables', to: '/category/vegetables' },
+        { label: 'Organics', to: '/category/organics' },
+        { label: 'Exotics', to: '/category/exotics' },
+        { label: 'Juices', to: '/category/juices-beverages' },
+        { label: 'Offers', to: '/shop?onOffer=true' },
+      ]
+    : [
+        { label: 'Shop All', to: '/shop' },
+        ...apiCategories.slice(0, 5).map((cat) => ({
+          label: cat.name,
+          to: `/category/${encodeURIComponent(cat.slug)}`,
+        })),
+      ];
 
   return (
     <>
@@ -223,7 +326,7 @@ export const StoreHeader: React.FC = () => {
                       >
                         <span className="truncate">{prod.name}</span>
                         <span className="font-semibold tabular-nums text-forest ml-2">
-                          {formatCurrency(prod.price)}
+                          {prod.price !== undefined ? formatCurrency(prod.price) : 'Options'}
                         </span>
                       </Link>
                     ))}
@@ -267,10 +370,25 @@ export const StoreHeader: React.FC = () => {
 
                 {isAccountOpen && (
                   <div className="absolute right-0 top-full mt-2 w-48 bg-white border border-line rounded-[12px] shadow-soft p-1.5 z-50 text-xs">
-                    <div className="px-3 py-2 border-b border-line mb-1">
-                      <div className="font-semibold text-ink">{currentCustomer.name}</div>
-                      <div className="text-[11px] text-muted">{currentCustomer.mobile}</div>
-                    </div>
+                    {demoMode ? (
+                      <div className="px-3 py-2 border-b border-line mb-1">
+                        <div className="font-semibold text-ink">{demoCustomer.name}</div>
+                        <div className="text-[11px] text-muted">{demoCustomer.mobile}</div>
+                      </div>
+                    ) : apiCustomer ? (
+                      <div className="px-3 py-2 border-b border-line mb-1">
+                        <div className="font-semibold text-ink">{apiCustomer.name}</div>
+                        <div className="text-[11px] text-muted">{apiCustomer.phone}</div>
+                      </div>
+                    ) : (
+                      <Link
+                        to="/login"
+                        onClick={() => setIsAccountOpen(false)}
+                        className="block px-3 py-2 rounded-[8px] bg-cream font-semibold text-forest mb-1"
+                      >
+                        Sign in / Register
+                      </Link>
+                    )}
                     <Link
                       to="/account"
                       onClick={() => setIsAccountOpen(false)}
@@ -290,7 +408,9 @@ export const StoreHeader: React.FC = () => {
                       onClick={() => setIsAccountOpen(false)}
                       className="block px-3 py-2 rounded-[8px] hover:bg-cream text-ink"
                     >
-                      Wallet ({formatCurrency(currentCustomer.walletBalance)})
+                      {demoMode
+                        ? `Wallet (${formatCurrency(demoCustomer.walletBalance)})`
+                        : 'Wallet'}
                     </Link>
                     <Link
                       to="/referrals"

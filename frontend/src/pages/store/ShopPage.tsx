@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { isDemoMode } from '../../lib/api/config';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
 import type { CatalogueProduct } from '../../lib/api/types';
 import type { Category } from '../../types';
@@ -31,14 +32,43 @@ import {
 const LAYOUT_PREF_KEY = 'ANNAPURNA_SHOP_LAYOUT';
 
 export const ShopPage: React.FC = () => {
+  const demoMode = isDemoMode();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const queryParam = searchParams.get('q') || '';
+  const categoryParam = searchParams.get('category') || 'all';
+  const sortParam = searchParams.get('sort') || 'featured';
+  const inStockOnlyParam = searchParams.get('inStock') === 'true';
+  const onOfferOnlyParam = searchParams.get('onOffer') === 'true';
+  const maxPriceParam = Number(searchParams.get('maxPrice')) || 1000;
+
+  const apiSort: 'featured' | 'price_asc' | 'price_desc' =
+    sortParam === 'price-asc' || sortParam === 'price_asc'
+      ? 'price_asc'
+      : sortParam === 'price-desc' || sortParam === 'price_desc'
+      ? 'price_desc'
+      : 'featured';
+
   const {
     products: catalogueProducts,
     categories: catalogueCategories,
+    nextCursor,
     loading: catalogueLoading,
+    loadingMore,
     error: catalogueError,
     retry: retryCatalogue,
-  } = useCatalogueData();
+    loadMore,
+  } = useCatalogueData(
+    demoMode
+      ? undefined
+      : {
+          q: queryParam.trim() || undefined,
+          category_id: categoryParam !== 'all' ? categoryParam : undefined,
+          available_only: inStockOnlyParam || undefined,
+          sort: apiSort,
+          limit: 20,
+        }
+  );
 
   const getPriceLabel = React.useCallback(
     (productId: string): string | undefined => {
@@ -99,13 +129,6 @@ export const ShopPage: React.FC = () => {
     return map;
   }, [catalogueProducts]);
 
-  const queryParam = searchParams.get('q') || '';
-  const categoryParam = searchParams.get('category') || 'all';
-  const sortParam = searchParams.get('sort') || 'featured';
-  const inStockOnlyParam = searchParams.get('inStock') === 'true';
-  const onOfferOnlyParam = searchParams.get('onOffer') === 'true';
-  const maxPriceParam = Number(searchParams.get('maxPrice')) || 1000;
-
   const [layout, setLayout] = useState<'grid' | 'list' | 'compact'>(() => {
     const saved = localStorage.getItem(LAYOUT_PREF_KEY);
     if (saved === 'list' || saved === 'compact' || saved === 'grid') return saved;
@@ -138,6 +161,9 @@ export const ShopPage: React.FC = () => {
   };
 
   const filteredProducts = useMemo(() => {
+    if (!demoMode) {
+      return activeProducts;
+    }
     return activeProducts
       .filter((p) => {
         if (queryParam) {
@@ -185,7 +211,9 @@ export const ShopPage: React.FC = () => {
         return 0;
       });
   }, [
+    demoMode,
     activeProducts,
+    catalogueMetaById,
     queryParam,
     categoryParam,
     inStockOnlyParam,
@@ -598,6 +626,19 @@ export const ShopPage: React.FC = () => {
               </React.Fragment>
             );
           })}
+        </div>
+      )}
+
+      {!demoMode && nextCursor && !catalogueLoading && !catalogueError && (
+        <div className="flex justify-center pt-4">
+          <Button
+            variant="outline"
+            size="md"
+            isLoading={loadingMore}
+            onClick={() => void loadMore()}
+          >
+            Load more produce
+          </Button>
         </div>
       )}
 

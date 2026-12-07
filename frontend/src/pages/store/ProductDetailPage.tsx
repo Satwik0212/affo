@@ -524,18 +524,10 @@ export const ProductDetailPage: React.FC = () => {
                 <ChevronDown className={`w-4 h-4 transition-transform ${activeTab === 'reviews' ? 'rotate-180' : ''}`} />
               </button>
               {activeTab === 'reviews' && (
-                <div className="p-4 pt-0 text-xs text-muted space-y-3 border-t border-line/60">
-                  <div className="space-y-1">
-                    <div className="flex text-forest">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star key={i} className="w-3.5 h-3.5 fill-current" />
-                      ))}
-                    </div>
-                    <p className="text-ink font-medium leading-relaxed">
-                      &ldquo;Crisp, clean taste with noticeable farm freshness. Arrived in the 7 AM morning slot.&rdquo;
-                    </p>
-                    <span className="text-[11px] text-muted block">Verified household review</span>
-                  </div>
+                <div className="p-4 pt-0 text-xs text-muted space-y-2 border-t border-line/60">
+                  <p className="pt-3 text-muted leading-relaxed">
+                    Customer reviews are not yet available for this product.
+                  </p>
                 </div>
               )}
             </div>

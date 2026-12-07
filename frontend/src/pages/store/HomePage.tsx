@@ -261,7 +261,7 @@ export const HomePage: React.FC = () => {
 
         {/* 2. CATEGORY SPOTLIGHT (Smooth scroll reveal attached below marquee) */}
         <motion.div {...sectionReveal} className="pt-2 sm:pt-3">
-          <CategorySpotlightSection />
+          <CategorySpotlightSection categories={catalogueCategories} />
         </motion.div>
       </div>
 
@@ -269,7 +269,7 @@ export const HomePage: React.FC = () => {
       {/* 4. FRESH HARVEST BELT (Dish Orbit Carousel)                  */}
       {/* ============================================================ */}
       <motion.div {...sectionReveal} className="!mt-4 sm:!mt-6">
-        <HarvestBeltSection />
+        <HarvestBeltSection apiProducts={catalogueProducts} />
       </motion.div>
 
       {/* ============================================================ */}
@@ -352,7 +352,7 @@ export const HomePage: React.FC = () => {
       {/* 5. FARM KITCHEN: SEASONAL RECIPES CONVEYOR BELT (+5% SCALE)  */}
       {/* ============================================================ */}
       <motion.div {...sectionReveal}>
-        <SeasonalRecipesSection />
+        <SeasonalRecipesSection apiProducts={catalogueProducts} />
       </motion.div>
 
       {/* ============================================================ */}

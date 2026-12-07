@@ -34,8 +34,14 @@ export const defaultCategoryImages: Record<string, string> = {
 };
 
 export function getProductImageUrl(productId: string, localPath?: string): string {
-  // If localPath is valid and starts with data: or http
-  if (localPath && (localPath.startsWith('data:') || localPath.startsWith('http') || localPath.startsWith('blob:'))) {
+  // Preserve explicit local assets (/images/...), data URLs, blob URLs, or remote URLs
+  if (
+    localPath &&
+    (localPath.startsWith('/') ||
+      localPath.startsWith('data:') ||
+      localPath.startsWith('http') ||
+      localPath.startsWith('blob:'))
+  ) {
     return localPath;
   }
   // Try fallback map
@@ -46,7 +52,13 @@ export function getProductImageUrl(productId: string, localPath?: string): strin
 }
 
 export function getCategoryImageUrl(slug: string, localPath?: string): string {
-  if (localPath && (localPath.startsWith('data:') || localPath.startsWith('http') || localPath.startsWith('blob:'))) {
+  if (
+    localPath &&
+    (localPath.startsWith('/') ||
+      localPath.startsWith('data:') ||
+      localPath.startsWith('http') ||
+      localPath.startsWith('blob:'))
+  ) {
     return localPath;
   }
   if (defaultCategoryImages[slug]) {
