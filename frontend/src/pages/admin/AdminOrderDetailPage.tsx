@@ -4,6 +4,7 @@ import { useAppStore } from '../../store/AppStoreContext';
 import { adminApi } from '../../lib/api/admin';
 import { isDemoMode } from '../../lib/api/config';
 import type { OrderDetail } from '../../lib/api/orders';
+import { OrderDetailSections } from '../../components/orders/OrderDetailSections';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { OrderStatus } from '../../types';
@@ -140,6 +141,7 @@ export const AdminOrderDetailPage: React.FC = () => {
             </div>
           ))}
         </div>
+        <OrderDetailSections order={apiOrder} />
       </div>
     );
   }

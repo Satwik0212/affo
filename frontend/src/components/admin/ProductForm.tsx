@@ -368,7 +368,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 />
               ) : (
                 <div className="rounded-[10px] border border-line bg-cream/40 px-3 py-2.5 flex flex-col justify-center">
-                  <span className="text-xs font-medium text-ink">Stock Quantity</span>
+                  <span className="text-xs font-medium text-ink">
+                    Stock Quantity{isEditing && initialProduct ? ` (On hand: ${initialProduct.stockQuantity})` : ''}
+                  </span>
                   <span className="text-[11px] text-muted mt-0.5">
                     Read-only here in API mode; manage stock in Farm Inventory.
                   </span>

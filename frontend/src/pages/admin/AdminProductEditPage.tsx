@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
-import { catalogueApi } from '../../lib/api/catalogue';
+import { adminApi } from '../../lib/api/admin';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { ProductForm } from '../../components/admin/ProductForm';
@@ -30,7 +30,7 @@ export const AdminProductEditPage: React.FC = () => {
       setNotFound(false);
       setError(null);
       try {
-        const res = await catalogueApi.getProductById(productId!);
+        const res = await adminApi.getProductById(productId!);
         if (!cancelled) {
           setApiProduct({
             id: res.id,
@@ -40,10 +40,10 @@ export const AdminProductEditPage: React.FC = () => {
             image: res.images[0]?.url || '',
             price: (res.variants[0]?.price.amount_minor ?? 0) / 100,
             unitLabel: res.variants[0]?.unit || res.variants[0]?.label || '',
-            stockQuantity: 0,
-            isActive: true,
-            createdAt: '',
-            updatedAt: '',
+            stockQuantity: res.total_on_hand,
+            isActive: res.status === 'active',
+            createdAt: res.created_at,
+            updatedAt: res.updated_at,
           });
         }
       } catch (err) {

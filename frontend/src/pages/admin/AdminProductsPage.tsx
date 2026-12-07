@@ -1,8 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { adminApi, type AdminProductDetail } from '../../lib/api/admin';
 import { isDemoMode } from '../../lib/api/config';
-import { useCatalogueData } from '../../lib/api/useCatalogueData';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { Product } from '../../types';
@@ -29,12 +29,58 @@ export const AdminProductsPage: React.FC = () => {
   const { products, categories, dispatch, getCategoryById } = useAppStore();
   const toast = useToast();
 
-  const {
-    products: apiProducts,
-    loading: apiLoading,
-    error: apiError,
-    retry: apiRetry,
-  } = useCatalogueData();
+  const [apiProducts, setApiProducts] = useState<AdminProductDetail[]>([]);
+  const [apiNextCursor, setApiNextCursor] = useState<string | null>(null);
+  const [apiStatusFilter, setApiStatusFilter] = useState<'all' | 'active' | 'draft' | 'archived'>('all');
+  const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiLoadingMore, setApiLoadingMore] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiRetryTick, setApiRetryTick] = useState(0);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setApiLoading(true);
+      setApiError(null);
+      try {
+        const res = await adminApi.getProducts({ status: apiStatusFilter });
+        if (!cancelled) {
+          setApiProducts(res.items);
+          setApiNextCursor(res.next_cursor);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setApiError(err instanceof Error ? err.message : 'Failed to load admin products');
+        }
+      } finally {
+        if (!cancelled) {
+          setApiLoading(false);
+        }
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, apiStatusFilter, apiRetryTick]);
+
+  const handleLoadMoreApiProducts = async () => {
+    if (!apiNextCursor || apiLoadingMore) return;
+    setApiLoadingMore(true);
+    try {
+      const more = await adminApi.getProducts({
+        status: apiStatusFilter,
+        cursor: apiNextCursor,
+      });
+      setApiProducts((prev) => [...prev, ...more.items]);
+      setApiNextCursor(more.next_cursor);
+    } catch (err) {
+      toast.error('Load failed', err instanceof Error ? err.message : 'Unable to load more products');
+    } finally {
+      setApiLoadingMore(false);
+    }
+  };
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -89,31 +135,70 @@ export const AdminProductsPage: React.FC = () => {
 
   if (!demoMode) {
     if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
-    if (apiError) return <ErrorState message={apiError} onRetry={apiRetry} />;
+    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
     return (
       <div className="space-y-6 pb-20">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="font-heading text-2xl font-normal text-ink">Produce Catalog</h2>
             <p className="text-xs text-muted font-mono mt-0.5">{apiProducts.length} products</p>
           </div>
-          <Button variant="primary" size="sm" onClick={() => navigate('/admin/products/new')} icon={<Plus className="w-4 h-4" />}>
-            Add Produce
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {(['all', 'active', 'draft', 'archived'] as const).map((statusKey) => (
+              <button
+                key={statusKey}
+                type="button"
+                onClick={() => setApiStatusFilter(statusKey)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer capitalize ${
+                  apiStatusFilter === statusKey
+                    ? 'bg-forest text-white border-forest'
+                    : 'bg-white text-ink border-line hover:bg-cream'
+                }`}
+              >
+                {statusKey}
+              </button>
+            ))}
+            <Button variant="primary" size="sm" onClick={() => navigate('/admin/products/new')} icon={<Plus className="w-4 h-4" />}>
+              Add Produce
+            </Button>
+          </div>
         </div>
         <div className="bg-white rounded-card border border-line divide-y divide-line">
-          {apiProducts.map((p) => (
-            <div key={p.id} className="p-4 flex items-center justify-between gap-4">
-              <div>
-                <p className="font-medium text-ink text-sm">{p.name}</p>
-                <p className="text-xs text-muted">{p.category.name} • {p.variants.length} variant(s)</p>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => navigate(`/admin/products/${encodeURIComponent(p.id)}/edit`)} icon={<Edit2 className="w-3.5 h-3.5" />}>
-                Edit
-              </Button>
+          {apiProducts.length === 0 ? (
+            <div className="p-8 text-center text-xs text-muted">
+              No products found for status &ldquo;{apiStatusFilter}&rdquo;.
             </div>
-          ))}
+          ) : (
+            apiProducts.map((p) => (
+              <div key={p.id} className="p-4 flex items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="font-medium text-ink text-sm">{p.name}</p>
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-cream border border-line text-ink capitalize">
+                      {p.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted mt-0.5">
+                    {p.category.name} • {p.variants.length} variant(s) • On hand: {p.total_on_hand} (Reserved: {p.total_reserved})
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => navigate(`/admin/products/${encodeURIComponent(p.id)}/edit`)} icon={<Edit2 className="w-3.5 h-3.5" />}>
+                  Edit
+                </Button>
+              </div>
+            ))
+          )}
         </div>
+        {apiNextCursor && (
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={apiLoadingMore}
+            onClick={handleLoadMoreApiProducts}
+          >
+            Load more
+          </Button>
+        )}
       </div>
     );
   }
