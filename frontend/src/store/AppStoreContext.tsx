@@ -180,7 +180,7 @@ function appReducer(state: AppState, action: Action): AppState {
       }
 
       const existingIndex = state.cart.findIndex((item) => item.productId === productId);
-      let newCart = [...state.cart];
+      const newCart = [...state.cart];
 
       if (existingIndex >= 0) {
         const newQty = Math.min(newCart[existingIndex].quantity + quantity, product.stockQuantity);
@@ -384,7 +384,7 @@ function appReducer(state: AppState, action: Action): AppState {
 
       // If simulated payment was paid, refund wallet or show refund
       let updatedCustomers = state.customers;
-      let updatedTransactions = [...state.walletTransactions];
+      const updatedTransactions = [...state.walletTransactions];
 
       if (targetOrder.paymentStatus === 'Paid (simulated)') {
         updatedTransactions.unshift({

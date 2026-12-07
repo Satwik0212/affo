@@ -77,6 +77,23 @@ export const OrdersPage: React.FC = () => {
     }
   };
 
+  const customerOrders = orders.filter((o) => o.customerId === currentCustomer.id);
+
+  const filteredOrders = useMemo(() => {
+    return customerOrders.filter((order) => {
+      if (statusFilter !== 'All' && order.orderStatus !== statusFilter) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const query = searchQuery.trim().toLowerCase();
+        const matchId = order.id.toLowerCase().includes(query);
+        const matchItem = order.items.some((i) => i.name.toLowerCase().includes(query));
+        if (!matchId && !matchItem) return false;
+      }
+      return true;
+    });
+  }, [customerOrders, statusFilter, searchQuery]);
+
   if (!demoMode) {
     if (loading) {
       return (
@@ -150,23 +167,6 @@ export const OrdersPage: React.FC = () => {
       </div>
     );
   }
-
-  const customerOrders = orders.filter((o) => o.customerId === currentCustomer.id);
-
-  const filteredOrders = useMemo(() => {
-    return customerOrders.filter((order) => {
-      if (statusFilter !== 'All' && order.orderStatus !== statusFilter) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        const query = searchQuery.trim().toLowerCase();
-        const matchId = order.id.toLowerCase().includes(query);
-        const matchItem = order.items.some((i) => i.name.toLowerCase().includes(query));
-        if (!matchId && !matchItem) return false;
-      }
-      return true;
-    });
-  }, [customerOrders, statusFilter, searchQuery]);
 
   const filterTabs: Array<'All' | OrderStatus> = [
     'All',
