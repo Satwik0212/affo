@@ -28,6 +28,17 @@ S5_TABLES = {
     "payment_events",
     "idempotency_records",
 }
+S6_TABLES = {
+    "reviews",
+    "wallets",
+    "wallet_transactions",
+    "referral_codes",
+    "referrals",
+    "coupons",
+    "notifications",
+    "audit_events",
+    "contact_requests",
+}
 DEFERRED_TABLES = {
     "otp_challenges",
     "delivery_zones",
@@ -35,10 +46,7 @@ DEFERRED_TABLES = {
     "inventory",
     "payments",
     "refunds",
-    "coupons",
     "wallet",
-    "referrals",
-    "audit_events",
 }
 
 
@@ -71,14 +79,14 @@ def _make_alembic_config(db_url: str | None = None) -> Config:
     return cfg
 
 
-def test_alembic_has_single_orders_payments_head() -> None:
+def test_alembic_has_single_engagement_ops_head() -> None:
     cfg = _make_alembic_config()
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0005_checkout_orders_payments_schema"]
+    assert script.get_heads() == ["0006_engagement_ops_schema"]
 
-    orders_payments_revision = script.get_revision("0005_checkout_orders_payments_schema")
-    assert orders_payments_revision is not None
-    assert orders_payments_revision.down_revision == "0004_cart_inventory_schema"
+    engagement_ops_revision = script.get_revision("0006_engagement_ops_schema")
+    assert engagement_ops_revision is not None
+    assert engagement_ops_revision.down_revision == "0005_checkout_orders_payments_schema"
 
     cart_inventory_revision = script.get_revision("0004_cart_inventory_schema")
     assert cart_inventory_revision is not None
