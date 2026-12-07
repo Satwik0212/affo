@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
+from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
@@ -17,6 +18,7 @@ from app.core.rate_limit import RATE_LIMIT_POLICIES, rate_limiter
 from app.db.session import get_db
 from app.main import create_app
 from scripts.create_owner import ensure_owner_user
+from tests.test_migrations import _make_alembic_config, assert_distinct_test_database_target
 from workers.reservation_expiry import expire_stale_reservations
 
 
@@ -95,32 +97,40 @@ def test_rate_limit_enforced_on_real_login_route() -> None:
 def test_db_backed_idempotent_owner_creation_and_reservation_expiry() -> None:
     get_settings.cache_clear()
     settings: Settings = get_settings()
-    if not settings.test_database_url:
+    test_db_url = settings.test_database_url
+    if not test_db_url:
         pytest.skip("TEST_DATABASE_URL is not configured; skipping DB-backed ops test.")
 
-    engine = create_engine(settings.test_database_url)
-    with Session(engine) as session:
-        phone = f"+9199{uuid.uuid4().int % 10**8:08d}"
-        user1, created1 = ensure_owner_user(
-            session,
-            name="DB Owner",
-            phone=phone,
-            password="StrongPassword!123",
-        )
-        assert created1 is True
-        user2, created2 = ensure_owner_user(
-            session,
-            name="DB Owner",
-            phone=phone,
-            password="StrongPassword!123",
-        )
-        assert created2 is False
-        assert user2.id == user1.id
-        session.rollback()
+    assert_distinct_test_database_target(test_db_url, settings.database_url)
+    cfg = _make_alembic_config(db_url=test_db_url)
+    command.upgrade(cfg, "head")
 
-    with Session(engine) as session:
-        # Verify expire_stale_reservations against real DB tables if seeded/present.
-        now = datetime.now(UTC)
-        expired = expire_stale_reservations(session, now=now)
-        assert expired >= 0
-        session.rollback()
+    engine = create_engine(test_db_url)
+    try:
+        with Session(engine) as session:
+            phone = f"+9199{uuid.uuid4().int % 10**8:08d}"
+            user1, created1 = ensure_owner_user(
+                session,
+                name="DB Owner",
+                phone=phone,
+                password="StrongPassword!123",
+            )
+            assert created1 is True
+            user2, created2 = ensure_owner_user(
+                session,
+                name="DB Owner",
+                phone=phone,
+                password="StrongPassword!123",
+            )
+            assert created2 is False
+            assert user2.id == user1.id
+            session.rollback()
+
+        with Session(engine) as session:
+            # Verify expire_stale_reservations against real DB tables if seeded/present.
+            now = datetime.now(UTC)
+            expired = expire_stale_reservations(session, now=now)
+            assert expired >= 0
+            session.rollback()
+    finally:
+        engine.dispose()
