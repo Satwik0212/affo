@@ -53,3 +53,80 @@ This document records backend feature contracts merged to `main` for frontend in
   - `OrderSuccessPage` and `OrderDetailPage` render itemized receipt totals, delivery address snapshot, payment method, and status timeline from `GET /api/v1/orders/{order_id}`.
 - **Required Frontend Build / Tests**:
   - `npm run build` and `npm test` in `frontend/`
+
+---
+
+## F01 — Home Page, Brand Content, and Navigation
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/38 (`3fb2f0e583ee1e42e6ca2f6a2f6065067e15b2e7`)
+- **Merge Commit SHA**: `cc9f99666e436fe4192d353ca17cc4e660bbd828`
+- **Frontend Files Changed**:
+  - `frontend/src/components/storefront/HeroSection.tsx`
+  - `frontend/src/components/storefront/StoreFooter.tsx`
+  - `frontend/src/components/storefront/StoreHeader.tsx`
+  - `frontend/src/pages/store/HomePage.tsx`
+  - `frontend/src/pages/store/HomePage.test.tsx`
+- **Backend API Contracts Consumed**: `GET /api/v1/categories`, `GET /api/v1/products`
+- **API-Mode Behavior**: Renders live categories and featured/active products from backend APIs without demo/localStorage fallback.
+- **Acceptance Criteria**: Home page navigation, hero CTAs, and storefront header/footer links resolve cleanly to live routes.
+- **Tests / Build Verification**: `Frontend build` (`npm run build` + `npm test`) passed on merge commit.
+
+---
+
+## F03 — Categories, Subcategories, and Category Navigation
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/39 (`b69a9ff20c14edec985b804aa4118439ae0d4916`)
+- **Merge Commit SHA**: `0f200ecb99c190b7b42e93b58937a7ec52119c91`
+- **Frontend Files Changed**:
+  - `frontend/src/pages/store/CategoryPage.tsx`
+  - `frontend/src/pages/store/CategoryPage.test.tsx`
+- **Backend API Contracts Consumed**: `GET /api/v1/categories`, `GET /api/v1/products?category_id=...`
+- **API-Mode Behavior**: Loads category hierarchy and filtered products from backend APIs.
+- **Acceptance Criteria**: Category and subcategory navigation filters products accurately and handles empty/missing categories gracefully.
+- **Tests / Build Verification**: `Frontend build` (`npm run build` + `npm test`) passed on merge commit.
+
+---
+
+## F04 — Product Search, Filters, Sorting, and Pagination
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/40 (`fa0bc91837e68a1ba55305e38f5607f791112ff5`)
+- **Merge Commit SHA**: `fe9c635377d5587e3f75028c10cb5437f3c7c754`
+- **Frontend Files Changed**:
+  - `frontend/src/pages/store/ShopPage.tsx`
+  - `frontend/src/pages/store/ShopPage.test.tsx`
+- **Backend API Contracts Consumed**: `GET /api/v1/products` (`q`, `category_id`, `sort`, `cursor`, `limit`)
+- **API-Mode Behavior**: Drives search, filtering, sorting, and cursor pagination directly from backend query parameters.
+- **Acceptance Criteria**: Search/filter/sort/pagination controls update results from live API responses without fabricated counts or prices.
+- **Tests / Build Verification**: `Frontend build` (`npm run build` + `npm test`) passed on merge commit.
+
+---
+
+## F05 — Product Details, Pack/Variant Selection, Images, and Media
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/41 (`80c86c5c01e3d9f2349458a57c41c0300ab181ac`)
+- **Merge Commit SHA**: `6cf974f7a479d29788b56570c605c4c925a4671e`
+- **Frontend Files Changed**:
+  - `frontend/src/lib/media.test.ts`
+  - `frontend/src/pages/store/ProductDetailPage.tsx`
+  - `frontend/src/pages/store/ProductDetailPage.test.tsx`
+- **Backend API Contracts Consumed**: `GET /api/v1/products/{product_id}`
+- **API-Mode Behavior**: Renders real product variants, prices, stock availability, and media URLs from backend API.
+- **Acceptance Criteria**: Variant selection updates displayed price and add-to-cart target; media gallery handles images safely.
+- **Tests / Build Verification**: `Frontend build` (`npm run build` + `npm test`) passed on merge commit.
+
+---
+
+## F32 — WhatsApp and Phone Contact (Reviewed — Pending Final Merge)
+
+- **PR**: https://github.com/Satwik0212/affo/pull/42 (`70eed91004941dd84d9772dc40f60dc3e1e9513a`, **unmerged** pending owner contact-data sign-off)
+- **Frontend Files Changed**:
+  - `frontend/src/components/storefront/HelpDrawer.tsx`
+  - `frontend/src/components/storefront/HelpDrawer.test.tsx`
+  - `frontend/src/components/storefront/StoreFooter.tsx`
+  - `frontend/src/lib/contact.ts`
+  - `frontend/src/lib/contact.test.ts`
+  - `frontend/src/pages/store/OrderDetailPage.tsx`
+- **Backend API Contracts Consumed**: None (client-side contact link formatting via `formatTelHref`, `formatWhatsAppHref`, `formatMailtoHref`).
+- **API-Mode Behavior**: Sanitizes phone/WhatsApp/email strings into `tel:`, `https://wa.me/<digits>`, and `mailto:` URIs.
+- **Acceptance Criteria**: No merge conflicts against `main` (`NO_CONFLICT`); `Frontend build` passed; confirm owner-approved production contact values before merging.
+- **Tests / Build Verification**: `Frontend build` (`npm run build` + `npm test`) passed on PR #42 head.
