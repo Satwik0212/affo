@@ -3,7 +3,8 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -23,11 +24,17 @@ def _run_quote_sync(
     *,
     user_id: uuid.UUID,
     address_id: uuid.UUID,
+    slot_id: str | None = None,
+    coupon_code: str | None = None,
+    wallet_amount_minor: int | None = None,
 ) -> QuoteResponse:
     quote = checkout_service.create_checkout_quote(
         sync_db,
         user_id=user_id,
         address_id=address_id,
+        slot_id=slot_id,
+        coupon_code=coupon_code,
+        wallet_amount_minor=wallet_amount_minor,
     )
     return QuoteResponse(
         quote_id=str(quote.id),
@@ -62,7 +69,8 @@ def create_checkout_quote(
     payload: QuoteRequest,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
-) -> QuoteResponse:
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> QuoteResponse | JSONResponse:
     """Compute an authoritative server-side checkout quote for the current cart."""
     try:
         parsed_address_id = uuid.UUID(payload.address_id)
@@ -72,10 +80,52 @@ def create_checkout_quote(
             fields=[{"field": "address_id", "message": "Must be a valid UUID."}],
         ) from exc
 
+    if idempotency_key is not None:
+        clean_key = idempotency_key.strip()
+        if not clean_key:
+            raise ValidationDomainError(
+                "Idempotency-Key header cannot be blank.",
+                fields=[{"field": "Idempotency-Key", "message": "Header cannot be blank."}],
+            )
+        request_hash = checkout_service.compute_request_hash(
+            {
+                "user_id": str(current_user.id),
+                "address_id": str(parsed_address_id),
+                "slot_id": payload.slot_id,
+                "coupon_code": payload.coupon_code,
+                "wallet_amount_minor": payload.wallet_amount_minor,
+            }
+        )
+
+        def _quote_handler() -> tuple[int, dict]:
+            resp = _run_quote_sync(
+                db,
+                user_id=current_user.id,
+                address_id=parsed_address_id,
+                slot_id=payload.slot_id,
+                coupon_code=payload.coupon_code,
+                wallet_amount_minor=payload.wallet_amount_minor,
+            )
+            return 200, resp.model_dump(mode="json")
+
+        idem_res = checkout_service.execute_idempotent(
+            db,
+            user_id=current_user.id,
+            scope="checkout:quote",
+            idempotency_key=clean_key,
+            request_hash=request_hash,
+            handler=_quote_handler,
+        )
+        db.commit()
+        return JSONResponse(status_code=idem_res.status_code, content=idem_res.body)
+
     response = _run_quote_sync(
         db,
         user_id=current_user.id,
         address_id=parsed_address_id,
+        slot_id=payload.slot_id,
+        coupon_code=payload.coupon_code,
+        wallet_amount_minor=payload.wallet_amount_minor,
     )
     db.commit()
     return response

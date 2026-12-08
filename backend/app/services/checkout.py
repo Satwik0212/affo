@@ -202,6 +202,9 @@ def create_checkout_quote(
     *,
     user_id: uuid.UUID,
     address_id: uuid.UUID,
+    slot_id: str | None = None,
+    coupon_code: str | None = None,
+    wallet_amount_minor: int | None = None,
     now: datetime | None = None,
     settings: Settings | None = None,
 ) -> CheckoutQuote:
@@ -209,9 +212,31 @@ def create_checkout_quote(
     current_now = _resolve_now(now)
     effective_settings = settings or get_settings()
 
+    unsupported_fields: list[dict[str, str]] = []
+    if slot_id is not None and slot_id.strip():
+        unsupported_fields.append(
+            {"field": "slot_id", "message": "Delivery slot selection is not yet supported."}
+        )
+    if coupon_code is not None and coupon_code.strip():
+        unsupported_fields.append(
+            {"field": "coupon_code", "message": "Coupons are not yet supported."}
+        )
+    if wallet_amount_minor is not None and wallet_amount_minor > 0:
+        unsupported_fields.append(
+            {
+                "field": "wallet_amount_minor",
+                "message": "Wallet payments are not yet supported.",
+            }
+        )
+    if unsupported_fields:
+        raise ValidationDomainError(
+            "Unsupported checkout quote fields.",
+            fields=unsupported_fields,
+        )
+
     _validate_active_user_and_address(session, user_id=user_id, address_id=address_id)
 
-    cart = session.scalar(select(Cart).where(Cart.user_id == user_id))
+    cart = session.scalar(select(Cart).where(Cart.user_id == user_id).with_for_update())
     if cart is None:
         raise ValidationDomainError("Cart is empty.")
 
