@@ -7,23 +7,51 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.cart import Cart, CartItem
+from app.models.inventory import InventoryBalance
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 
 
-def get_cart_with_items(session: Session, user_id: uuid.UUID) -> Cart | None:
-    """Fetch a user's cart with items and variant pricing."""
+def get_cart_with_items(
+    session: Session,
+    user_id: uuid.UUID,
+    *,
+    for_update: bool = False,
+) -> Cart | None:
+    """Fetch a user's cart with items, variant pricing, product, category, and media."""
     stmt = (
         select(Cart)
         .where(Cart.user_id == user_id)
-        .options(selectinload(Cart.items).selectinload(CartItem.variant))
+        .options(
+            selectinload(Cart.items)
+            .selectinload(CartItem.variant)
+            .selectinload(ProductVariant.product)
+            .selectinload(Product.category),
+            selectinload(Cart.items)
+            .selectinload(CartItem.variant)
+            .selectinload(ProductVariant.product)
+            .selectinload(Product.media),
+        )
     )
+    if for_update:
+        stmt = stmt.with_for_update()
     return session.scalar(stmt)
 
 
+def get_inventory_balances_for_variants(
+    session: Session,
+    variant_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, InventoryBalance]:
+    """Fetch inventory balances for a list of variant IDs."""
+    if not variant_ids or not hasattr(session, "scalars"):
+        return {}
+    stmt = select(InventoryBalance).where(InventoryBalance.variant_id.in_(variant_ids))
+    return {b.variant_id: b for b in session.scalars(stmt)}
+
+
 def get_or_create_cart(session: Session, user_id: uuid.UUID) -> Cart:
-    """Return the user's cart, creating one safely under concurrent requests."""
-    cart = get_cart_with_items(session, user_id)
+    """Return the user's cart, creating and locking it safely under concurrent requests."""
+    cart = get_cart_with_items(session, user_id, for_update=True)
     if cart is not None:
         return cart
     stmt = (
@@ -33,7 +61,7 @@ def get_or_create_cart(session: Session, user_id: uuid.UUID) -> Cart:
     )
     session.execute(stmt)
     session.flush()
-    created = get_cart_with_items(session, user_id)
+    created = get_cart_with_items(session, user_id, for_update=True)
     assert created is not None
     return created
 

@@ -5,37 +5,103 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, ValidationDomainError
-from app.models.cart import Cart
+from app.models.cart import Cart, CartItem
+from app.models.inventory import InventoryBalance
 from app.models.user import User
 from app.repositories import carts as carts_repo
 from app.schemas.cart import CartLine, CartResponse
 from app.schemas.common import Money
 
 
-def _to_cart_response(cart: Cart | None) -> CartResponse:
+def _evaluate_line_availability(
+    item: CartItem,
+    balances: dict[uuid.UUID, InventoryBalance],
+) -> tuple[bool, str | None]:
+    variant = item.variant
+    if variant is None or not variant.is_active:
+        return False, "Variant is no longer available."
+    product = getattr(variant, "product", None)
+    if product is None or product.status != "active":
+        return False, "Product is no longer active."
+    category = getattr(product, "category", None)
+    if category is None or not category.is_active:
+        return False, "Category is no longer active."
+    bal = balances.get(item.variant_id)
+    if bal is None:
+        return False, "Out of stock."
+    available_qty = bal.on_hand - bal.reserved
+    if available_qty <= 0:
+        return False, "Out of stock."
+    if available_qty < item.quantity:
+        return False, f"Only {available_qty} units available."
+    return True, None
+
+
+def _primary_image_url(item: CartItem) -> str | None:
+    variant = item.variant
+    product = getattr(variant, "product", None) if variant is not None else None
+    media = getattr(product, "media", None) if product is not None else None
+    if not media:
+        return None
+    images = [m for m in media if m.media_type == "image"]
+    if not images:
+        return None
+    images.sort(key=lambda m: (not m.is_primary, m.sort_order, m.id))
+    return images[0].url
+
+
+def _to_cart_response(
+    cart: Cart | None,
+    balances: dict[uuid.UUID, InventoryBalance] | None = None,
+) -> CartResponse:
     if cart is None:
         return CartResponse(items=[])
-    return CartResponse(
-        items=[
+    bal_map = balances or {}
+    sorted_items = sorted(
+        cart.items,
+        key=lambda i: (
+            getattr(i, "created_at", None) is None,
+            str(getattr(i, "created_at", "") or ""),
+            str(getattr(i, "id", i.variant_id)),
+        ),
+    )
+    lines: list[CartLine] = []
+    for item in sorted_items:
+        variant = item.variant
+        product = getattr(variant, "product", None) if variant is not None else None
+        available, reason = _evaluate_line_availability(item, bal_map)
+        lines.append(
             CartLine(
                 variant_id=str(item.variant_id),
                 quantity=item.quantity,
                 display_price=Money(
-                    amount_minor=item.variant.price_minor,
-                    currency=item.variant.currency,
+                    amount_minor=variant.price_minor,
+                    currency=variant.currency,
                 )
-                if item.variant is not None
+                if variant is not None
                 else None,
+                product_id=str(product.id) if product is not None else None,
+                product_name=product.name if product is not None else None,
+                product_slug=product.slug if product is not None else None,
+                variant_label=variant.label if variant is not None else None,
+                unit=variant.unit if variant is not None else None,
+                image_url=_primary_image_url(item),
+                available=available,
+                unavailable_reason=reason,
             )
-            for item in cart.items
-        ]
-    )
+        )
+    return CartResponse(items=lines)
 
 
 def get_cart(session: Session, user: User) -> CartResponse:
-    """Return the authenticated user's cart."""
+    """Return the authenticated user's cart with metadata and live availability."""
     cart = carts_repo.get_cart_with_items(session, user.id)
-    return _to_cart_response(cart)
+    if cart is None:
+        return CartResponse(items=[])
+    balances = carts_repo.get_inventory_balances_for_variants(
+        session, [item.variant_id for item in cart.items]
+    )
+    return _to_cart_response(cart, balances)
 
 
 def upsert_cart_item(
@@ -76,7 +142,14 @@ def upsert_cart_item(
     session.commit()
 
     refreshed = carts_repo.get_cart_with_items(session, user.id)
-    return _to_cart_response(refreshed)
+    balances = (
+        carts_repo.get_inventory_balances_for_variants(
+            session, [item.variant_id for item in refreshed.items]
+        )
+        if refreshed is not None
+        else {}
+    )
+    return _to_cart_response(refreshed, balances)
 
 
 def remove_cart_item(
