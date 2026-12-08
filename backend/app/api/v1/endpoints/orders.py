@@ -48,7 +48,10 @@ def _optional_money(order: Order, field: str) -> Money | None:
 
 
 def _to_order_detail(order: Order) -> OrderDetail:
-    raw_events = getattr(order, "status_events", []) or []
+    raw_events = sorted(
+        getattr(order, "status_events", []) or [],
+        key=lambda ev: (ev.created_at, ev.id),
+    )
     return OrderDetail(
         id=str(order.id),
         number=order.order_number,
@@ -64,6 +67,7 @@ def _to_order_detail(order: Order) -> OrderDetail:
         wallet_applied=_optional_money(order, "wallet_applied_minor"),
         amount_due=_optional_money(order, "amount_due_minor"),
         address_snapshot=getattr(order, "address_snapshot", None),
+        cancellation_reason=getattr(order, "cancellation_reason", None),
         status_events=[
             OrderStatusEventDTO(
                 id=str(ev.id),
@@ -239,9 +243,15 @@ def cancel_order(
     except ValueError as exc:
         raise NotFoundError(f"Order {order_id} not found") from exc
 
+    if payload and payload.reason is not None and not payload.reason.strip():
+        raise ValidationDomainError(
+            "Cancellation reason cannot be blank.",
+            fields=[{"field": "reason", "message": "Reason cannot be blank."}],
+        )
+
     reason = (
         payload.reason.strip()
-        if payload and payload.reason and payload.reason.strip()
+        if payload and payload.reason is not None
         else "Customer requested cancellation"
     )
     detail = _run_cancel_order_sync(
