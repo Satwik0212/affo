@@ -56,7 +56,7 @@ export interface CreateOrderRequest {
   address_id: string;
   slot_id?: string;
   coupon_code?: string;
-  payment_method: string;
+  payment_method: 'cod';
   wallet_amount_minor?: number;
   quote_id?: string;
 }
@@ -150,9 +150,13 @@ export const ordersApi = {
     idempotencyKey: string
   ): Promise<OrderDetail> {
     if (isDemoMode()) return assertApiMode('ordersApi.createOrder');
+    const cleanKey = idempotencyKey.trim();
+    if (!cleanKey) {
+      return Promise.reject(new Error('Idempotency-Key is required to place an order.'));
+    }
     return apiClient.post<OrderDetail>('/orders', payload, {
       headers: {
-        'Idempotency-Key': idempotencyKey,
+        'Idempotency-Key': cleanKey,
       },
     });
   },
