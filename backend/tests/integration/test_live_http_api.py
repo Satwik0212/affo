@@ -574,7 +574,10 @@ def test_live_f16_order_receipt_ownership_and_immutable_snapshots(
         # 3. Mutate underlying product name and variant price in DB after order creation
         with Session(pg_engine) as session:
             session.execute(
-                text("UPDATE product_variants SET price_minor = 99900, unit = '5 kg' WHERE id = :vid"),
+                text(
+                    "UPDATE product_variants SET price_minor = 99900, unit = '5 kg' "
+                    "WHERE id = :vid"
+                ),
                 {"vid": uuid.UUID(variant_id)},
             )
             session.execute(
