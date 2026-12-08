@@ -3,7 +3,7 @@ import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminTopbar } from './AdminTopbar';
 import { useAppStore } from '../../store/AppStoreContext';
-import { authApi } from '../../lib/api/auth';
+import { authApi, type AuthCustomer } from '../../lib/api/auth';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { DemoGuideModal } from '../common/DemoGuideModal';
@@ -22,6 +22,7 @@ export const AdminLayout: React.FC = () => {
   const [apiAuthState, setApiAuthState] = useState<'checking' | 'ok' | 'unauthenticated' | 'forbidden' | 'error'>(
     demoMode ? 'ok' : 'checking'
   );
+  const [apiAdminUser, setApiAdminUser] = useState<AuthCustomer | null>(null);
   const [apiAuthError, setApiAuthError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const location = useLocation();
@@ -35,12 +36,16 @@ export const AdminLayout: React.FC = () => {
       try {
         const me = await authApi.getMe();
         if (!cancelled) {
-          setApiAuthState(me.role === 'admin' ? 'ok' : 'forbidden');
+          const isAllowed = me.role === 'admin' || me.role === 'owner';
+          setApiAdminUser(isAllowed ? me : null);
+          setApiAuthState(isAllowed ? 'ok' : 'forbidden');
         }
       } catch (err) {
         if (!cancelled) {
           if (err instanceof ApiClientError && err.status === 401) {
             setApiAuthState('unauthenticated');
+          } else if (err instanceof ApiClientError && err.status === 403) {
+            setApiAuthState('forbidden');
           } else {
             setApiAuthState('error');
             setApiAuthError(err instanceof Error ? err.message : 'Unable to verify admin session');
@@ -159,6 +164,7 @@ export const AdminLayout: React.FC = () => {
           <AdminTopbar
             onToggleMobileSidebar={() => setMobileSidebarOpen(!mobileSidebarOpen)}
             title={getPageTitle(location.pathname)}
+            adminUser={apiAdminUser}
           />
 
           <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">

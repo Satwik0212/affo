@@ -13,7 +13,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useAppStore } from '../../store/AppStoreContext';
-import { authApi } from '../../lib/api/auth';
+import { authApi, type AuthCustomer } from '../../lib/api/auth';
 import { isDemoMode } from '../../lib/api/config';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
@@ -21,9 +21,14 @@ import { Modal } from '../ui/Modal';
 export interface AdminTopbarProps {
   onToggleMobileSidebar: () => void;
   title?: string;
+  adminUser?: AuthCustomer | null;
 }
 
-export const AdminTopbar: React.FC<AdminTopbarProps> = ({ onToggleMobileSidebar, title }) => {
+export const AdminTopbar: React.FC<AdminTopbarProps> = ({
+  onToggleMobileSidebar,
+  title,
+  adminUser,
+}) => {
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const {
@@ -226,10 +231,13 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({ onToggleMobileSidebar,
         <div ref={profileRef} className="relative">
           <button
             onClick={() => setIsProfileOpen(!isProfileOpen)}
+            aria-label="Owner account menu"
             className="flex items-center gap-1.5 p-1 rounded-full hover:bg-cream transition-colors"
           >
             <div className="w-8 h-8 rounded-full bg-forest text-cream font-mono font-medium text-xs flex items-center justify-center">
-              AP
+              {demoMode
+                ? 'AP'
+                : (adminUser?.name?.trim()?.slice(0, 2).toUpperCase() || 'AD')}
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-muted hidden sm:block" />
           </button>
@@ -237,9 +245,13 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({ onToggleMobileSidebar,
           {isProfileOpen && (
             <div className="absolute right-0 mt-2 w-56 bg-white rounded-card shadow-dropdown border border-line py-1.5 z-50">
               <div className="px-4 py-2 border-b border-line bg-cream/40">
-                <p className="text-xs font-semibold text-ink">Annapurna Operations</p>
-                <p className="text-[11px] text-muted font-mono">
-                  {demoMode ? 'owner@annapurna.demo' : 'Authenticated Admin'}
+                <p className="text-xs font-semibold text-ink">
+                  {demoMode ? 'Annapurna Operations' : (adminUser?.name || 'Annapurna Operations')}
+                </p>
+                <p className="text-[11px] text-muted font-mono truncate">
+                  {demoMode
+                    ? 'owner@annapurna.demo'
+                    : (adminUser?.email || adminUser?.phone || 'Authenticated Admin')}
                 </p>
               </div>
 

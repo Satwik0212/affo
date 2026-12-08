@@ -39,7 +39,7 @@ export const AdminLoginPage: React.FC = () => {
 
     try {
       const user = await authApi.login({ identifier: email.trim(), password });
-      if (user.role !== 'admin') {
+      if (user.role !== 'admin' && user.role !== 'owner') {
         await authApi.logout().catch(() => {});
         setApiError('This account does not have owner/administrator access.');
         return;
@@ -94,8 +94,8 @@ export const AdminLoginPage: React.FC = () => {
 
         <form onSubmit={handleLogin} className="space-y-4">
           <Input
-            label="Owner Email"
-            type="email"
+            label={demoMode ? 'Owner Email' : 'Owner Email or Phone'}
+            type={demoMode ? 'email' : 'text'}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
