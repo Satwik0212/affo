@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import uuid
 from collections.abc import Generator, Iterator
 from datetime import UTC, datetime
@@ -24,6 +26,7 @@ from app.models import (
     ProductVariant,
     User,
 )
+from app.services import reports as reports_service
 from scripts.create_owner import ensure_owner_user
 from tests.test_migrations import _make_alembic_config, assert_distinct_test_database_target
 
@@ -73,10 +76,11 @@ def _create_order(
     payment_method: str,
     total_minor: int,
     quantity: int,
+    order_number: str | None = None,
     created_at: datetime,
 ) -> Order:
     order = Order(
-        order_number=f"AFFO-{uuid.uuid4().hex[:8].upper()}",
+        order_number=order_number or f"AFFO-{uuid.uuid4().hex[:8].upper()}",
         user_id=user_id,
         status=status,
         payment_method=payment_method,
@@ -337,3 +341,176 @@ def test_live_reports_revenue_accounting_ist_boundaries_trends_and_breakdowns(
         assert status_map["cancelled"] == 1
         assert status_map["failed"] == 1
         assert status_map["pending_payment"] == 1
+
+
+def test_live_reports_csv_export_auth_date_filter_escaping_and_limit(
+    _f21_db_session: Session,
+    monkeypatch,
+) -> None:
+    owner_phone = f"+9199{uuid.uuid4().int % 100_000_000:08d}"
+    owner_password = f"OwnerPass-{uuid.uuid4().hex[:8]}"
+    ensure_owner_user(
+        _f21_db_session,
+        name="F21 CSV Owner",
+        phone=owner_phone,
+        email=f"f21-csv-owner-{uuid.uuid4().hex[:6]}@example.com",
+        password=owner_password,
+    )
+
+    customer = User(
+        name="F21 CSV Customer",
+        phone=f"+9198{uuid.uuid4().int % 100_000_000:08d}",
+        password_hash="$argon2id$v=19$m=65536,t=3,p=4$c2FsdA$aGFzaA",
+        role="customer",
+        status="active",
+    )
+    _f21_db_session.add(customer)
+    _f21_db_session.flush()
+
+    address = Address(
+        user_id=customer.id,
+        recipient_name="F21 CSV Customer",
+        phone=customer.phone,
+        line1="12 Farm Road",
+        locality="Indiranagar",
+        city="Bengaluru",
+        pincode="560038",
+        is_default=True,
+    )
+    _f21_db_session.add(address)
+    _f21_db_session.flush()
+
+    cat = Category(name="F21 CSV Cat", slug=f"f21-csv-cat-{uuid.uuid4().hex[:6]}")
+    _f21_db_session.add(cat)
+    _f21_db_session.flush()
+
+    prod = Product(
+        category_id=cat.id,
+        name="F21 CSV Product",
+        slug=f"f21-csv-prod-{uuid.uuid4().hex[:6]}",
+        status="active",
+    )
+    _f21_db_session.add(prod)
+    _f21_db_session.flush()
+
+    var = ProductVariant(
+        product_id=prod.id,
+        sku=f"F21C-{uuid.uuid4().hex[:6].upper()}",
+        label="1 kg",
+        unit="1 kg",
+        price_minor=10000,
+    )
+    _f21_db_session.add(var)
+    _f21_db_session.flush()
+
+    # Create 3 orders across two distinct dates, including formula-injection order_number
+    _create_order(
+        _f21_db_session,
+        user_id=customer.id,
+        address_id=address.id,
+        variant=var,
+        product_name=prod.name,
+        status="confirmed",
+        payment_status="captured",
+        payment_method="upi",
+        total_minor=10000,
+        quantity=1,
+        order_number="=HYPERLINK(\"http://evil\",\"click\")",
+        created_at=datetime(2026, 12, 8, 9, 0, 0, tzinfo=UTC),
+    )
+    _create_order(
+        _f21_db_session,
+        user_id=customer.id,
+        address_id=address.id,
+        variant=var,
+        product_name=prod.name,
+        status="confirmed",
+        payment_status="captured",
+        payment_method="upi",
+        total_minor=12000,
+        quantity=1,
+        order_number="+SUM(A1:A2)",
+        created_at=datetime(2026, 12, 8, 10, 0, 0, tzinfo=UTC),
+    )
+    _create_order(
+        _f21_db_session,
+        user_id=customer.id,
+        address_id=address.id,
+        variant=var,
+        product_name=prod.name,
+        status="confirmed",
+        payment_status="captured",
+        payment_method="upi",
+        total_minor=15000,
+        quantity=1,
+        order_number="@OLD-ORDER",
+        created_at=datetime(2026, 10, 1, 10, 0, 0, tzinfo=UTC),
+    )
+
+    app = create_app()
+
+    def override_get_db() -> Iterator[Session]:
+        yield _f21_db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    with TestClient(app) as client:
+        # Unauthenticated -> 401
+        assert client.get("/api/v1/admin/reports/orders.csv").status_code == 401
+
+        # Customer -> 403
+        cust_phone = f"+9197{uuid.uuid4().int % 100_000_000:08d}"
+        assert (
+            client.post(
+                "/api/v1/auth/register",
+                json={
+                    "name": "F21 NonAdmin",
+                    "phone": cust_phone,
+                    "password": "CustomerPassword123",
+                },
+            ).status_code
+            == 201
+        )
+        assert client.get("/api/v1/admin/reports/orders.csv").status_code == 403
+
+        # Admin login
+        assert (
+            client.post(
+                "/api/v1/auth/login",
+                json={"identifier": owner_phone, "password": owner_password},
+            ).status_code
+            == 200
+        )
+
+        # Date-filtered CSV export (2026-12-08 only -> 2 rows, formula-escaped)
+        csv_res = client.get(
+            "/api/v1/admin/reports/orders.csv?start_date=2026-12-08&end_date=2026-12-08"
+        )
+        assert csv_res.status_code == 200
+        rows = list(csv.reader(io.StringIO(csv_res.text)))
+        assert rows[0] == [
+            "id",
+            "order_number",
+            "status",
+            "payment_status",
+            "total_minor",
+            "currency",
+            "created_at",
+        ]
+        assert len(rows) == 3  # header + 2 orders
+        order_numbers = {r[1] for r in rows[1:]}
+        assert "'=HYPERLINK(\"http://evil\",\"click\")" in order_numbers
+        assert "'+SUM(A1:A2)" in order_numbers
+
+        # all_time=true returns all 3 orders when within limit
+        all_res = client.get("/api/v1/admin/reports/orders.csv?all_time=true")
+        assert all_res.status_code == 200
+        all_rows = list(csv.reader(io.StringIO(all_res.text)))
+        assert len(all_rows) == 4
+        assert "'@OLD-ORDER" in {r[1] for r in all_rows[1:]}
+
+        # Exceeding max row limit returns 422 validation error (no silent truncation)
+        monkeypatch.setattr(reports_service, "MAX_CSV_EXPORT_ROWS", 2)
+        over_res = client.get("/api/v1/admin/reports/orders.csv?all_time=true")
+        assert over_res.status_code == 422
+        assert "exceeds maximum limit" in over_res.json()["error"]["message"]

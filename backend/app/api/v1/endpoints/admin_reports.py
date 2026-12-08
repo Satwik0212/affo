@@ -1,7 +1,5 @@
 """Admin analytics summary, trends, breakdowns, and CSV export endpoints."""
 
-import csv
-import io
 from datetime import date
 from typing import Annotated, Literal
 
@@ -12,7 +10,6 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import require_admin
 from app.db.session import get_db
 from app.models.user import User
-from app.repositories import reports as reports_repo
 from app.schemas.admin import (
     AdminAnalyticsBreakdownsResponse,
     AdminReportSummary,
@@ -84,39 +81,17 @@ def export_orders_csv(
     db: Annotated[Session, Depends(get_db)],
     start_date: Annotated[date | None, Query()] = None,
     end_date: Annotated[date | None, Query()] = None,
-    all_time: Annotated[bool, Query()] = True,
+    all_time: Annotated[bool, Query()] = False,
 ) -> StreamingResponse:
-    """Stream orders as a downloadable CSV report."""
-    start_dt, end_dt_exclusive, _, _ = reports_service.resolve_ist_date_range(
+    """Stream bounded orders as a downloadable CSV report."""
+    stream = reports_service.prepare_orders_csv_stream(
+        db,
         start_date=start_date,
         end_date=end_date,
         all_time=all_time,
     )
-    orders = reports_repo.list_orders_for_csv(
-        db,
-        start_dt=start_dt,
-        end_dt_exclusive=end_dt_exclusive,
-    )
-    buffer = io.StringIO()
-    writer = csv.writer(buffer)
-    writer.writerow(
-        ["id", "order_number", "status", "payment_status", "total_minor", "currency", "created_at"]
-    )
-    for order in orders:
-        writer.writerow(
-            [
-                str(order.id),
-                order.order_number,
-                order.status,
-                order.payment_status,
-                order.total_minor,
-                order.currency,
-                order.created_at.isoformat(),
-            ]
-        )
-    buffer.seek(0)
     return StreamingResponse(
-        iter([buffer.getvalue()]),
+        stream,
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="orders.csv"'},
     )

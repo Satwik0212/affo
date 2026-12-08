@@ -273,7 +273,8 @@ def test_admin_inventory_orders_customers_and_reports(monkeypatch) -> None:
             total_customers=4,
         ),
     )
-    monkeypatch.setattr(reports_repo, "list_orders_for_csv", lambda *_, **__: [order_row])
+    monkeypatch.setattr(reports_repo, "count_orders_for_csv", lambda *_, **__: 1)
+    monkeypatch.setattr(reports_repo, "iter_orders_for_csv", lambda *_, **__: iter([order_row]))
 
     with _client_as(role="admin") as client:
         assert client.get("/api/v1/admin/inventory").json()["items"][0]["on_hand"] == 20

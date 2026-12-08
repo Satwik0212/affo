@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.core.errors import ValidationDomainError
-from app.services.reports import IST, resolve_ist_date_range
+from app.services.reports import IST, resolve_ist_date_range, sanitize_csv_cell
 
 
 def test_default_date_range_uses_last_30_ist_days() -> None:
@@ -45,3 +45,14 @@ def test_inverted_date_range_rejected() -> None:
             start_date=date(2026, 12, 10),
             end_date=date(2026, 12, 5),
         )
+
+
+def test_sanitize_csv_cell_escapes_formula_prefixes() -> None:
+    assert sanitize_csv_cell("=CMD|'/C calc'!A0") == "'=CMD|'/C calc'!A0"
+    assert sanitize_csv_cell("+1+1") == "'+1+1"
+    assert sanitize_csv_cell("-1+1") == "'-1+1"
+    assert sanitize_csv_cell("@SUM(1,2)") == "'@SUM(1,2)"
+    assert sanitize_csv_cell("\tcmd") == "'\tcmd"
+    assert sanitize_csv_cell("\rcmd") == "'\rcmd"
+    assert sanitize_csv_cell("AFFO-1001") == "AFFO-1001"
+    assert sanitize_csv_cell(None) == ""

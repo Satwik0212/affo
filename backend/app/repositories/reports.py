@@ -299,13 +299,51 @@ def get_order_status_breakdown(
     ]
 
 
+def count_orders_for_csv(
+    session: Session,
+    *,
+    start_dt: datetime | None = None,
+    end_dt_exclusive: datetime | None = None,
+) -> int:
+    """Count orders matching the CSV export date range."""
+    date_filters = _order_date_filters(start_dt=start_dt, end_dt_exclusive=end_dt_exclusive)
+    count = session.execute(select(func.count(Order.id)).where(*date_filters)).scalar_one()
+    return int(count or 0)
+
+
+def iter_orders_for_csv(
+    session: Session,
+    *,
+    start_dt: datetime | None = None,
+    end_dt_exclusive: datetime | None = None,
+    max_rows: int = 5000,
+    batch_size: int = 500,
+):
+    """Yield bounded orders newest-first in batches without unbounded memory materialization."""
+    date_filters = _order_date_filters(start_dt=start_dt, end_dt_exclusive=end_dt_exclusive)
+    stmt = (
+        select(Order)
+        .where(*date_filters)
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .limit(max_rows)
+        .execution_options(yield_per=batch_size)
+    )
+    yield from session.scalars(stmt)
+
+
 def list_orders_for_csv(
     session: Session,
     *,
     start_dt: datetime | None = None,
     end_dt_exclusive: datetime | None = None,
+    max_rows: int = 5000,
 ) -> list[Order]:
-    """Return orders ordered newest-first for CSV export."""
+    """Return bounded orders ordered newest-first for CSV export."""
     date_filters = _order_date_filters(start_dt=start_dt, end_dt_exclusive=end_dt_exclusive)
-    stmt = select(Order).where(*date_filters).order_by(Order.created_at.desc(), Order.id.desc())
+    stmt = (
+        select(Order)
+        .where(*date_filters)
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .limit(max_rows)
+    )
     return list(session.scalars(stmt).all())
