@@ -211,3 +211,31 @@ This document records backend feature contracts merged to `main` for frontend in
 - **F16 — Order Confirmation and Receipt**: Frontend handoff **COMPLETE** — PR #50 (`https://github.com/Satwik0212/affo/pull/50`), merge commit `796e6cd37b04602972966a5c5783d97d2aee57cd` (`Frontend build` passed).
 - **F10 — Saved Addresses and Default Address**: Frontend handoff **COMPLETE** — PR #51 (`https://github.com/Satwik0212/affo/pull/51`), merge commit `e300f392ac7126369ec74db6363c665e3212d46d` (`Frontend build` passed).
 - **F20 — Inventory Operations and Availability**: Frontend handoff **COMPLETE** — PR #52 (`https://github.com/Satwik0212/affo/pull/52`), merge commit `b641cedc4bd8a5da37ed887f308f335d5f873855` (`Frontend build` passed).
+
+---
+
+## F21 — Admin Dashboard and Analytics
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/53 (`391bd887c6ae9319a6cfea567381931d1d805151`)
+- **Merge Commit SHA**: `976722c75fa504b985668389dc53bbb26e8bf749`
+- **API Endpoints & Query Parameters** (all protected by `require_admin` — `401`/`403` for non-admins):
+  - `GET /api/v1/admin/reports/summary` (`start_date`, `end_date`, `all_time=false`)
+  - `GET /api/v1/admin/reports/trends` (`granularity=daily|weekly|monthly`, `start_date`, `end_date`, `all_time=false`)
+  - `GET /api/v1/admin/reports/breakdowns` (`start_date`, `end_date`, `all_time=false`, `limit=10` `1..50`)
+  - `GET /api/v1/admin/reports/orders.csv` (`start_date`, `end_date`, `all_time=false`, hard limit of `5000` rows; returns `422` if exceeded; formula-escaped cells)
+- **Revenue Metric Definitions**:
+  - `gross_revenue`: Sum of `total_minor` for non-`cancelled`/non-`failed` orders.
+  - `collected_revenue` (and `total_revenue`): Sum of `total_minor` for non-`cancelled`/non-`failed` orders with `payment_status == "captured"` only (excludes `pending_payment` and `cod_pending`).
+  - `net_revenue`: Currently equals `collected_revenue` with `refunds_represented: false` explicitly returned until a `refunds` table is added.
+- **Asia/Kolkata Date-Range Behavior**:
+  - Defaults to the last 30 calendar days in `Asia/Kolkata` (`timezone: "Asia/Kolkata"`). `all_time=true` cannot be combined with `start_date` or `end_date` (`422`).
+- **Response Shapes**:
+  - `AdminRevenueTrendsResponse`: `granularity`, `timezone`, `start_date`, `end_date`, `all_time`, `refunds_represented`, `points` (`bucket_start`, `label`, `order_count`, `gross_revenue`, `collected_revenue`, `net_revenue`).
+  - `AdminAnalyticsBreakdownsResponse`: `timezone`, `start_date`, `end_date`, `all_time`, `top_products`, `categories`, `order_statuses`.
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/admin.ts`
+  - `frontend/src/pages/admin/AdminAnalyticsPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Dashboard displays `gross_revenue`, `collected_revenue`, `net_revenue`, `refunds_represented` notice, IST date-range filters, trend charts, product/category/status breakdowns, and CSV export download handling `422` row-limit errors cleanly.
+- **Required Frontend Tests**:
+  - `npm run build` and `npm test` in `frontend/`
