@@ -262,15 +262,19 @@ def test_admin_inventory_orders_customers_and_reports(monkeypatch) -> None:
     monkeypatch.setattr(
         reports_repo,
         "get_summary_metrics",
-        lambda _: AdminReportSummary(
+        lambda *_, **__: AdminReportSummary(
             total_orders=5,
             total_revenue=Money(amount_minor=140000, currency="INR"),
+            gross_revenue=Money(amount_minor=160000, currency="INR"),
+            collected_revenue=Money(amount_minor=140000, currency="INR"),
+            net_revenue=Money(amount_minor=140000, currency="INR"),
             pending_orders=2,
             active_products=12,
             total_customers=4,
         ),
     )
-    monkeypatch.setattr(reports_repo, "list_orders_for_csv", lambda _: [order_row])
+    monkeypatch.setattr(reports_repo, "count_orders_for_csv", lambda *_, **__: 1)
+    monkeypatch.setattr(reports_repo, "iter_orders_for_csv", lambda *_, **__: iter([order_row]))
 
     with _client_as(role="admin") as client:
         assert client.get("/api/v1/admin/inventory").json()["items"][0]["on_hand"] == 20

@@ -1,6 +1,7 @@
 """Admin API request and response schemas matching frontend/src/lib/api/admin.ts."""
 
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -57,13 +58,88 @@ class AdminCustomerSummary(BaseModel):
 
 
 class AdminReportSummary(BaseModel):
-    """Admin dashboard summary KPIs."""
+    """Admin dashboard summary KPIs.
+
+    Note: ``net_revenue`` currently equals ``collected_revenue`` because a
+    ``refunds`` table is not yet present in the database schema.
+    """
 
     total_orders: int
     total_revenue: Money
+    gross_revenue: Money
+    collected_revenue: Money
+    net_revenue: Money
+    refunds_represented: bool = False
     pending_orders: int
     active_products: int
     total_customers: int
+    timezone: str = "Asia/Kolkata"
+    start_date: date | None = None
+    end_date: date | None = None
+    all_time: bool = False
+
+
+class AdminRevenueTrendPoint(BaseModel):
+    """Single IST-bucketed revenue and order count data point."""
+
+    bucket_start: date
+    label: str
+    order_count: int
+    gross_revenue: Money
+    collected_revenue: Money
+    net_revenue: Money
+
+
+class AdminRevenueTrendsResponse(BaseModel):
+    """Time-series revenue trend report in Asia/Kolkata."""
+
+    granularity: Literal["daily", "weekly", "monthly"]
+    timezone: str = "Asia/Kolkata"
+    start_date: date | None = None
+    end_date: date | None = None
+    all_time: bool = False
+    refunds_represented: bool = False
+    points: list[AdminRevenueTrendPoint]
+
+
+class AdminTopProductMetric(BaseModel):
+    """Top product breakdown row derived from persisted order_items."""
+
+    product_id: str
+    product_name: str
+    units_sold: int
+    gross_revenue: Money
+    collected_revenue: Money
+
+
+class AdminCategoryBreakdownItem(BaseModel):
+    """Category breakdown row derived from persisted order_items."""
+
+    category_id: str
+    category_name: str
+    units_sold: int
+    gross_revenue: Money
+    collected_revenue: Money
+
+
+class AdminOrderStatusBreakdownItem(BaseModel):
+    """Order status distribution row."""
+
+    status: str
+    order_count: int
+    gross_revenue: Money
+
+
+class AdminAnalyticsBreakdownsResponse(BaseModel):
+    """Combined product, category, and status breakdowns in Asia/Kolkata."""
+
+    timezone: str = "Asia/Kolkata"
+    start_date: date | None = None
+    end_date: date | None = None
+    all_time: bool = False
+    top_products: list[AdminTopProductMetric]
+    categories: list[AdminCategoryBreakdownItem]
+    order_statuses: list[AdminOrderStatusBreakdownItem]
 
 
 class AdminProductVariantSummary(BaseModel):
