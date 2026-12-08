@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ShoppingBag,
@@ -6,13 +6,11 @@ import {
   Sprout,
   Truck,
   ShieldCheck,
-  X,
   ArrowRight,
 } from 'lucide-react';
 
 export const HeroSection: React.FC = () => {
   const navigate = useNavigate();
-  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   // Ensure background video plays automatically
@@ -213,64 +211,6 @@ export const HeroSection: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* ============================================================ */}
-      {/* 4. FARM STORY VIDEO MODAL (Interactive)                      */}
-      {/* ============================================================ */}
-      {isVideoModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="relative w-full max-w-3xl bg-forest-deep rounded-2xl overflow-hidden shadow-2xl border border-white/20">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between p-4 border-b border-white/10 bg-forest-deep/90 text-white">
-              <div className="flex items-center gap-2">
-                <Sprout className="w-5 h-5 text-lime-400" />
-                <span className="font-heading text-lg font-medium">
-                  Our Farm Story • Annapurna Harvest
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsVideoModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
-                aria-label="Close farm story video"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Video Player */}
-            <div className="relative aspect-video bg-black">
-              <video
-                controls
-                autoPlay
-                playsInline
-                className="w-full h-full object-cover"
-                poster="/images/hero/farm-sunrise-hero.jpg"
-              >
-                <source src="/videos/hero-farm-bg.mp4" type="video/mp4" />
-                Your browser does not support the video tag.
-              </video>
-            </div>
-
-            {/* Modal Footer Notes */}
-            <div className="p-4 bg-forest-deep text-cream text-xs flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-white/10">
-              <p className="text-cream/80 text-center sm:text-left">
-                Cultivated with clean well-water &amp; zero chemical sprays across our partner orchards.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsVideoModalOpen(false);
-                  navigate('/shop');
-                }}
-                className="px-4 py-1.5 rounded-full bg-red hover:bg-red-hover text-white font-medium text-xs transition-colors shrink-0 cursor-pointer"
-              >
-                Browse Today&apos;s Harvest
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

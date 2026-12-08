@@ -1,9 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { isDemoMode } from '../../lib/api/config';
 import { businessInfo } from '../../config/business';
 import { Lock, Mail, Phone, MapPin } from 'lucide-react';
 
 export const StoreFooter: React.FC = () => {
+  const demoMode = isDemoMode();
   return (
     <footer className="bg-forest-deep text-white mt-auto border-t border-forest/40">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-16 lg:py-20">
@@ -129,31 +131,39 @@ export const StoreFooter: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-4 sm:gap-6">
-            <button
-              onClick={() => window.dispatchEvent(new CustomEvent('annapurna:open-demo-guide'))}
-              className="text-[11px] text-white/50 hover:text-white transition-colors"
-            >
-              Demo Guide
-            </button>
+            {demoMode && (
+              <button
+                onClick={() => window.dispatchEvent(new CustomEvent('annapurna:open-demo-guide'))}
+                className="text-[11px] text-white/50 hover:text-white transition-colors"
+              >
+                Demo Guide
+              </button>
+            )}
 
             <div className="text-[11px] text-white/40 hidden md:flex items-center gap-2">
-              <span>UPI</span>
-              <span>•</span>
-              <span>Cards</span>
-              <span>•</span>
-              <span>NetBanking</span>
-              <span>•</span>
-              <span>Cash on Delivery</span>
+              {demoMode ? (
+                <>
+                  <span>UPI</span>
+                  <span>•</span>
+                  <span>Cards</span>
+                  <span>•</span>
+                  <span>NetBanking</span>
+                  <span>•</span>
+                  <span>Cash on Delivery</span>
+                </>
+              ) : (
+                <span>Cash on Delivery</span>
+              )}
             </div>
 
-            {/* Small discreet Owner Demo link per Section 8 */}
+            {/* Small discreet Owner link */}
             <Link
               to="/admin"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-white/5 hover:bg-white/10 text-white/80 hover:text-white transition-colors text-xs"
               title="Access Owner Dashboard"
             >
               <Lock className="w-3 h-3 text-lime" />
-              <span>Owner Demo</span>
+              <span>{demoMode ? 'Owner Demo' : 'Owner Portal'}</span>
             </Link>
           </div>
         </div>
