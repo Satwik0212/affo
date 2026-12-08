@@ -6,7 +6,7 @@ export interface AuthCustomer {
   name: string;
   email?: string;
   phone: string;
-  role?: 'customer' | 'admin';
+  role?: 'customer' | 'admin' | 'owner';
   created_at: string;
 }
 
