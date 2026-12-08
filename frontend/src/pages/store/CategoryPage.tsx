@@ -18,10 +18,8 @@ import {
   List,
   Grid3X3,
   X,
-  RotateCcw,
   ChevronRight,
   ArrowLeft,
-  Sun,
   Check,
   ArrowUpDown,
 } from 'lucide-react';
@@ -105,6 +103,7 @@ export const CategoryPage: React.FC = () => {
         name: c.name,
         slug: c.slug,
         description: '',
+        image: getCategoryImageUrl(c.slug),
         imageUrl: getCategoryImageUrl(c.slug),
       })),
     [catalogueCategories]
@@ -113,6 +112,27 @@ export const CategoryPage: React.FC = () => {
   const category = useMemo(
     () => categories.find((c) => c.slug === (slug || '')),
     [categories, slug]
+  );
+
+  const currentCatalogueCategory = useMemo(
+    () => catalogueCategories.find((c) => c.slug === (slug || '')),
+    [catalogueCategories, slug]
+  );
+
+  const parentCategory = useMemo(
+    () =>
+      currentCatalogueCategory?.parent_id
+        ? catalogueCategories.find((c) => c.id === currentCatalogueCategory.parent_id)
+        : undefined,
+    [catalogueCategories, currentCatalogueCategory]
+  );
+
+  const childCategories = useMemo(
+    () =>
+      currentCatalogueCategory
+        ? catalogueCategories.filter((c) => c.parent_id === currentCatalogueCategory.id)
+        : [],
+    [catalogueCategories, currentCatalogueCategory]
   );
 
   const activeProducts: StorefrontCardProduct[] = useMemo(
@@ -247,11 +267,12 @@ export const CategoryPage: React.FC = () => {
     sortParam,
   ]);
 
-  const activeFilterCount =
-    (queryParam ? 1 : 0) +
-    (inStockOnlyParam ? 1 : 0) +
-    (onOfferOnlyParam ? 1 : 0) +
-    (maxPriceParam < 1000 ? 1 : 0);
+  const activeFilterCount = demoMode
+    ? (queryParam ? 1 : 0) +
+      (inStockOnlyParam ? 1 : 0) +
+      (onOfferOnlyParam ? 1 : 0) +
+      (maxPriceParam < 1000 ? 1 : 0)
+    : (queryParam ? 1 : 0) + (inStockOnlyParam ? 1 : 0);
 
   const hasActiveFilters = activeFilterCount > 0;
 
@@ -289,6 +310,17 @@ export const CategoryPage: React.FC = () => {
         <Link to="/shop" className="hover:text-forest transition-colors">
           Farm Market
         </Link>
+        {parentCategory && (
+          <>
+            <ChevronRight className="w-3.5 h-3.5 text-muted/60" />
+            <Link
+              to={`/category/${encodeURIComponent(parentCategory.slug)}`}
+              className="hover:text-forest transition-colors"
+            >
+              {parentCategory.name}
+            </Link>
+          </>
+        )}
         <ChevronRight className="w-3.5 h-3.5 text-muted/60" />
         <span className="font-semibold text-ink">{category.name}</span>
       </nav>
@@ -302,7 +334,7 @@ export const CategoryPage: React.FC = () => {
         />
         <div className="absolute inset-0 bg-gradient-to-r from-forest-deep via-forest-deep/80 to-transparent" />
 
-        <div className="relative z-10 p-6 sm:p-10 max-w-xl space-y-2 text-left">
+            <div className="relative z-10 p-6 sm:p-10 max-w-xl space-y-2 text-left">
           <Link
             to="/shop"
             className="inline-flex items-center gap-1.5 text-xs text-lime hover:underline font-semibold font-mono uppercase tracking-wider mb-1"
@@ -318,6 +350,24 @@ export const CategoryPage: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {/* Subcategories navigation when child categories exist */}
+      {childCategories.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-mono uppercase tracking-wider text-muted mr-1">
+            Subcategories:
+          </span>
+          {childCategories.map((sub) => (
+            <Link
+              key={sub.id}
+              to={`/category/${encodeURIComponent(sub.slug)}`}
+              className="px-3 py-1.5 rounded-full bg-white border border-line text-xs font-medium text-ink hover:border-forest hover:text-forest transition-colors"
+            >
+              {sub.name}
+            </Link>
+          ))}
+        </div>
+      )}
 
       {/* Browse Toolbar for Category */}
       <div className="bg-white/80 backdrop-blur-xs rounded-2xl border border-line/80 shadow-2xs p-3.5 sm:p-4 space-y-3.5">
@@ -405,18 +455,20 @@ export const CategoryPage: React.FC = () => {
               <span>In-stock only</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => updateParam('onOffer', onOfferOnlyParam ? null : 'true')}
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                onOfferOnlyParam
-                  ? 'bg-red/10 border-red text-red font-semibold'
-                  : 'bg-white border-line text-muted hover:text-ink'
-              }`}
-            >
-              {onOfferOnlyParam && <Check className="w-3 h-3 text-red" />}
-              <span>Offers only</span>
-            </button>
+            {demoMode && (
+              <button
+                type="button"
+                onClick={() => updateParam('onOffer', onOfferOnlyParam ? null : 'true')}
+                className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                  onOfferOnlyParam
+                    ? 'bg-red/10 border-red text-red font-semibold'
+                    : 'bg-white border-line text-muted hover:text-ink'
+                }`}
+              >
+                {onOfferOnlyParam && <Check className="w-3 h-3 text-red" />}
+                <span>Offers only</span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
@@ -436,7 +488,7 @@ export const CategoryPage: React.FC = () => {
                 <option value="featured">Sort: Featured</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
-                <option value="offers">Biggest Discount</option>
+                {demoMode && <option value="offers">Biggest Discount</option>}
               </select>
               <ArrowUpDown className="w-3.5 h-3.5 text-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -580,38 +632,42 @@ export const CategoryPage: React.FC = () => {
               />
               <span className="font-medium">In-stock produce only</span>
             </label>
-            <label className="flex items-center gap-2.5 cursor-pointer py-1">
-              <input
-                type="checkbox"
-                checked={onOfferOnlyParam}
-                onChange={(e) => updateParam('onOffer', e.target.checked ? 'true' : null)}
-                className="w-4 h-4 rounded text-forest accent-forest"
-              />
-              <span className="font-medium">Special offers only</span>
-            </label>
+            {demoMode && (
+              <label className="flex items-center gap-2.5 cursor-pointer py-1">
+                <input
+                  type="checkbox"
+                  checked={onOfferOnlyParam}
+                  onChange={(e) => updateParam('onOffer', e.target.checked ? 'true' : null)}
+                  className="w-4 h-4 rounded text-forest accent-forest"
+                />
+                <span className="font-medium">Special offers only</span>
+              </label>
+            )}
           </div>
 
-          <div className="space-y-3 pt-4 border-t border-line/60">
-            <div className="flex items-center justify-between font-semibold">
-              <span className="uppercase tracking-wider text-muted text-[11px] font-mono">
-                Maximum Price
-              </span>
-              <span className="font-mono text-forest font-bold text-sm">₹{maxPriceParam}</span>
+          {demoMode && (
+            <div className="space-y-3 pt-4 border-t border-line/60">
+              <div className="flex items-center justify-between font-semibold">
+                <span className="uppercase tracking-wider text-muted text-[11px] font-mono">
+                  Maximum Price
+                </span>
+                <span className="font-mono text-forest font-bold text-sm">₹{maxPriceParam}</span>
+              </div>
+              <input
+                type="range"
+                min="30"
+                max="1000"
+                step="20"
+                value={maxPriceParam}
+                onChange={(e) => updateParam('maxPrice', e.target.value)}
+                className="w-full accent-forest cursor-pointer"
+              />
+              <div className="flex justify-between text-[11px] text-muted font-mono">
+                <span>₹30</span>
+                <span>₹1,000</span>
+              </div>
             </div>
-            <input
-              type="range"
-              min="30"
-              max="1000"
-              step="20"
-              value={maxPriceParam}
-              onChange={(e) => updateParam('maxPrice', e.target.value)}
-              className="w-full accent-forest cursor-pointer"
-            />
-            <div className="flex justify-between text-[11px] text-muted font-mono">
-              <span>₹30</span>
-              <span>₹1,000</span>
-            </div>
-          </div>
+          )}
 
           <div className="pt-6 border-t border-line/80 flex items-center gap-3">
             <Button
