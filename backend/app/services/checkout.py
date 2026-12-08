@@ -379,15 +379,15 @@ def create_order_from_cart(
         )
 
     unsupported_fields: list[dict[str, str]] = []
-    if slot_id is not None:
+    if slot_id is not None and slot_id.strip():
         unsupported_fields.append(
             {"field": "slot_id", "message": "Delivery slot selection is not yet supported."}
         )
-    if coupon_code is not None:
+    if coupon_code is not None and coupon_code.strip():
         unsupported_fields.append(
             {"field": "coupon_code", "message": "Coupons are not yet supported."}
         )
-    if wallet_amount_minor is not None:
+    if wallet_amount_minor is not None and wallet_amount_minor > 0:
         unsupported_fields.append(
             {
                 "field": "wallet_amount_minor",
@@ -425,8 +425,15 @@ def create_order_from_cart(
                 raise NotFoundError(f"Checkout quote {quote_id} was not found.")
             if quote.user_id != user_id:
                 raise AuthorizationError("Checkout quote does not belong to user.")
+            if quote.address_id != address_id:
+                raise ValidationDomainError(
+                    "Checkout quote does not match the selected address.",
+                    fields=[{"field": "quote_id", "message": "Quote address mismatch."}],
+                )
             if quote.expires_at <= current_now:
                 raise ConflictError("Checkout quote has expired.")
+            if quote.issues:
+                raise ConflictError("Checkout quote contains unresolved availability issues.")
 
         cart = session.scalar(
             select(Cart).where(Cart.user_id == user_id).with_for_update()
