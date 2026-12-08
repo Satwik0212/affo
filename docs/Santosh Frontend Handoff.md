@@ -263,3 +263,38 @@ This document records backend feature contracts merged to `main` for frontend in
   - Checkout page sends `Idempotency-Key` on quote requests, renders server-computed totals and `issues` (blocking checkout when items are unavailable/stale), and surfaces `422` errors cleanly without client-side coupon/wallet/delivery-fee fabrication.
 - **Required Frontend Tests**:
   - `npm run build` and `npm test` in `frontend/`
+
+---
+
+## F15 — Checkout and Order Creation
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/57 (`ee46127f3cc01156f6e8fb3a971921959f6dac93`)
+- **Merge Commit SHA**: `42429150aec9e36362e8ec9ad3c65ac548df4e56`
+- **API Contract (`POST /api/v1/orders`)**:
+  - Requires `Idempotency-Key` header (`422` if missing/blank; `409` on payload mismatch for reused key; idempotent replay returns original order).
+  - Request body: `{ quote_id, address_id, payment_method: "cod", slot_id?, coupon_code?, wallet_amount_minor? }`
+  - Enforces quote ownership (`403`), quote-to-address match (`422`), quote expiry (`409`), and unresolved quote `issues` (`409`).
+  - Rejects non-empty `slot_id`, non-empty `coupon_code`, and positive `wallet_amount_minor` with `422`.
+  - Atomically locks inventory (`FOR UPDATE`), creates order + immutable snapshots (`address_snapshot`, `order_items`), creates reservation, and clears cart (`201 Created`).
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/orders.ts`
+  - `frontend/src/pages/store/CheckoutPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Checkout submits `POST /api/v1/orders` with `Idempotency-Key` and `quote_id` matching the selected `address_id`, handles `409` expired/stale-quote errors by refreshing quote, and navigates to order confirmation on `201`.
+
+---
+
+## F22 — Customer Administration
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/58 (`d8e40e86193b4f996bb4432beaafe09238ba93fc`)
+- **Merge Commit SHA**: `c1bf12cb130f66819a360d42c900de26ba19f570`
+- **API Endpoints** (all protected by `require_admin` — `401`/`403` for non-admins):
+  - `GET /api/v1/admin/customers` (`query`, `status=active|suspended|pending_deletion|deleted`, `cursor`, `limit=1..100`) — keyset cursor pagination `(created_at DESC, id DESC)`, normalized wildcard-safe search.
+  - `GET /api/v1/admin/customers/{customer_id}` — returns `AdminCustomerDetail` (`order_count`, `deletion_requests`, `updated_at`, no secrets/tokens).
+  - `PATCH /api/v1/admin/customers/{customer_id}/status` (`{ status: "active" | "suspended", reason, expected_updated_at? }`) — optimistic concurrency check (`409`), revokes active sessions on `suspended`, persists `AuditEvent`.
+  - `POST /api/v1/admin/customers/{customer_id}/deletion-requests/{request_id}/resolve` (`{ action: "approve" | "reject", reason? }`) — updates request status & audit event without destructive PII purge.
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/admin.ts`
+  - `frontend/src/pages/admin/AdminCustomersPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Admin customers page supports search, status filtering, cursor pagination, customer detail drawer/view with `order_count` & deletion requests, status toggling with `reason` + `expected_updated_at` (`409` conflict handling), and deletion request resolution.
