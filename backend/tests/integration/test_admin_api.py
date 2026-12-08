@@ -305,7 +305,9 @@ def _live_pg_engine() -> Generator[Engine, None, None]:
     settings = get_settings()
     test_db_url = settings.test_database_url
     if not test_db_url:
-        pytest.skip("TEST_DATABASE_URL is not configured; skipping live PostgreSQL admin auth tests.")
+        pytest.skip(
+            "TEST_DATABASE_URL is not configured; skipping live PostgreSQL admin auth tests."
+        )
 
     assert_distinct_test_database_target(test_db_url, settings.database_url)
     cfg = _make_alembic_config(db_url=test_db_url)

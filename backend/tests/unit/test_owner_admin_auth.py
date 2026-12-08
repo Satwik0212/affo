@@ -10,7 +10,8 @@ import pytest
 
 from app.api.dependencies import require_admin
 from app.core.errors import AuthorizationError
-from scripts.create_owner import _validate_owner_inputs, main as create_owner_main
+from scripts.create_owner import _validate_owner_inputs
+from scripts.create_owner import main as create_owner_main
 
 
 def test_validate_owner_inputs_rejects_invalid_values() -> None:
