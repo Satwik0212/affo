@@ -1,12 +1,46 @@
 """Database repository for customer and admin order queries."""
 
+import base64
+import binascii
+import json
 import uuid
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.errors import ValidationDomainError
 from app.models.order import Order
 from app.repositories.catalogue import decode_offset_cursor, encode_offset_cursor
+
+
+def _encode_order_keyset_cursor(order: Order) -> str:
+    payload = {"created_at": order.created_at.isoformat(), "id": str(order.id)}
+    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii")
+
+
+def _decode_order_keyset_cursor(cursor: str | None) -> tuple[datetime, uuid.UUID] | None:
+    if cursor is None or not cursor.strip():
+        return None
+    try:
+        decoded = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
+        data = json.loads(decoded)
+        created_at = datetime.fromisoformat(data["created_at"])
+        order_id = uuid.UUID(data["id"])
+        return created_at, order_id
+    except (
+        binascii.Error,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        KeyError,
+        TypeError,
+        ValueError,
+    ) as exc:
+        raise ValidationDomainError(
+            "Invalid pagination cursor.",
+            fields=[{"field": "cursor", "message": "Invalid cursor."}],
+        ) from exc
 
 
 def list_user_orders(
@@ -16,20 +50,18 @@ def list_user_orders(
     cursor: str | None = None,
     limit: int = 20,
 ) -> tuple[list[Order], str | None]:
-    """List orders for a user in reverse chronological order with cursor pagination."""
-    offset = decode_offset_cursor(cursor)
-    stmt = (
-        select(Order)
-        .where(Order.user_id == user_id)
-        .order_by(Order.created_at.desc(), Order.id.desc())
-        .offset(offset)
-        .limit(limit + 1)
-    )
+    """List orders for a user in reverse chronological order with keyset pagination."""
+    keyset = _decode_order_keyset_cursor(cursor)
+    stmt = select(Order).where(Order.user_id == user_id)
+    if keyset is not None:
+        cursor_created_at, cursor_id = keyset
+        stmt = stmt.where(tuple_(Order.created_at, Order.id) < (cursor_created_at, cursor_id))
+    stmt = stmt.order_by(Order.created_at.desc(), Order.id.desc()).limit(limit + 1)
     rows = list(session.scalars(stmt).all())
     next_cursor: str | None = None
     if len(rows) > limit:
         rows = rows[:limit]
-        next_cursor = encode_offset_cursor(offset + limit)
+        next_cursor = _encode_order_keyset_cursor(rows[-1])
     return rows, next_cursor
 
 

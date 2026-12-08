@@ -70,5 +70,6 @@ class OrderDetail(OrderSummary):
     wallet_applied: Money | None = None
     amount_due: Money | None = None
     address_snapshot: dict[str, Any] | None = None
+    cancellation_reason: str | None = None
     status_events: list[OrderStatusEventDTO] = Field(default_factory=list)
     payment_action: dict[str, Any] | None = None
