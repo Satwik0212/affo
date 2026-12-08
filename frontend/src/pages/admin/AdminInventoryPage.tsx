@@ -1,7 +1,12 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useAppStore } from '../../store/AppStoreContext';
-import { adminApi, type AdminInventoryItem } from '../../lib/api/admin';
+import {
+  adminApi,
+  type AdminInventoryItem,
+  type AdminInventoryMovementItem,
+} from '../../lib/api/admin';
 import { isDemoMode } from '../../lib/api/config';
+import { formatDateTime } from '../../lib/utils';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { Product, LOW_STOCK_THRESHOLD, getStockStatus } from '../../types';
@@ -21,13 +26,23 @@ export const AdminInventoryPage: React.FC = () => {
   const toast = useToast();
 
   const [apiInventory, setApiInventory] = useState<AdminInventoryItem[]>([]);
+  const [apiNextCursor, setApiNextCursor] = useState<string | null>(null);
+  const [apiLowStockOnly, setApiLowStockOnly] = useState(false);
   const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiLoadingMore, setApiLoadingMore] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [apiRetryTick, setApiRetryTick] = useState(0);
   const [apiTarget, setApiTarget] = useState<AdminInventoryItem | null>(null);
   const [apiDelta, setApiDelta] = useState(0);
   const [apiReason, setApiReason] = useState('Manual adjustment');
   const [apiSaving, setApiSaving] = useState(false);
+
+  const [historyItem, setHistoryItem] = useState<AdminInventoryItem | null>(null);
+  const [movements, setMovements] = useState<AdminInventoryMovementItem[]>([]);
+  const [movementsCursor, setMovementsCursor] = useState<string | null>(null);
+  const [movementsLoading, setMovementsLoading] = useState(false);
+  const [movementsLoadingMore, setMovementsLoadingMore] = useState(false);
+  const [movementsError, setMovementsError] = useState<string | null>(null);
 
   useEffect(() => {
     if (demoMode) return;
@@ -36,8 +51,11 @@ export const AdminInventoryPage: React.FC = () => {
       setApiLoading(true);
       setApiError(null);
       try {
-        const res = await adminApi.getInventory();
-        if (!cancelled) setApiInventory(res);
+        const res = await adminApi.getInventory({ low_stock: apiLowStockOnly });
+        if (!cancelled) {
+          setApiInventory(res.items);
+          setApiNextCursor(res.next_cursor);
+        }
       } catch (err) {
         if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load inventory');
       } finally {
@@ -48,7 +66,57 @@ export const AdminInventoryPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [demoMode, apiRetryTick]);
+  }, [demoMode, apiLowStockOnly, apiRetryTick]);
+
+  const handleLoadMoreInventory = async () => {
+    if (!apiNextCursor || apiLoadingMore) return;
+    setApiLoadingMore(true);
+    try {
+      const more = await adminApi.getInventory({
+        low_stock: apiLowStockOnly,
+        cursor: apiNextCursor,
+      });
+      setApiInventory((prev) => [...prev, ...more.items]);
+      setApiNextCursor(more.next_cursor);
+    } catch (err) {
+      toast.error('Load failed', err instanceof Error ? err.message : 'Unable to load more inventory.');
+    } finally {
+      setApiLoadingMore(false);
+    }
+  };
+
+  const handleOpenMovements = async (item: AdminInventoryItem) => {
+    setHistoryItem(item);
+    setMovements([]);
+    setMovementsCursor(null);
+    setMovementsError(null);
+    setMovementsLoading(true);
+    try {
+      const res = await adminApi.getInventoryMovements(item.variant_id);
+      setMovements(res.items);
+      setMovementsCursor(res.next_cursor);
+    } catch (err) {
+      setMovementsError(err instanceof Error ? err.message : 'Failed to load movements');
+    } finally {
+      setMovementsLoading(false);
+    }
+  };
+
+  const handleLoadMoreMovements = async () => {
+    if (!historyItem || !movementsCursor || movementsLoadingMore) return;
+    setMovementsLoadingMore(true);
+    try {
+      const more = await adminApi.getInventoryMovements(historyItem.variant_id, {
+        cursor: movementsCursor,
+      });
+      setMovements((prev) => [...prev, ...more.items]);
+      setMovementsCursor(more.next_cursor);
+    } catch (err) {
+      toast.error('Load failed', err instanceof Error ? err.message : 'Unable to load more movements.');
+    } finally {
+      setMovementsLoadingMore(false);
+    }
+  };
 
   const handleApiAdjust = async () => {
     if (!apiTarget || !apiReason.trim() || apiDelta === 0) return;
@@ -62,7 +130,12 @@ export const AdminInventoryPage: React.FC = () => {
       setApiInventory((prev) =>
         prev.map((item) =>
           item.variant_id === updated.variant_id
-            ? { ...item, on_hand: updated.on_hand, reserved: updated.reserved }
+            ? {
+                ...item,
+                on_hand: updated.on_hand,
+                reserved: updated.reserved,
+                available: updated.available ?? Math.max(0, updated.on_hand - updated.reserved),
+              }
             : item
         )
       );
@@ -112,23 +185,66 @@ export const AdminInventoryPage: React.FC = () => {
     if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
     return (
       <div className="space-y-6 pb-20">
-        <div>
-          <h2 className="font-heading text-2xl font-normal text-ink">Farm Inventory</h2>
-          <p className="text-xs text-muted font-mono mt-0.5">{apiInventory.length} variants tracked</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="font-heading text-2xl font-normal text-ink">Farm Inventory</h2>
+            <p className="text-xs text-muted font-mono mt-0.5">{apiInventory.length} variants loaded</p>
+          </div>
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-ink bg-white border border-line rounded-lg px-3 py-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={apiLowStockOnly}
+              onChange={(e) => setApiLowStockOnly(e.target.checked)}
+              className="w-4 h-4 accent-forest"
+            />
+            <span>Low stock only</span>
+          </label>
         </div>
         <div className="bg-white rounded-card border border-line divide-y divide-line">
-          {apiInventory.map((item) => (
-            <div key={item.variant_id} className="p-4 flex items-center justify-between gap-4 text-xs">
-              <div>
-                <p className="font-medium text-ink text-sm">{item.product_name} ({item.unit})</p>
-                <p className="text-muted font-mono">On hand: {item.on_hand} • Reserved: {item.reserved}</p>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => { setApiTarget(item); setApiDelta(10); setApiReason('Morning stock arrival'); }}>
-                Adjust
-              </Button>
+          {apiInventory.length === 0 ? (
+            <div className="p-8 text-center text-xs text-muted">
+              No inventory items match the current filter.
             </div>
-          ))}
+          ) : (
+            apiInventory.map((item) => {
+              const available = item.available ?? Math.max(0, item.on_hand - item.reserved);
+              return (
+                <div key={item.variant_id} className="p-4 flex items-center justify-between gap-4 text-xs">
+                  <div>
+                    <p className="font-medium text-ink text-sm">
+                      {item.product_name} ({item.unit})
+                      {item.sku ? <span className="ml-2 text-xs font-mono text-muted">{item.sku}</span> : null}
+                    </p>
+                    <p className="text-muted font-mono">
+                      On hand: {item.on_hand} • Reserved: {item.reserved} • Available: {available}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button variant="outline" size="sm" onClick={() => handleOpenMovements(item)}>
+                      History
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setApiTarget(item);
+                        setApiDelta(10);
+                        setApiReason('Morning stock arrival');
+                      }}
+                    >
+                      Adjust
+                    </Button>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
+        {apiNextCursor && (
+          <Button variant="outline" size="sm" isLoading={apiLoadingMore} onClick={handleLoadMoreInventory}>
+            Load more
+          </Button>
+        )}
         {apiTarget && (
           <Modal isOpen={true} onClose={() => setApiTarget(null)} title={`Adjust ${apiTarget.product_name}`}>
             <div className="space-y-4">
@@ -143,6 +259,56 @@ export const AdminInventoryPage: React.FC = () => {
               <Button variant="primary" size="md" fullWidth isLoading={apiSaving} onClick={handleApiAdjust}>
                 Save Adjustment
               </Button>
+            </div>
+          </Modal>
+        )}
+        {historyItem && (
+          <Modal
+            isOpen={true}
+            onClose={() => setHistoryItem(null)}
+            title={`Movement History • ${historyItem.product_name} (${historyItem.unit})`}
+            maxWidth="lg"
+          >
+            <div className="space-y-4 text-xs">
+              {movementsLoading ? (
+                <Skeleton className="h-32 w-full rounded-card" />
+              ) : movementsError ? (
+                <ErrorState message={movementsError} onRetry={() => handleOpenMovements(historyItem)} />
+              ) : movements.length === 0 ? (
+                <p className="text-muted py-6 text-center">No inventory movements recorded yet.</p>
+              ) : (
+                <div className="divide-y divide-line border border-line rounded-lg">
+                  {movements.map((mv) => (
+                    <div key={mv.id} className="p-3 flex items-start justify-between gap-4">
+                      <div className="space-y-0.5">
+                        <p className="font-mono font-semibold text-ink">
+                          {mv.movement_type} ({mv.delta_on_hand >= 0 ? `+${mv.delta_on_hand}` : mv.delta_on_hand})
+                        </p>
+                        <p className="text-ink">{mv.reason}</p>
+                        {mv.reference_type && (
+                          <p className="text-[11px] text-muted font-mono">
+                            Ref: {mv.reference_type}{mv.reference_id ? ` (${mv.reference_id})` : ''}
+                          </p>
+                        )}
+                      </div>
+                      <div className="text-right text-[11px] text-muted shrink-0">
+                        <p className="font-mono">On hand: {mv.resulting_on_hand}</p>
+                        <p>{formatDateTime(mv.created_at)}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {movementsCursor && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  isLoading={movementsLoadingMore}
+                  onClick={handleLoadMoreMovements}
+                >
+                  Load more movements
+                </Button>
+              )}
             </div>
           </Modal>
         )}
