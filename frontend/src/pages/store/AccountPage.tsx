@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
 import { authApi, type AuthCustomer } from '../../lib/api/auth';
+import { addressesApi, type AddressDto } from '../../lib/api/addresses';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -28,6 +29,7 @@ export const AccountPage: React.FC = () => {
   const toast = useToast();
 
   const [apiCustomer, setApiCustomer] = useState<AuthCustomer | null>(null);
+  const [apiAddresses, setApiAddresses] = useState<AddressDto[]>([]);
   const [loading, setLoading] = useState(!demoMode);
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
@@ -39,9 +41,13 @@ export const AccountPage: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const me = await authApi.getMe();
+        const [me, addrs] = await Promise.all([
+          authApi.getMe(),
+          addressesApi.list().catch(() => [] as AddressDto[]),
+        ]);
         if (!cancelled) {
           setApiCustomer(me);
+          setApiAddresses(addrs);
         }
       } catch (err) {
         if (!cancelled) {
@@ -121,7 +127,9 @@ export const AccountPage: React.FC = () => {
     },
     {
       title: 'Profile & Addresses',
-      subtitle: demoMode ? `${currentCustomer.addresses.length} delivery addresses` : 'Manage saved addresses',
+      subtitle: demoMode
+        ? `${currentCustomer.addresses.length} delivery addresses`
+        : `${apiAddresses.length} saved address${apiAddresses.length === 1 ? '' : 'es'}`,
       icon: MapPin,
       to: '/profile',
     },
@@ -299,6 +307,21 @@ export const AccountPage: React.FC = () => {
                 Signed in as <span className="font-medium text-ink">{displayName || 'Customer'}</span>
                 {apiCustomer?.email ? ` (${apiCustomer.email})` : ''}.
               </p>
+              {apiAddresses.length > 0 && (
+                <div className="p-3.5 rounded-[10px] bg-cream/60 border border-line text-xs space-y-1">
+                  <p className="font-semibold text-ink">
+                    {apiAddresses.some((a) => a.is_default) ? 'Default Delivery Address' : 'Saved Delivery Address'}
+                  </p>
+                  {(() => {
+                    const primary = apiAddresses.find((a) => a.is_default) ?? apiAddresses[0];
+                    return (
+                      <p className="text-muted">
+                        {primary.recipient_name} • {primary.line1}, {primary.locality}, {primary.city} - {primary.pincode}
+                      </p>
+                    );
+                  })()}
+                </div>
+              )}
               <div className="flex flex-wrap gap-3 pt-2">
                 <Button variant="outline" size="sm" onClick={() => navigate('/orders')}>
                   View Orders
