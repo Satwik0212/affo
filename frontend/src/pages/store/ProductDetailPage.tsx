@@ -22,7 +22,6 @@ import {
   ShieldCheck,
   Truck,
   RotateCcw,
-  Star,
   Share2,
   ZoomIn,
   Plus,
@@ -40,6 +39,7 @@ export const ProductDetailPage: React.FC = () => {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [isZoomModalOpen, setIsZoomModalOpen] = useState(false);
   const [apiProduct, setApiProduct] = useState<CatalogueProduct | null>(null);
+  const [apiRelated, setApiRelated] = useState<CatalogueProduct[]>([]);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -58,6 +58,7 @@ export const ProductDetailPage: React.FC = () => {
       setLoading(true);
       setNotFound(false);
       setError(null);
+      setApiRelated([]);
       try {
         const res = await catalogueApi.getProductById(productId);
         if (!cancelled) {
@@ -65,6 +66,16 @@ export const ProductDetailPage: React.FC = () => {
           setActiveImageIdx(0);
           const firstAvail = res.variants.find((v) => v.available) ?? res.variants[0];
           setSelectedVariantId(firstAvail?.id ?? null);
+          if (!isDemoMode()) {
+            catalogueApi
+              .getProducts({ category_id: res.category.id, limit: 5 })
+              .then((rel) => {
+                if (!cancelled) {
+                  setApiRelated(rel.items.filter((item) => item.id !== res.id).slice(0, 4));
+                }
+              })
+              .catch(() => {});
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -169,7 +180,51 @@ export const ProductDetailPage: React.FC = () => {
     ? activeProducts
         .filter((p) => p.categoryId === product.categoryId && p.id !== product.id)
         .slice(0, 4)
-    : [];
+    : apiRelated.map((p) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        categoryId: p.category.id,
+        description: p.description,
+        price:
+          p.variants.length === 1
+            ? p.variants[0].price.amount_minor / 100
+            : undefined,
+        unitLabel:
+          p.variants.length === 1
+            ? p.variants[0].unit || p.variants[0].label
+            : `${p.variants.length} options`,
+        image: p.images[0]?.url || '',
+        isActive: true,
+        createdAt: '',
+        updatedAt: '',
+      }));
+
+  const relatedMetaById = new Map(
+    apiRelated.map((p) => [
+      p.id,
+      {
+        isAvailable: p.variants.some((v) => v.available),
+        categoryName: p.category.name,
+        hasMultipleVariants: p.variants.length > 1,
+        singleVariantId: p.variants.length === 1 ? p.variants[0].id : undefined,
+        priceLabel:
+          p.variants.length === 0
+            ? 'Unavailable'
+            : p.variants.length > 1
+            ? 'View options'
+            : undefined,
+      },
+    ])
+  );
+
+  const handleImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const fallback = getProductImageUrl(product.id);
+    if (e.currentTarget.src !== fallback && !e.currentTarget.dataset.fallbackApplied) {
+      e.currentTarget.dataset.fallbackApplied = 'true';
+      e.currentTarget.src = fallback;
+    }
+  };
 
   const handleAddToCart = async () => {
     if (isOutOfStock) return;
@@ -267,6 +322,7 @@ export const ProductDetailPage: React.FC = () => {
             <img
               src={currentImage}
               alt={currentAlt}
+              onError={handleImageError}
               className="w-full h-full object-cover transition-transform duration-500 cursor-zoom-in"
               onClick={() => setIsZoomModalOpen(true)}
             />
@@ -316,6 +372,7 @@ export const ProductDetailPage: React.FC = () => {
                   <img
                     src={img.src}
                     alt={img.alt}
+                    onError={handleImageError}
                     className="w-full h-full object-cover"
                   />
                 </button>
@@ -585,9 +642,21 @@ export const ProductDetailPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-            {relatedProducts.map((p) => (
-              <ProductCard key={p.id} product={p} layout="grid" />
-            ))}
+            {relatedProducts.map((p) => {
+              const relMeta = relatedMetaById.get(p.id);
+              return (
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  layout="grid"
+                  priceLabel={relMeta?.priceLabel}
+                  isAvailable={relMeta?.isAvailable}
+                  categoryName={relMeta?.categoryName}
+                  hasMultipleVariants={relMeta?.hasMultipleVariants}
+                  singleVariantId={relMeta?.singleVariantId}
+                />
+              );
+            })}
           </div>
         </section>
       )}
@@ -602,7 +671,8 @@ export const ProductDetailPage: React.FC = () => {
           <div className="aspect-[4/5] rounded-[10px] overflow-hidden bg-cream flex items-center justify-center">
             <img
               src={currentImage}
-              alt={product.name}
+              alt={currentAlt}
+              onError={handleImageError}
               className="w-full h-full object-contain"
             />
           </div>
