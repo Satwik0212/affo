@@ -239,3 +239,27 @@ This document records backend feature contracts merged to `main` for frontend in
   - Dashboard displays `gross_revenue`, `collected_revenue`, `net_revenue`, `refunds_represented` notice, IST date-range filters, trend charts, product/category/status breakdowns, and CSV export download handling `422` row-limit errors cleanly.
 - **Required Frontend Tests**:
   - `npm run build` and `npm test` in `frontend/`
+
+---
+
+## F14 — Cart Totals, Coupon Validation, and Checkout Quote
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/55 (`a99a44adb45f762bc2210e857e449da526d9f0ad`)
+- **Merge Commit SHA**: `5709d0ea60819d9c74575bd1ae272336feaaa1c7`
+- **Quote Endpoint Contract (`POST /api/v1/checkout/quote`)**:
+  - Request body: `{ address_id, slot_id?, coupon_code?, wallet_amount_minor? }`
+  - Response (`QuoteResponse`): `quote_id`, `expires_at`, `items` (`variant_id`, `quantity`, `unit_price`, `line_total`, `available`, `issue`), `subtotal`, `discount`, `delivery_fee`, `tax`, `wallet_applied`, `amount_due`, `issues`.
+  - Totals are computed server-side from persisted PostgreSQL catalogue/inventory rows in integer minor units (`INR`), with `Cart` row locked via `FOR UPDATE`.
+- **Idempotency Behavior**:
+  - Optional `Idempotency-Key` header (`scope="checkout:quote"`): replays cached response for identical payload, returns `409` on payload mismatch, and rejects blank header with `422`.
+- **Unsupported-Field `422` Behavior**:
+  - Non-empty `slot_id`, non-empty `coupon_code`, and positive `wallet_amount_minor` return explicit `422` (`ValidationDomainError`) and are never silently ignored.
+- **Policy-Gated Note**:
+  - Zero `delivery_fee` and `tax` are intentional pending-policy states (not mock pricing). Coupons, wallet deductions, delivery fees/tax, and delivery slots remain policy-gated and are not yet enabled.
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/checkout.ts`
+  - `frontend/src/pages/store/CheckoutPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Checkout page sends `Idempotency-Key` on quote requests, renders server-computed totals and `issues` (blocking checkout when items are unavailable/stale), and surfaces `422` errors cleanly without client-side coupon/wallet/delivery-fee fabrication.
+- **Required Frontend Tests**:
+  - `npm run build` and `npm test` in `frontend/`
