@@ -202,3 +202,12 @@ This document records backend feature contracts merged to `main` for frontend in
   - Cart drawer and cart page render server-derived product/variant metadata, `available` state, and `unavailable_reason` without demo/localStorage fallback, and send exact set-quantity updates.
 - **Required Frontend Build / Tests**:
   - `npm run build` and `npm test` in `frontend/`
+
+---
+
+## Frontend Handoff Completion Log (Santosh)
+
+- **F18 — Owner/Admin Authentication**: Frontend handoff **COMPLETE** — PR #49 (`https://github.com/Satwik0212/affo/pull/49`), merge commit `fdf38ea89f019d9782557aa99dddaea4ce9e177c` (`Frontend build` passed).
+- **F16 — Order Confirmation and Receipt**: Frontend handoff **COMPLETE** — PR #50 (`https://github.com/Satwik0212/affo/pull/50`), merge commit `796e6cd37b04602972966a5c5783d97d2aee57cd` (`Frontend build` passed).
+- **F10 — Saved Addresses and Default Address**: Frontend handoff **COMPLETE** — PR #51 (`https://github.com/Satwik0212/affo/pull/51`), merge commit `e300f392ac7126369ec74db6363c665e3212d46d` (`Frontend build` passed).
+- **F20 — Inventory Operations and Availability**: Frontend handoff **COMPLETE** — PR #52 (`https://github.com/Satwik0212/affo/pull/52`), merge commit `b641cedc4bd8a5da37ed887f308f335d5f873855` (`Frontend build` passed).
