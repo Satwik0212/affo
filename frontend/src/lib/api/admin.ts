@@ -19,6 +19,7 @@ export interface AdminInventoryAdjustmentResponse {
   variant_id: string;
   on_hand: number;
   reserved: number;
+  available?: number;
 }
 
 export interface AdminInventoryItem {
@@ -29,6 +30,22 @@ export interface AdminInventoryItem {
   unit: string;
   on_hand: number;
   reserved: number;
+  available?: number;
+}
+
+export interface AdminInventoryMovementItem {
+  id: string;
+  variant_id: string;
+  movement_type: string;
+  delta_on_hand: number;
+  delta_reserved: number;
+  resulting_on_hand: number;
+  resulting_reserved: number;
+  reason: string;
+  actor_user_id?: string | null;
+  reference_type?: string | null;
+  reference_id?: string | null;
+  created_at: string;
 }
 
 export interface AdminCustomerSummary {
@@ -132,9 +149,36 @@ export const adminApi = {
     );
   },
 
-  getInventory(): Promise<AdminInventoryItem[]> {
+  getInventory(params?: {
+    low_stock?: boolean;
+    threshold?: number;
+    cursor?: string;
+    limit?: number;
+  }): Promise<PaginatedList<AdminInventoryItem>> {
     if (isDemoMode()) return assertApiMode('adminApi.getInventory');
-    return apiClient.get<AdminInventoryItem[]>('/admin/inventory');
+    const qs = new URLSearchParams();
+    if (params?.low_stock) qs.set('low_stock', 'true');
+    if (params?.threshold !== undefined) qs.set('threshold', String(params.threshold));
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    return apiClient.get<PaginatedList<AdminInventoryItem>>(
+      `/admin/inventory${query ? `?${query}` : ''}`
+    );
+  },
+
+  getInventoryMovements(
+    variantId: string,
+    params?: { cursor?: string; limit?: number }
+  ): Promise<PaginatedList<AdminInventoryMovementItem>> {
+    if (isDemoMode()) return assertApiMode('adminApi.getInventoryMovements');
+    const qs = new URLSearchParams();
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    return apiClient.get<PaginatedList<AdminInventoryMovementItem>>(
+      `/admin/inventory/${encodeURIComponent(variantId)}/movements${query ? `?${query}` : ''}`
+    );
   },
 
   adjustInventory(
