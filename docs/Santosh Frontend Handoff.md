@@ -130,3 +130,52 @@ This document records backend feature contracts merged to `main` for frontend in
 - **API-Mode Behavior**: Sanitizes phone/WhatsApp/email strings into `tel:`, `https://wa.me/<digits>`, and `mailto:` URIs.
 - **Acceptance Criteria**: No merge conflicts against `main` (`NO_CONFLICT`); `Frontend build` passed; confirm owner-approved production contact values before merging.
 - **Tests / Build Verification**: `Frontend build` (`npm run build` + `npm test`) passed on PR #42 head.
+
+---
+
+## F10 — Saved Addresses and Default Address
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/46 (`3cb90b0bca7f0bc4bc5de8c10255aaae1a8616a3`)
+- **Merge Commit SHA**: `e28dad5e3fcfb925b600f245cfe8a3dff468e437`
+- **Address CRUD Contract**:
+  - `GET /api/v1/addresses`, `POST /api/v1/addresses`, `PATCH /api/v1/addresses/{address_id}`, `DELETE /api/v1/addresses/{address_id}`
+  - Fields: `id`, `recipient_name`, `phone`, `line1`, `locality`, `city`, `pincode` (`^[0-9]{6}$`), `delivery_note`, `is_default`
+- **Default-Address Behavior**:
+  - Setting `is_default: true` serializes default switching per user and clears previous defaults; deleting a default address deterministically promotes a fallback default if another address exists.
+- **Quoted-Address Deletion Behavior**:
+  - Deleting an address referenced by an active/historical checkout quote no longer raises an unhandled `500`; quote cleanup preserves historical order data.
+- **Validation / Error Behavior**:
+  - Blank/whitespace-only fields are rejected with `422`; non-owned or missing address IDs return `404`.
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/addresses.ts`
+  - `frontend/src/pages/store/AccountPage.tsx`
+  - `frontend/src/pages/store/CheckoutPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Address book supports create, edit, delete (including quoted addresses), and default-address switching against live APIs.
+- **Frontend Test Requirements**:
+  - `npm run build` and `npm test` in `frontend/`
+
+---
+
+## F20 — Inventory Operations and Availability
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/47 (`8be1bcc312b5d5f9a3dcf6b24e28805231d26055`)
+- **Merge Commit SHA**: `6a5d6915fb98960a5bc13f0b53f5fce88a668c6e`
+- **Inventory List Query Parameters**:
+  - `GET /api/v1/admin/inventory` supports `cursor`, `limit`, and server-side `low_stock_only` filtering.
+- **Low-Stock Filtering Contract**:
+  - Filtering is executed server-side in PostgreSQL (`on_hand - reserved <= threshold`) with deterministic pagination.
+- **Movement-History Endpoint**:
+  - `GET /api/v1/admin/inventory/{variant_id}/movements` returns paginated inventory movement history (`delta`, `reason`, `reference_type`, `created_at`).
+- **Pagination Response**:
+  - Standard `PaginatedList` envelope (`items`, `next_cursor`, `has_more`, `total_count`).
+- **Admin Authorization Behavior**:
+  - All inventory and movement endpoints enforce `require_admin` (`401` unauthenticated, `403` customer).
+  - Stock adjustments use `FOR UPDATE` locking and reject negative `on_hand` or `reserved > on_hand`.
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/admin.ts`
+  - `frontend/src/pages/admin/AdminInventoryPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Admin inventory page displays live stock/reserved/available counts, server-side low-stock filter, stock adjustment form, and movement history.
+- **Frontend Test Requirements**:
+  - `npm run build` and `npm test` in `frontend/`
