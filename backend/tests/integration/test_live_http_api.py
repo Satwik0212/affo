@@ -505,3 +505,110 @@ def test_live_cart_concurrency_and_reservation_expiry(
             json={"quote_id": quote_id, "address_id": address_id, "payment_method": "cod"},
         )
         assert expired_order_res.status_code in (409, 422)
+
+
+def test_live_f16_order_receipt_ownership_and_immutable_snapshots(
+    live_client: TestClient,
+    pg_engine: Engine,
+) -> None:
+    """Verify F16 order receipt fields, strict ownership, invalid UUID, and immutable snapshots."""
+    _, _, variant_id = _seed_catalogue_item(pg_engine, stock_on_hand=5, price_minor=15000)
+    owner_client = live_client
+    with TestClient(live_client.app) as other_client:
+        # 1. Register owner & another customer
+        r1 = owner_client.post(
+            "/api/v1/auth/register",
+            headers=CSRF_HEADERS,
+            json={
+                "name": "F16 Owner",
+                "email": "f16owner@example.com",
+                "phone": "9811111111",
+                "password": "strongpassword123",
+            },
+        )
+        assert r1.status_code == 201
+        r2 = other_client.post(
+            "/api/v1/auth/register",
+            headers=CSRF_HEADERS,
+            json={
+                "name": "F16 Other",
+                "email": "f16other@example.com",
+                "phone": "9822222222",
+                "password": "strongpassword123",
+            },
+        )
+        assert r2.status_code == 201
+
+        # 2. Owner adds address, cart item, and places order
+        addr_res = owner_client.post(
+            "/api/v1/addresses",
+            headers=CSRF_HEADERS,
+            json={
+                "recipient_name": "F16 Owner",
+                "phone": "9811111111",
+                "line1": "44 Residency Rd",
+                "locality": "Camp",
+                "city": "Pune",
+                "pincode": "411001",
+                "is_default": True,
+            },
+        )
+        assert addr_res.status_code == 201
+        address_id = addr_res.json()["id"]
+
+        cart_res = owner_client.put(
+            f"/api/v1/cart/items/{variant_id}",
+            headers=CSRF_HEADERS,
+            json={"quantity": 2},
+        )
+        assert cart_res.status_code == 200
+
+        order_res = owner_client.post(
+            "/api/v1/orders",
+            headers={**CSRF_HEADERS, "Idempotency-Key": f"idem-f16-{uuid.uuid4().hex[:8]}"},
+            json={"address_id": address_id, "payment_method": "cod"},
+        )
+        assert order_res.status_code == 201
+        order_id = order_res.json()["id"]
+
+        # 3. Mutate underlying product name and variant price in DB after order creation
+        with Session(pg_engine) as session:
+            session.execute(
+                text(
+                    "UPDATE product_variants SET price_minor = 99900, unit = '5 kg' "
+                    "WHERE id = :vid"
+                ),
+                {"vid": uuid.UUID(variant_id)},
+            )
+            session.execute(
+                text("UPDATE products SET name = 'Renamed Product'"),
+            )
+            session.commit()
+
+        # 4. Owned order detail returns complete persisted receipt & immutable snapshots
+        receipt_res = owner_client.get(f"/api/v1/orders/{order_id}")
+        assert receipt_res.status_code == 200
+        receipt = receipt_res.json()
+        assert receipt["id"] == order_id
+        assert receipt["payment_method"] == "cod"
+        assert receipt["subtotal"] == {"amount_minor": 30000, "currency": "INR"}
+        assert receipt["discount"] == {"amount_minor": 0, "currency": "INR"}
+        assert receipt["delivery_fee"] == {"amount_minor": 0, "currency": "INR"}
+        assert receipt["tax"] == {"amount_minor": 0, "currency": "INR"}
+        assert receipt["wallet_applied"] == {"amount_minor": 0, "currency": "INR"}
+        assert receipt["total"] == {"amount_minor": 30000, "currency": "INR"}
+        assert receipt["amount_due"] == {"amount_minor": 30000, "currency": "INR"}
+        assert receipt["address_snapshot"]["city"] == "Pune"
+        assert receipt["address_snapshot"]["pincode"] == "411001"
+        assert len(receipt["status_events"]) >= 1
+        assert receipt["items"][0]["name"] != "Renamed Product"
+        assert receipt["items"][0]["unit"] != "5 kg"
+        assert receipt["items"][0]["unit_price"] == {"amount_minor": 15000, "currency": "INR"}
+
+        # 5. Non-owned order returns 404
+        forbidden_res = other_client.get(f"/api/v1/orders/{order_id}")
+        _assert_error_envelope(forbidden_res, expected_status=404, expected_code="not_found")
+
+        # 6. Invalid UUID returns 404
+        invalid_res = owner_client.get("/api/v1/orders/not-a-valid-uuid")
+        _assert_error_envelope(invalid_res, expected_status=404, expected_code="not_found")

@@ -56,6 +56,7 @@ def _to_order_detail(order: Order) -> OrderDetail:
         payment_status=order.payment_status,
         total=Money(amount_minor=order.total_minor, currency=order.currency),
         created_at=order.created_at,
+        payment_method=getattr(order, "payment_method", None),
         subtotal=_optional_money(order, "subtotal_minor"),
         discount=_optional_money(order, "discount_minor"),
         delivery_fee=_optional_money(order, "delivery_fee_minor"),
@@ -77,6 +78,8 @@ def _to_order_detail(order: Order) -> OrderDetail:
             OrderLineItem(
                 variant_id=str(item.variant_id),
                 name=item.name_snapshot,
+                unit=getattr(item, "unit_snapshot", None),
+                sku=getattr(item, "sku_snapshot", None),
                 quantity=item.quantity,
                 unit_price=Money(amount_minor=item.unit_price_minor, currency=item.currency),
                 line_total=Money(amount_minor=item.line_total_minor, currency=item.currency),
