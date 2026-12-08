@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { isDemoMode } from '../../lib/api/config';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
 import type { CatalogueProduct } from '../../lib/api/types';
-import type { Category } from '../../types';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { GridSkeleton } from '../../components/ui/Skeleton';
 import { ProductCard, type StorefrontCardProduct } from '../../components/storefront/ProductCard';
@@ -15,13 +15,10 @@ import { ProcessTimelineSection } from '../../components/storefront/ProcessTimel
 import { Button } from '../../components/ui/Button';
 import { Marquee } from '../../components/ui/Marquee';
 import { pricingConfig } from '../../config/pricing';
-import { getCategoryImageUrl, getProductImageUrl } from '../../lib/images';
+import { getProductImageUrl } from '../../lib/images';
 import {
-  ArrowRight,
   ShieldCheck,
-  Truck,
   Leaf,
-  Sprout,
   Gift,
   Wallet,
   Clock,
@@ -30,6 +27,7 @@ import {
 } from 'lucide-react';
 
 export const HomePage: React.FC = () => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const {
     products: catalogueProducts,
@@ -38,18 +36,6 @@ export const HomePage: React.FC = () => {
     error: catalogueError,
     retry: retryCatalogue,
   } = useCatalogueData();
-
-  const categories: Category[] = React.useMemo(
-    () =>
-      catalogueCategories.map((c) => ({
-        id: c.id,
-        name: c.name,
-        slug: c.slug,
-        description: '',
-        imageUrl: getCategoryImageUrl(c.slug),
-      })),
-    [catalogueCategories]
-  );
 
   const activeProducts: StorefrontCardProduct[] = React.useMemo(
     () =>
@@ -183,40 +169,9 @@ export const HomePage: React.FC = () => {
     },
   ];
 
-  // Editorial Recipes (4 items: first card larger per Section 4)
-  const recipes = [
-    {
-      id: 'rec-1',
-      title: 'Slow-simmered Sarson Saag with Farm A2 Ghee',
-      readTime: '30 min preparation',
-      image: getProductImageUrl('prod-ghee'),
-      tag: 'Seasonal Main',
-    },
-    {
-      id: 'rec-2',
-      title: 'Butterhead Lettuce & Hass Avocado Salad Bowl',
-      readTime: '15 min preparation',
-      image: getProductImageUrl('prod-avocado'),
-      tag: 'Crisp Salad',
-    },
-    {
-      id: 'rec-3',
-      title: 'Cold-pressed Gooseberry & Wild Ginger Elixir',
-      readTime: '10 min preparation',
-      image: getProductImageUrl('prod-amla-shot'),
-      tag: 'Daily Tonic',
-    },
-    {
-      id: 'rec-4',
-      title: 'Heirloom Tomato & Coriander Village Chutney',
-      readTime: '12 min preparation',
-      image: getProductImageUrl('prod-tomato'),
-      tag: 'Condiment',
-    },
-  ];
-
   const handleNewsletterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!demoMode) return;
     if (newsletterEmail.trim()) {
       setNewsletterSubscribed(true);
     }
@@ -289,13 +244,13 @@ export const HomePage: React.FC = () => {
             </h2>
           </div>
 
-          {/* Tabs: Best sellers, New arrivals, Offers */}
+          {/* Tabs: Best sellers, New arrivals (and Offers in demo mode only) */}
           <div className="flex items-center gap-1 bg-cream p-1 rounded-[10px] border border-line self-start sm:self-auto">
             {(
               [
                 { id: 'best-sellers', label: 'Best sellers' },
                 { id: 'new-arrivals', label: 'New arrivals' },
-                { id: 'offers', label: 'Special offers' },
+                ...(demoMode ? [{ id: 'offers' as const, label: 'Special offers' }] : []),
               ] as const
             ).map((t) => (
               <button
@@ -529,65 +484,67 @@ export const HomePage: React.FC = () => {
       </motion.section>
 
       {/* ============================================================ */}
-      {/* 9. TESTIMONIALS: DUAL-ROW MARQUEE                            */}
+      {/* 9. TESTIMONIALS: DUAL-ROW MARQUEE (demo mode only)          */}
       {/* ============================================================ */}
-      <motion.section
-        {...sectionReveal}
-        className="py-12 bg-cream border-y border-line overflow-hidden space-y-4"
-      >
-        <div className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 mb-4 text-center">
-          <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-forest">
-            Community feedback
-          </span>
-          <h2 className="font-heading text-2xl sm:text-3xl font-medium text-ink mt-1">
-            Delivered across Delhi NCR
-          </h2>
-        </div>
-
-        {/* Row 1: Left */}
-        <Marquee speed="slow" pauseOnHover={true} gap="gap-4" fadeColor="from-cream">
-          <div className="flex items-center gap-4">
-            {testimonialsRow1.map((t, idx) => (
-              <div
-                key={idx}
-                className="w-72 sm:w-80 bg-white rounded-card border border-line p-4 space-y-2 text-xs shrink-0"
-              >
-                <div className="flex text-forest">
-                  {Array.from({ length: t.rating }).map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-current" />
-                  ))}
-                </div>
-                <p className="text-ink leading-relaxed">&ldquo;{t.text}&rdquo;</p>
-                <div className="pt-2 border-t border-line text-[11px] text-muted">
-                  <span className="font-semibold text-ink">{t.name}</span> • {t.location}
-                </div>
-              </div>
-            ))}
+      {demoMode && (
+        <motion.section
+          {...sectionReveal}
+          className="py-12 bg-cream border-y border-line overflow-hidden space-y-4"
+        >
+          <div className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 mb-4 text-center">
+            <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-forest">
+              Community feedback
+            </span>
+            <h2 className="font-heading text-2xl sm:text-3xl font-medium text-ink mt-1">
+              Delivered across Delhi NCR
+            </h2>
           </div>
-        </Marquee>
 
-        {/* Row 2: Right (Reverse) */}
-        <Marquee speed="slow" direction="right" pauseOnHover={true} gap="gap-4" fadeColor="from-cream">
-          <div className="flex items-center gap-4">
-            {testimonialsRow2.map((t, idx) => (
-              <div
-                key={idx}
-                className="w-72 sm:w-80 bg-white rounded-card border border-line p-4 space-y-2 text-xs shrink-0"
-              >
-                <div className="flex text-forest">
-                  {Array.from({ length: t.rating }).map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-current" />
-                  ))}
+          {/* Row 1: Left */}
+          <Marquee speed="slow" pauseOnHover={true} gap="gap-4" fadeColor="from-cream">
+            <div className="flex items-center gap-4">
+              {testimonialsRow1.map((t, idx) => (
+                <div
+                  key={idx}
+                  className="w-72 sm:w-80 bg-white rounded-card border border-line p-4 space-y-2 text-xs shrink-0"
+                >
+                  <div className="flex text-forest">
+                    {Array.from({ length: t.rating }).map((_, i) => (
+                      <Star key={i} className="w-3.5 h-3.5 fill-current" />
+                    ))}
+                  </div>
+                  <p className="text-ink leading-relaxed">&ldquo;{t.text}&rdquo;</p>
+                  <div className="pt-2 border-t border-line text-[11px] text-muted">
+                    <span className="font-semibold text-ink">{t.name}</span> • {t.location}
+                  </div>
                 </div>
-                <p className="text-ink leading-relaxed">&ldquo;{t.text}&rdquo;</p>
-                <div className="pt-2 border-t border-line text-[11px] text-muted">
-                  <span className="font-semibold text-ink">{t.name}</span> • {t.location}
+              ))}
+            </div>
+          </Marquee>
+
+          {/* Row 2: Right (Reverse) */}
+          <Marquee speed="slow" direction="right" pauseOnHover={true} gap="gap-4" fadeColor="from-cream">
+            <div className="flex items-center gap-4">
+              {testimonialsRow2.map((t, idx) => (
+                <div
+                  key={idx}
+                  className="w-72 sm:w-80 bg-white rounded-card border border-line p-4 space-y-2 text-xs shrink-0"
+                >
+                  <div className="flex text-forest">
+                    {Array.from({ length: t.rating }).map((_, i) => (
+                      <Star key={i} className="w-3.5 h-3.5 fill-current" />
+                    ))}
+                  </div>
+                  <p className="text-ink leading-relaxed">&ldquo;{t.text}&rdquo;</p>
+                  <div className="pt-2 border-t border-line text-[11px] text-muted">
+                    <span className="font-semibold text-ink">{t.name}</span> • {t.location}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </Marquee>
-      </motion.section>
+              ))}
+            </div>
+          </Marquee>
+        </motion.section>
+      )}
 
       {/* ============================================================ */}
       {/* 11. COMPACT NEWSLETTER STRIP                                 */}
@@ -607,7 +564,11 @@ export const HomePage: React.FC = () => {
           </div>
 
           <div className="w-full md:w-auto">
-            {newsletterSubscribed ? (
+            {!demoMode ? (
+              <div className="text-xs text-muted bg-cream px-4 py-3 rounded-[10px] border border-line">
+                Newsletter signups are currently unavailable.
+              </div>
+            ) : newsletterSubscribed ? (
               <div className="flex items-center gap-2 text-xs font-semibold text-forest bg-mint px-4 py-3 rounded-[10px] border border-line">
                 <Check className="w-4 h-4 stroke-[2]" />
                 <span>Thank you. You are on the morning harvest list.</span>

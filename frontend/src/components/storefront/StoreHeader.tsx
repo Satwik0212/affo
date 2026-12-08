@@ -47,8 +47,10 @@ export const StoreHeader: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isPincodeModalOpen, setIsPincodeModalOpen] = useState(false);
-  const [currentPincode, setCurrentPincode] = useState('122002 (Gurugram)');
+  const [currentPincode, setCurrentPincode] = useState(demoMode ? '122002 (Gurugram)' : 'Check Pincode');
   const [inputPincode, setInputPincode] = useState('');
+  const [checkingPincode, setCheckingPincode] = useState(false);
+  const [pincodeError, setPincodeError] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const searchRef = useRef<HTMLDivElement>(null);
@@ -178,11 +180,31 @@ export const StoreHeader: React.FC = () => {
     }
   };
 
-  const handlePincodeSubmit = (e: React.FormEvent) => {
+  const handlePincodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (inputPincode.trim().length === 6) {
-      setCurrentPincode(`${inputPincode.trim()} (NCR Service Hub)`);
+    const trimmed = inputPincode.trim();
+    if (trimmed.length !== 6) return;
+
+    if (demoMode) {
+      setCurrentPincode(`${trimmed} (NCR Service Hub)`);
       setIsPincodeModalOpen(false);
+      return;
+    }
+
+    setCheckingPincode(true);
+    setPincodeError(null);
+    try {
+      const res = await ordersApi.checkServiceability(trimmed);
+      if (res.serviceable) {
+        setCurrentPincode(`${trimmed} (Serviceable)`);
+        setIsPincodeModalOpen(false);
+      } else {
+        setPincodeError(`Delivery is currently unavailable for ${trimmed}.`);
+      }
+    } catch (err) {
+      setPincodeError(err instanceof Error ? err.message : 'Unable to check pincode right now.');
+    } finally {
+      setCheckingPincode(false);
     }
   };
 
@@ -217,10 +239,14 @@ export const StoreHeader: React.FC = () => {
               <span>Fresh from regional partner farms</span>
               <span className="text-white/30">•</span>
               <span>Hand-sorted and packed daily</span>
-              <span className="text-white/30">•</span>
-              <span>Refer a friend and earn ₹{pricingConfig.referralRewardAmount}</span>
-              <span className="text-white/30">•</span>
-              <span>Code ANNA10 for 10% off</span>
+              {demoMode && (
+                <>
+                  <span className="text-white/30">•</span>
+                  <span>Refer a friend and earn ₹{pricingConfig.referralRewardAmount}</span>
+                  <span className="text-white/30">•</span>
+                  <span>Code ANNA10 for 10% off</span>
+                </>
+              )}
               <span className="text-white/30">•</span>
             </span>
           </Marquee>
@@ -497,9 +523,13 @@ export const StoreHeader: React.FC = () => {
           </p>
           <Input
             value={inputPincode}
-            onChange={(e) => setInputPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            onChange={(e) => {
+              setPincodeError(null);
+              setInputPincode(e.target.value.replace(/\D/g, '').slice(0, 6));
+            }}
             placeholder="e.g. 122002, 110001"
             maxLength={6}
+            error={pincodeError ?? undefined}
             autoFocus
           />
           <div className="flex justify-end gap-2 pt-2">
@@ -511,7 +541,7 @@ export const StoreHeader: React.FC = () => {
             >
               Cancel
             </Button>
-            <Button type="submit" variant="primary" size="sm">
+            <Button type="submit" variant="primary" size="sm" isLoading={checkingPincode}>
               Confirm Area
             </Button>
           </div>
