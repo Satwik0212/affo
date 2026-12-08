@@ -292,7 +292,8 @@ export const ProfilePage: React.FC = () => {
     }
     try {
       await addressesApi.remove(deleteTargetId);
-      setApiAddresses((prev) => prev.filter((a) => a.id !== deleteTargetId));
+      const refreshed = await addressesApi.list();
+      setApiAddresses(refreshed.map(mapAddressDto));
       setDeleteTargetId(null);
       toast.info('Address Deleted');
     } catch (err) {
