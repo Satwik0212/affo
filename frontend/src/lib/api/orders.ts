@@ -79,9 +79,12 @@ export interface OrderStatusEventDto {
 }
 
 export interface OrderDetail extends OrderSummary {
+  payment_method?: string | null;
   items: Array<{
     variant_id: string;
     name: string;
+    unit?: string | null;
+    sku?: string | null;
     quantity: number;
     unit_price: Money;
     line_total: Money;

@@ -149,13 +149,18 @@ export const OrderDetailPage: React.FC = () => {
             <h1 className="font-heading text-3xl font-medium text-ink font-mono">{apiOrder.number}</h1>
             <p className="text-xs text-muted mt-1">{formatDateTime(apiOrder.created_at)}</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-mono px-2.5 py-1 rounded bg-cream border border-line text-ink">
               {apiOrder.status}
             </span>
             <span className="text-xs font-mono px-2.5 py-1 rounded bg-mint/40 text-forest">
               {apiOrder.payment_status}
             </span>
+            {apiOrder.payment_method && (
+              <span className="text-xs font-mono px-2.5 py-1 rounded bg-cream border border-line text-muted uppercase">
+                {apiOrder.payment_method}
+              </span>
+            )}
           </div>
         </div>
 
@@ -165,9 +170,13 @@ export const OrderDetailPage: React.FC = () => {
             {apiOrder.items.map((item) => (
               <div key={item.variant_id} className="py-3 flex justify-between gap-4">
                 <div>
-                  <p className="font-medium text-ink">{item.name}</p>
+                  <p className="font-medium text-ink">
+                    {item.name}
+                    {item.unit ? ` (${item.unit})` : ''}
+                  </p>
                   <p className="text-muted">
                     {item.quantity} x {formatCurrency(item.unit_price.amount_minor / 100)}
+                    {item.sku ? ` • SKU: ${item.sku}` : ''}
                   </p>
                 </div>
                 <span className="font-semibold text-ink tabular-nums">
