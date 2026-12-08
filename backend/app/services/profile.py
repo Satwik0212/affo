@@ -119,6 +119,7 @@ def create_address(
     payload: CreateAddressPayload,
 ) -> AddressDto:
     """Create a saved delivery address for the current user."""
+    addresses_repo.lock_user_for_addresses(session, user.id)
     if payload.is_default:
         addresses_repo.clear_default_addresses(session, user.id)
 
@@ -153,6 +154,7 @@ def update_address(
 ) -> AddressDto:
     """Update an address owned by the current user."""
     parsed_id = _parse_address_id(address_id)
+    addresses_repo.lock_user_for_addresses(session, user.id)
     address = addresses_repo.get_user_address(session, user.id, parsed_id)
     if address is None:
         raise NotFoundError(f"Address {address_id} not found")
@@ -189,9 +191,16 @@ def delete_address(
 ) -> None:
     """Delete an address owned by the current user."""
     parsed_id = _parse_address_id(address_id)
+    addresses_repo.lock_user_for_addresses(session, user.id)
     address = addresses_repo.get_user_address(session, user.id, parsed_id)
     if address is None:
         raise NotFoundError(f"Address {address_id} not found")
 
+    was_default = address.is_default
     addresses_repo.delete_address(session, address)
+    if was_default:
+        fallback = addresses_repo.get_next_fallback_default_address(session, user.id)
+        if fallback is not None:
+            fallback.is_default = True
+            session.flush()
     session.commit()
