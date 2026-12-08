@@ -15,7 +15,12 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { useAppStore } from '../../store/AppStoreContext';
-import { adminApi, type AdminReportSummary } from '../../lib/api/admin';
+import {
+  adminApi,
+  type AdminAnalyticsBreakdownsResponse,
+  type AdminReportSummary,
+  type AdminRevenueTrendsResponse,
+} from '../../lib/api/admin';
 import { isDemoMode } from '../../lib/api/config';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -23,7 +28,9 @@ import { OrderStatus } from '../../types';
 import { formatCurrency } from '../../lib/utils';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';
-import { Download } from 'lucide-react';
+import { AlertCircle, Download } from 'lucide-react';
+
+const CHART_PALETTE = ['#14612A', '#3A7D44', '#6B9E5A', '#9BBF72', '#C6E08D', '#4B6B40'];
 
 export const AdminAnalyticsPage: React.FC = () => {
   const demoMode = isDemoMode();
@@ -31,9 +38,18 @@ export const AdminAnalyticsPage: React.FC = () => {
   const toast = useToast();
 
   const [apiSummary, setApiSummary] = useState<AdminReportSummary | null>(null);
+  const [apiTrends, setApiTrends] = useState<AdminRevenueTrendsResponse | null>(null);
+  const [apiBreakdowns, setApiBreakdowns] = useState<AdminAnalyticsBreakdownsResponse | null>(null);
   const [apiLoading, setApiLoading] = useState(!demoMode);
   const [apiError, setApiError] = useState<string | null>(null);
   const [apiRetryTick, setApiRetryTick] = useState(0);
+
+  const [apiAllTime, setApiAllTime] = useState(false);
+  const [apiStartDate, setApiStartDate] = useState('');
+  const [apiEndDate, setApiEndDate] = useState('');
+  const [apiGranularity, setApiGranularity] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [csvExporting, setCsvExporting] = useState(false);
+  const [csvError, setCsvError] = useState<string | null>(null);
 
   useEffect(() => {
     if (demoMode) return;
@@ -41,9 +57,23 @@ export const AdminAnalyticsPage: React.FC = () => {
     async function load() {
       setApiLoading(true);
       setApiError(null);
+      const rangeParams = apiAllTime
+        ? { all_time: true }
+        : {
+            ...(apiStartDate ? { start_date: apiStartDate } : {}),
+            ...(apiEndDate ? { end_date: apiEndDate } : {}),
+          };
       try {
-        const res = await adminApi.getSummary();
-        if (!cancelled) setApiSummary(res);
+        const [summaryRes, trendsRes, breakdownsRes] = await Promise.all([
+          adminApi.getSummary(rangeParams),
+          adminApi.getTrends({ ...rangeParams, granularity: apiGranularity }),
+          adminApi.getBreakdowns({ ...rangeParams, limit: 10 }),
+        ]);
+        if (!cancelled) {
+          setApiSummary(summaryRes);
+          setApiTrends(trendsRes);
+          setApiBreakdowns(breakdownsRes);
+        }
       } catch (err) {
         if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load analytics');
       } finally {
@@ -54,7 +84,36 @@ export const AdminAnalyticsPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [demoMode, apiRetryTick]);
+  }, [demoMode, apiAllTime, apiStartDate, apiEndDate, apiGranularity, apiRetryTick]);
+
+  const handleApiExportCsv = async () => {
+    setCsvExporting(true);
+    setCsvError(null);
+    const rangeParams = apiAllTime
+      ? { all_time: true }
+      : {
+          ...(apiStartDate ? { start_date: apiStartDate } : {}),
+          ...(apiEndDate ? { end_date: apiEndDate } : {}),
+        };
+    try {
+      const blob = await adminApi.exportOrdersCsv(rangeParams);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'orders.csv';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success('Export ready', 'Orders CSV downloaded.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to export orders CSV';
+      setCsvError(msg);
+      toast.error('CSV export failed', msg);
+    } finally {
+      setCsvExporting(false);
+    }
+  };
 
   const [dateRange, setDateRange] = useState<'7' | '30' | 'all'>('7');
 
@@ -120,29 +179,277 @@ export const AdminAnalyticsPage: React.FC = () => {
     if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
     if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
     if (!apiSummary) return null;
+
+    const trendPoints = (apiTrends?.points ?? []).map((p) => ({
+      label: p.label,
+      gross: p.gross_revenue.amount_minor / 100,
+      collected: p.collected_revenue.amount_minor / 100,
+      net: p.net_revenue.amount_minor / 100,
+      orders: p.order_count,
+    }));
+    const topProducts = apiBreakdowns?.top_products ?? [];
+    const categoryItems = apiBreakdowns?.categories ?? [];
+    const statusItems = apiBreakdowns?.order_statuses ?? [];
+
     return (
       <div className="space-y-6 pb-20">
-        <div className="flex items-center justify-between">
-          <h2 className="font-heading text-2xl font-normal text-ink">Analytics &amp; Reports</h2>
-          <a
-            href={adminApi.exportOrdersCsvUrl()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-line bg-white text-xs font-medium text-ink hover:bg-cream"
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-heading text-2xl font-normal text-ink">Analytics &amp; Reports</h2>
+            <p className="text-xs text-muted mt-0.5">
+              Timezone: {apiSummary.timezone || 'Asia/Kolkata'} •{' '}
+              {apiSummary.all_time
+                ? 'All-time window'
+                : apiSummary.start_date && apiSummary.end_date
+                  ? `${apiSummary.start_date} to ${apiSummary.end_date}`
+                  : 'Last 30 days'}
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleApiExportCsv}
+            disabled={csvExporting}
+            icon={<Download className="w-3.5 h-3.5" />}
           >
-            <Download className="w-3.5 h-3.5" /> Export Orders CSV
-          </a>
+            {csvExporting ? 'Exporting...' : 'Export Orders CSV'}
+          </Button>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
+        {/* Date range & granularity filters */}
+        <div className="bg-white rounded-card border border-line p-4 flex flex-wrap items-end gap-4">
+          <label className="flex items-center gap-2 text-xs text-ink font-medium cursor-pointer pb-1">
+            <input
+              type="checkbox"
+              checked={apiAllTime}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setApiAllTime(checked);
+                if (checked) {
+                  setApiStartDate('');
+                  setApiEndDate('');
+                }
+              }}
+              className="rounded border-line"
+            />
+            All time
+          </label>
+          <div>
+            <label htmlFor="analytics-start-date" className="block text-[11px] text-muted mb-1">
+              Start date (IST)
+            </label>
+            <input
+              id="analytics-start-date"
+              type="date"
+              value={apiStartDate}
+              disabled={apiAllTime}
+              onChange={(e) => {
+                setApiAllTime(false);
+                setApiStartDate(e.target.value);
+              }}
+              className="px-2.5 py-1.5 rounded-[8px] border border-line text-xs text-ink disabled:opacity-50"
+            />
+          </div>
+          <div>
+            <label htmlFor="analytics-end-date" className="block text-[11px] text-muted mb-1">
+              End date (IST)
+            </label>
+            <input
+              id="analytics-end-date"
+              type="date"
+              value={apiEndDate}
+              disabled={apiAllTime}
+              onChange={(e) => {
+                setApiAllTime(false);
+                setApiEndDate(e.target.value);
+              }}
+              className="px-2.5 py-1.5 rounded-[8px] border border-line text-xs text-ink disabled:opacity-50"
+            />
+          </div>
+          <div>
+            <label htmlFor="analytics-granularity" className="block text-[11px] text-muted mb-1">
+              Granularity
+            </label>
+            <select
+              id="analytics-granularity"
+              value={apiGranularity}
+              onChange={(e) =>
+                setApiGranularity(e.target.value as 'daily' | 'weekly' | 'monthly')
+              }
+              className="px-2.5 py-1.5 rounded-[8px] border border-line text-xs text-ink bg-white"
+            >
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+          {(apiStartDate || apiEndDate || apiAllTime) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setApiAllTime(false);
+                setApiStartDate('');
+                setApiEndDate('');
+              }}
+            >
+              Reset (30d)
+            </Button>
+          )}
+        </div>
+
+        {csvError && (
+          <div className="bg-red-50 border border-red-200 rounded-[8px] px-4 py-3 text-xs text-red-700 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{csvError}</span>
+          </div>
+        )}
+
+        {!apiSummary.refunds_represented && (
+          <div className="bg-amber-50 border border-amber-200 rounded-[8px] px-4 py-2.5 text-xs text-amber-900 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>
+              Refunds are not yet represented in the ledger; Net Revenue currently equals Collected Revenue.
+            </span>
+          </div>
+        )}
+
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="bg-white rounded-card border border-line p-5">
+            <p className="text-xs text-muted">Gross Revenue</p>
+            <p className="text-xl font-semibold text-ink mt-1 tabular-nums">
+              {formatCurrency(apiSummary.gross_revenue.amount_minor / 100)}
+            </p>
+          </div>
+          <div className="bg-white rounded-card border border-line p-5">
+            <p className="text-xs text-muted">Collected Revenue</p>
+            <p className="text-xl font-semibold text-ink mt-1 tabular-nums">
+              {formatCurrency(apiSummary.collected_revenue.amount_minor / 100)}
+            </p>
+          </div>
+          <div className="bg-white rounded-card border border-line p-5">
+            <p className="text-xs text-muted">Net Revenue</p>
+            <p className="text-xl font-semibold text-ink mt-1 tabular-nums">
+              {formatCurrency(apiSummary.net_revenue.amount_minor / 100)}
+            </p>
+          </div>
           <div className="bg-white rounded-card border border-line p-5">
             <p className="text-xs text-muted">Total Orders</p>
-            <p className="text-2xl font-semibold text-ink mt-1">{apiSummary.total_orders}</p>
+            <p className="text-xl font-semibold text-ink mt-1 tabular-nums">
+              {apiSummary.total_orders}
+            </p>
+            <p className="text-[11px] text-muted mt-0.5">
+              Pending: {apiSummary.pending_orders}
+            </p>
           </div>
           <div className="bg-white rounded-card border border-line p-5">
-            <p className="text-xs text-muted">Total Revenue</p>
-            <p className="text-2xl font-semibold text-ink mt-1">{formatCurrency(apiSummary.total_revenue.amount_minor / 100)}</p>
+            <p className="text-xs text-muted">Customers</p>
+            <p className="text-xl font-semibold text-ink mt-1 tabular-nums">
+              {apiSummary.total_customers}
+            </p>
+            <p className="text-[11px] text-muted mt-0.5">
+              Active products: {apiSummary.active_products}
+            </p>
           </div>
+        </div>
+
+        {/* Revenue Trends Chart */}
+        <div className="bg-white rounded-card border border-line p-5">
+          <h3 className="font-heading text-base font-medium text-ink mb-4">
+            Revenue Trends ({apiTrends?.granularity || apiGranularity})
+          </h3>
+          {trendPoints.length === 0 ? (
+            <p className="text-xs text-muted py-8 text-center">No orders in selected date range.</p>
+          ) : (
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trendPoints}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Area type="monotone" dataKey="gross" name="Gross (INR)" stroke="#14612A" fill="#C6E08D" fillOpacity={0.35} />
+                  <Area type="monotone" dataKey="collected" name="Collected (INR)" stroke="#3A7D44" fill="#6B9E5A" fillOpacity={0.25} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        {/* Breakdowns Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Top Products */}
           <div className="bg-white rounded-card border border-line p-5">
-            <p className="text-xs text-muted">Total Customers</p>
-            <p className="text-2xl font-semibold text-ink mt-1">{apiSummary.total_customers}</p>
+            <h3 className="font-heading text-base font-medium text-ink mb-3">Top Products</h3>
+            {topProducts.length === 0 ? (
+              <p className="text-xs text-muted">No product sales in selected range.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {topProducts.map((prod) => (
+                  <div key={prod.product_id} className="flex items-center justify-between text-xs border-b border-line/60 pb-2 last:border-0">
+                    <div>
+                      <p className="font-medium text-ink">{prod.product_name}</p>
+                      <p className="text-[11px] text-muted">{prod.units_sold} units</p>
+                    </div>
+                    <span className="font-medium text-ink tabular-nums">
+                      {formatCurrency(prod.gross_revenue.amount_minor / 100)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Categories */}
+          <div className="bg-white rounded-card border border-line p-5">
+            <h3 className="font-heading text-base font-medium text-ink mb-3">Category Breakdown</h3>
+            {categoryItems.length === 0 ? (
+              <p className="text-xs text-muted">No category sales in selected range.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {categoryItems.map((cat, idx) => (
+                  <div key={cat.category_id} className="flex items-center justify-between text-xs border-b border-line/60 pb-2 last:border-0">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: CHART_PALETTE[idx % CHART_PALETTE.length] }}
+                      />
+                      <div>
+                        <p className="font-medium text-ink">{cat.category_name}</p>
+                        <p className="text-[11px] text-muted">{cat.units_sold} units</p>
+                      </div>
+                    </div>
+                    <span className="font-medium text-ink tabular-nums">
+                      {formatCurrency(cat.gross_revenue.amount_minor / 100)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Order Statuses */}
+          <div className="bg-white rounded-card border border-line p-5">
+            <h3 className="font-heading text-base font-medium text-ink mb-3">Order Statuses</h3>
+            {statusItems.length === 0 ? (
+              <p className="text-xs text-muted">No orders in selected range.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {statusItems.map((st) => (
+                  <div key={st.status} className="flex items-center justify-between text-xs border-b border-line/60 pb-2 last:border-0">
+                    <div>
+                      <p className="font-medium text-ink capitalize">{st.status}</p>
+                      <p className="text-[11px] text-muted">{st.order_count} orders</p>
+                    </div>
+                    <span className="font-medium text-ink tabular-nums">
+                      {formatCurrency(st.gross_revenue.amount_minor / 100)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
