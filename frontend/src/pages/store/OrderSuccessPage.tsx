@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import { useAppStore } from '../../store/AppStoreContext';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { ordersApi, type OrderDetail } from '../../lib/api/orders';
+import { OrderDetailSections } from '../../components/orders/OrderDetailSections';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -15,7 +16,6 @@ import {
   Clock,
   MapPin,
   CreditCard,
-  ArrowRight,
 } from 'lucide-react';
 
 export const OrderSuccessPage: React.FC = () => {
@@ -129,15 +129,33 @@ export const OrderSuccessPage: React.FC = () => {
         </div>
 
         <div className="bg-white rounded-card border border-line p-6 sm:p-8 space-y-4">
-          <div className="flex justify-between text-xs border-b border-line pb-3">
-            <span className="text-muted">Payment Status</span>
-            <span className="font-mono font-semibold text-ink">{apiOrder.payment_status}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-line pb-3">
+            <div>
+              <span className="text-muted">Payment Status: </span>
+              <span className="font-mono font-semibold text-ink">{apiOrder.payment_status}</span>
+            </div>
+            {apiOrder.payment_method && (
+              <div>
+                <span className="text-muted">Method: </span>
+                <span className="font-mono font-semibold text-ink uppercase">
+                  {apiOrder.payment_method === 'cod' ? 'Cash on Delivery (COD)' : apiOrder.payment_method}
+                </span>
+              </div>
+            )}
           </div>
           <div className="divide-y divide-line text-xs">
             {apiOrder.items.map((item) => (
-              <div key={item.variant_id} className="py-2 flex justify-between">
-                <span>{item.name} x {item.quantity}</span>
-                <span className="font-medium tabular-nums">
+              <div key={item.variant_id} className="py-2 flex justify-between gap-4">
+                <div>
+                  <p className="font-medium text-ink">
+                    {item.name}
+                    {item.unit ? ` (${item.unit})` : ''} x {item.quantity}
+                  </p>
+                  {item.sku && (
+                    <p className="text-[11px] text-muted font-mono">SKU: {item.sku}</p>
+                  )}
+                </div>
+                <span className="font-medium tabular-nums shrink-0">
                   {formatCurrency(item.line_total.amount_minor / 100)}
                 </span>
               </div>
@@ -156,6 +174,8 @@ export const OrderSuccessPage: React.FC = () => {
             </Button>
           </div>
         </div>
+
+        <OrderDetailSections order={apiOrder} />
       </div>
     );
   }
