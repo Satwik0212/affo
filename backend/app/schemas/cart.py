@@ -17,6 +17,14 @@ class CartLine(BaseModel):
     variant_id: str
     quantity: int
     display_price: Money | None = None
+    product_id: str | None = None
+    product_name: str | None = None
+    product_slug: str | None = None
+    variant_label: str | None = None
+    unit: str | None = None
+    image_url: str | None = None
+    available: bool = True
+    unavailable_reason: str | None = None
 
 
 class CartResponse(BaseModel):
