@@ -179,3 +179,26 @@ This document records backend feature contracts merged to `main` for frontend in
   - Admin inventory page displays live stock/reserved/available counts, server-side low-stock filter, stock adjustment form, and movement history.
 - **Frontend Test Requirements**:
   - `npm run build` and `npm test` in `frontend/`
+
+---
+
+## F11 — Persistent Shopping Cart
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/48 (`7dccc0dfa31a6d7f1c68bf18667fb3d49bf361fb`)
+- **Merge Commit SHA**: `853bd930c71994434d9ea8145e270c12d36bfd39`
+- **F11 Response Fields (`CartResponse` / `CartLine`)**:
+  - `items`: list of `CartLine` (`variant_id`, `quantity`, `display_price`, plus persisted catalogue metadata: `product_id`, `product_name`, `variant_label`, `unit`, `sku`, `image_url`, `available`, `unavailable_reason`)
+- **Cart Quantity Semantics**:
+  - `PUT /api/v1/cart/items/{variant_id}` uses exact set-quantity semantics (`quantity >= 1`; `0` or negative returns `422`).
+  - `DELETE /api/v1/cart/items/{variant_id}` removes the item (`204 No Content`).
+  - Cart creation and item upserts are concurrency-safe in PostgreSQL.
+- **Stale-Item Behavior**:
+  - `available` and `unavailable_reason` are server-derived from persisted catalogue/inventory state (inactive product/variant or insufficient available stock).
+- **Frontend Files Requiring Updates**:
+  - `frontend/src/lib/api/cart.ts`
+  - `frontend/src/components/storefront/CartDrawer.tsx`
+  - `frontend/src/pages/store/CartPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Cart drawer and cart page render server-derived product/variant metadata, `available` state, and `unavailable_reason` without demo/localStorage fallback, and send exact set-quantity updates.
+- **Required Frontend Build / Tests**:
+  - `npm run build` and `npm test` in `frontend/`
