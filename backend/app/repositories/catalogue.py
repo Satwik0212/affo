@@ -87,7 +87,11 @@ def list_products(
     stmt = (
         select(Product)
         .join(Category, Product.category_id == Category.id)
-        .where(Product.status == "active", Category.is_active.is_(True))
+        .where(
+            Product.status == "active",
+            Category.is_active.is_(True),
+            Product.variants.any(ProductVariant.is_active.is_(True)),
+        )
         .options(
             selectinload(Product.category),
             selectinload(Product.variants),
@@ -170,6 +174,7 @@ def get_active_product_by_id(
             Product.id == product_id,
             Product.status == "active",
             Category.is_active.is_(True),
+            Product.variants.any(ProductVariant.is_active.is_(True)),
         )
         .options(
             selectinload(Product.category),

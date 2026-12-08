@@ -185,3 +185,37 @@ def test_get_product_by_id_returns_404_envelope_when_missing(monkeypatch) -> Non
                 "request_id": "req-cat-404",
             }
         }
+
+
+def test_catalogue_repo_queries_require_active_variant() -> None:
+    from sqlalchemy import create_mock_engine
+    from sqlalchemy.dialects import postgresql
+
+    captured_sql: list[str] = []
+
+    class _FakeSession:
+        def scalars(self, stmt):
+            captured_sql.append(
+                str(stmt.compile(dialect=postgresql.dialect()))
+            )
+
+            class _Res:
+                def unique(self):
+                    return self
+
+                def all(self):
+                    return []
+
+            return _Res()
+
+        def scalar(self, stmt):
+            captured_sql.append(
+                str(stmt.compile(dialect=postgresql.dialect()))
+            )
+            return None
+
+    _ = create_mock_engine("postgresql+psycopg://", lambda *_, **__: None)
+    catalogue_repo.list_products(_FakeSession())
+    catalogue_repo.get_active_product_by_id(_FakeSession(), uuid.uuid4())
+    assert len(captured_sql) == 2
+    assert all("product_variants" in sql and "EXISTS" in sql for sql in captured_sql)
