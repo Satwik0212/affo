@@ -49,7 +49,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
       setApiError(null);
       try {
         const res = await ordersApi.getCart();
-        const meta = await resolveCartVariantMeta(res.items);
+        const missingMetaItems = res.items.filter((item) => !item.product_name);
+        const meta =
+          missingMetaItems.length > 0 ? await resolveCartVariantMeta(missingMetaItems) : {};
         if (!cancelled) {
           setApiCart(res);
           setVariantMeta(meta);
@@ -76,6 +78,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
 
   const handleApiQtyChange = async (variantId: string, newQty: number) => {
     try {
+      setApiError(null);
       if (newQty <= 0) {
         await ordersApi.removeCartItem(variantId);
         setApiCart((prev) =>
@@ -89,12 +92,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
       if (err instanceof ApiClientError && err.status === 401) {
         onClose();
         navigate('/login');
+        return;
       }
+      setApiError(err instanceof Error ? err.message : 'Failed to update basket');
     }
   };
 
   if (!demoMode) {
     const apiItems = apiCart?.items ?? [];
+    const hasUnavailableItems = apiItems.some((item) => item.available === false);
     return (
       <Drawer
         isOpen={isOpen}
@@ -108,13 +114,28 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
         subtitle="Server-persisted basket"
         footer={
           apiItems.length > 0 ? (
-            <div className="flex items-center gap-2 pt-1">
-              <Button variant="outline" size="md" onClick={() => { onClose(); navigate('/cart'); }} className="flex-1">
-                View Full Cart
-              </Button>
-              <Button variant="primary-red" size="md" onClick={() => { onClose(); navigate('/checkout'); }} className="flex-1" icon={<ArrowRight className="w-4 h-4" />}>
-                Checkout
-              </Button>
+            <div className="space-y-2 pt-1">
+              {hasUnavailableItems && (
+                <p className="text-[11px] text-red-700 flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Remove or adjust unavailable items before checkout.</span>
+                </p>
+              )}
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="md" onClick={() => { onClose(); navigate('/cart'); }} className="flex-1">
+                  View Full Cart
+                </Button>
+                <Button
+                  variant="primary-red"
+                  size="md"
+                  disabled={hasUnavailableItems}
+                  onClick={() => { onClose(); navigate('/checkout'); }}
+                  className="flex-1"
+                  icon={<ArrowRight className="w-4 h-4" />}
+                >
+                  Checkout
+                </Button>
+              </div>
             </div>
           ) : null
         }
@@ -136,26 +157,36 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
           <div className="divide-y divide-border/60">
             {apiItems.map((item) => {
               const meta = variantMeta[item.variant_id];
+              const productName = item.product_name ?? meta?.productName ?? 'Produce item';
+              const unitText = item.unit || item.variant_label || meta?.unit || 'Item details unavailable';
+              const imageSrc = item.image_url ?? meta?.image;
+              const isAvailable = item.available !== false;
               return (
                 <div key={item.variant_id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {meta?.image && (
+                  <div className={`flex items-center gap-2.5 min-w-0 ${!isAvailable ? 'opacity-75' : ''}`}>
+                    {imageSrc && (
                       <img
-                        src={getProductImageUrl(meta.image)}
-                        alt={meta.productName}
+                        src={getProductImageUrl(imageSrc)}
+                        alt={productName}
                         className="w-10 h-10 rounded-[6px] object-cover border border-line shrink-0"
                       />
                     )}
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-app-text truncate">
-                        {meta ? meta.productName : 'Produce item'}
+                        {productName}
                       </p>
                       <p className="text-[11px] text-muted truncate">
-                        {meta ? meta.unit : 'Item details unavailable'}
+                        {unitText}
                         {item.display_price
                           ? ` • ${formatCurrency(item.display_price.amount_minor / 100)}`
                           : ''}
                       </p>
+                      {!isAvailable && (
+                        <p className="text-[11px] text-red-700 flex items-center gap-1 mt-0.5">
+                          <AlertCircle className="w-3 h-3 shrink-0" />
+                          <span>{item.unavailable_reason || 'Currently unavailable'}</span>
+                        </p>
+                      )}
                     </div>
                   </div>
                   <QuantityStepper

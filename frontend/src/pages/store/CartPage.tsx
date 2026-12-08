@@ -64,7 +64,9 @@ export const CartPage: React.FC = () => {
       setApiError(null);
       try {
         const res = await ordersApi.getCart();
-        const meta = await resolveCartVariantMeta(res.items);
+        const missingMetaItems = res.items.filter((item) => !item.product_name);
+        const meta =
+          missingMetaItems.length > 0 ? await resolveCartVariantMeta(missingMetaItems) : {};
         if (!cancelled) {
           setApiCart(res);
           setVariantMeta(meta);
@@ -137,6 +139,7 @@ export const CartPage: React.FC = () => {
       );
     }
     const items = apiCart?.items ?? [];
+    const hasUnavailableItems = items.some((item) => item.available === false);
     if (items.length === 0) {
       return (
         <div className="max-w-md mx-auto px-4 py-16 text-center">
@@ -164,26 +167,37 @@ export const CartPage: React.FC = () => {
           <div className="lg:col-span-8 bg-white rounded-card border border-line divide-y divide-line">
             {items.map((item) => {
               const meta = variantMeta[item.variant_id];
+              const productName = item.product_name ?? meta?.productName ?? 'Produce item';
+              const unitText = item.unit || item.variant_label || meta?.unit || 'Item details unavailable';
+              const imageSrc = item.image_url ?? meta?.image;
+              const isAvailable = item.available !== false;
               return (
                 <div key={item.variant_id} className="p-4 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    {meta?.image && (
+                  <div className={`flex items-center gap-3 min-w-0 ${!isAvailable ? 'opacity-75' : ''}`}>
+                    {imageSrc && (
                       <img
-                        src={getProductImageUrl(meta.image)}
-                        alt={meta.productName}
+                        src={getProductImageUrl(imageSrc)}
+                        alt={productName}
                         className="w-12 h-12 rounded-[8px] object-cover border border-line shrink-0"
                       />
                     )}
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-ink truncate">
-                        {meta ? meta.productName : 'Produce item'}
+                        {productName}
                       </p>
                       <p className="text-xs text-muted mt-0.5">
-                        {meta ? meta.unit : 'Item details unavailable'}
+                        {unitText}
+                        {item.sku ? ` • SKU: ${item.sku}` : ''}
                         {item.display_price
                           ? ` • ${formatCurrency(item.display_price.amount_minor / 100)}`
                           : ''}
                       </p>
+                      {!isAvailable && (
+                        <p className="text-xs text-red-700 flex items-center gap-1 mt-1">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{item.unavailable_reason || 'Currently unavailable'}</span>
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
@@ -206,10 +220,17 @@ export const CartPage: React.FC = () => {
             <p className="text-xs text-muted">
               Authoritative subtotal, delivery fee, tax, and payable total will be quoted on checkout.
             </p>
+            {hasUnavailableItems && (
+              <p className="text-xs text-red-700 flex items-center gap-1.5 bg-red-50 border border-red-200 rounded-[8px] px-3 py-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>Remove or adjust unavailable items before checkout.</span>
+              </p>
+            )}
             <Button
               variant="primary"
               size="lg"
               fullWidth
+              disabled={hasUnavailableItems}
               onClick={() => navigate('/checkout')}
               icon={<ArrowRight className="w-4 h-4" />}
             >
