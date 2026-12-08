@@ -1,42 +1,110 @@
 """Admin inventory query and append-only ledger adjustment service."""
 
+from __future__ import annotations
+
 import uuid
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError, ValidationDomainError
 from app.models.inventory import InventoryBalance
 from app.models.inventory_movement import InventoryMovement
-from app.models.product import Product
-from app.models.product_variant import ProductVariant
+from app.repositories import inventory as inventory_repo
+from app.schemas.common import PaginatedList
 from app.schemas.inventory import (
     AdminInventoryAdjustmentResponse,
     AdminInventoryItem,
+    AdminInventoryMovementItem,
 )
 
+DEFAULT_LOW_STOCK_THRESHOLD = 5
 
-def list_admin_inventory(session: Session) -> list[AdminInventoryItem]:
-    """Return all product variants with current on_hand and reserved balances."""
-    stmt = (
-        select(ProductVariant, Product, InventoryBalance)
-        .join(Product, ProductVariant.product_id == Product.id)
-        .outerjoin(InventoryBalance, InventoryBalance.variant_id == ProductVariant.id)
-        .order_by(Product.name.asc(), ProductVariant.sort_order.asc(), ProductVariant.id.asc())
-    )
-    rows = session.execute(stmt).all()
-    return [
-        AdminInventoryItem(
-            variant_id=str(variant.id),
-            product_id=str(product.id),
-            product_name=product.name,
-            sku=variant.sku,
-            unit=variant.unit,
-            on_hand=balance.on_hand if balance is not None else 0,
-            reserved=balance.reserved if balance is not None else 0,
+
+def list_admin_inventory(
+    session: Session,
+    *,
+    low_stock_only: bool = False,
+    low_stock_threshold: int = DEFAULT_LOW_STOCK_THRESHOLD,
+    cursor: str | None = None,
+    limit: int = 20,
+) -> PaginatedList[AdminInventoryItem]:
+    """Return paginated product variants with current on_hand, reserved, and available."""
+    if low_stock_threshold < 0:
+        raise ValidationDomainError(
+            "Low-stock threshold must be non-negative.",
+            fields=[{"field": "threshold", "message": "Must be >= 0."}],
         )
-        for variant, product, balance in rows
+
+    rows, next_cursor = inventory_repo.list_admin_inventory(
+        session,
+        low_stock_only=low_stock_only,
+        low_stock_threshold=low_stock_threshold,
+        cursor=cursor,
+        limit=limit,
+    )
+    items = []
+    for variant, product, balance in rows:
+        on_hand = balance.on_hand if balance is not None else 0
+        reserved = balance.reserved if balance is not None else 0
+        items.append(
+            AdminInventoryItem(
+                variant_id=str(variant.id),
+                product_id=str(product.id),
+                product_name=product.name,
+                sku=variant.sku,
+                unit=variant.unit,
+                on_hand=on_hand,
+                reserved=reserved,
+                available=on_hand - reserved,
+            )
+        )
+    return PaginatedList(
+        items=items,
+        next_cursor=next_cursor,
+        has_more=next_cursor is not None,
+    )
+
+
+def list_variant_movements(
+    session: Session,
+    *,
+    variant_id: uuid.UUID,
+    cursor: str | None = None,
+    limit: int = 20,
+) -> PaginatedList[AdminInventoryMovementItem]:
+    """Return paginated append-only movement history for a product variant."""
+    variant = inventory_repo.get_variant(session, variant_id)
+    if variant is None:
+        raise NotFoundError(f"Product variant {variant_id} was not found.")
+
+    rows, next_cursor = inventory_repo.list_variant_movements(
+        session,
+        variant_id=variant_id,
+        cursor=cursor,
+        limit=limit,
+    )
+    items = [
+        AdminInventoryMovementItem(
+            id=str(m.id),
+            variant_id=str(m.variant_id),
+            movement_type=m.movement_type,
+            delta_on_hand=m.delta_on_hand,
+            delta_reserved=m.delta_reserved,
+            resulting_on_hand=m.resulting_on_hand,
+            resulting_reserved=m.resulting_reserved,
+            reason=m.reason,
+            actor_user_id=str(m.actor_user_id) if m.actor_user_id is not None else None,
+            reference_type=m.reference_type,
+            reference_id=str(m.reference_id) if m.reference_id is not None else None,
+            created_at=m.created_at,
+        )
+        for m in rows
     ]
+    return PaginatedList(
+        items=items,
+        next_cursor=next_cursor,
+        has_more=next_cursor is not None,
+    )
 
 
 def adjust_inventory(
@@ -61,15 +129,11 @@ def adjust_inventory(
             fields=[{"field": "reason", "message": "Reason cannot be blank."}],
         )
 
-    variant = session.get(ProductVariant, variant_id)
+    variant = inventory_repo.get_variant(session, variant_id)
     if variant is None:
         raise NotFoundError(f"Product variant {variant_id} was not found.")
 
-    balance = session.scalar(
-        select(InventoryBalance)
-        .where(InventoryBalance.variant_id == variant_id)
-        .with_for_update()
-    )
+    balance = inventory_repo.get_balance_for_update(session, variant_id)
     if balance is None:
         balance = InventoryBalance(variant_id=variant_id, on_hand=0, reserved=0)
         session.add(balance)
@@ -102,4 +166,5 @@ def adjust_inventory(
         variant_id=str(variant_id),
         on_hand=balance.on_hand,
         reserved=balance.reserved,
+        available=balance.on_hand - balance.reserved,
     )

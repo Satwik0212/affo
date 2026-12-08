@@ -1,5 +1,7 @@
 """Admin inventory schemas matching frontend/src/lib/api/admin.ts."""
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -13,6 +15,7 @@ class AdminInventoryItem(BaseModel):
     unit: str
     on_hand: int
     reserved: int
+    available: int = 0
 
 
 class AdminInventoryAdjustmentPayload(BaseModel):
@@ -30,3 +33,21 @@ class AdminInventoryAdjustmentResponse(BaseModel):
     variant_id: str
     on_hand: int
     reserved: int
+    available: int = 0
+
+
+class AdminInventoryMovementItem(BaseModel):
+    """Append-only inventory movement history entry for a product variant."""
+
+    id: str
+    variant_id: str
+    movement_type: str
+    delta_on_hand: int
+    delta_reserved: int
+    resulting_on_hand: int
+    resulting_reserved: int
+    reason: str
+    actor_user_id: str | None = None
+    reference_type: str | None = None
+    reference_id: str | None = None
+    created_at: datetime

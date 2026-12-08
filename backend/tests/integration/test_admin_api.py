@@ -21,7 +21,7 @@ from app.repositories import customers as customers_repo
 from app.repositories import orders as orders_repo
 from app.repositories import reports as reports_repo
 from app.schemas.admin import AdminReportSummary
-from app.schemas.common import Money
+from app.schemas.common import Money, PaginatedList
 from app.schemas.inventory import AdminInventoryAdjustmentResponse, AdminInventoryItem
 from app.schemas.order import OrderDetail, OrderLineItem
 from app.services import inventory as inventory_service
@@ -232,7 +232,11 @@ def test_admin_inventory_orders_customers_and_reports(monkeypatch) -> None:
         items=[],
     )
 
-    monkeypatch.setattr(inventory_service, "list_admin_inventory", lambda _: [inv_item])
+    monkeypatch.setattr(
+        inventory_service,
+        "list_admin_inventory",
+        lambda *_, **__: PaginatedList(items=[inv_item], next_cursor=None, has_more=False),
+    )
     monkeypatch.setattr(
         admin_inv_ep.inventory_service,
         "adjust_inventory",
@@ -269,7 +273,7 @@ def test_admin_inventory_orders_customers_and_reports(monkeypatch) -> None:
     monkeypatch.setattr(reports_repo, "list_orders_for_csv", lambda _: [order_row])
 
     with _client_as(role="admin") as client:
-        assert client.get("/api/v1/admin/inventory").json()[0]["on_hand"] == 20
+        assert client.get("/api/v1/admin/inventory").json()["items"][0]["on_hand"] == 20
         assert (
             client.post(
                 "/api/v1/admin/inventory/adjustments",
