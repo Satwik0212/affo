@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { isDemoMode } from '../../lib/api/config';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
 import type { CatalogueProduct } from '../../lib/api/types';
@@ -22,10 +21,7 @@ import {
   X,
   RotateCcw,
   ChevronRight,
-  ChevronDown,
-  Sparkles,
   Check,
-  Sun,
   ArrowUpDown,
 } from 'lucide-react';
 
@@ -137,10 +133,6 @@ export const ShopPage: React.FC = () => {
 
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
 
-  // Collapsible filter groups inside drawer
-  const [availabilityOpen, setAvailabilityOpen] = useState(true);
-  const [priceOpen, setPriceOpen] = useState(true);
-
   const handleLayoutChange = (newLayout: 'grid' | 'list' | 'compact') => {
     setLayout(newLayout);
     localStorage.setItem(LAYOUT_PREF_KEY, newLayout);
@@ -222,12 +214,13 @@ export const ShopPage: React.FC = () => {
     sortParam,
   ]);
 
-  const activeFilterCount =
-    (queryParam ? 1 : 0) +
-    (categoryParam !== 'all' ? 1 : 0) +
-    (inStockOnlyParam ? 1 : 0) +
-    (onOfferOnlyParam ? 1 : 0) +
-    (maxPriceParam < 1000 ? 1 : 0);
+  const activeFilterCount = demoMode
+    ? (queryParam ? 1 : 0) +
+      (categoryParam !== 'all' ? 1 : 0) +
+      (inStockOnlyParam ? 1 : 0) +
+      (onOfferOnlyParam ? 1 : 0) +
+      (maxPriceParam < 1000 ? 1 : 0)
+    : (queryParam ? 1 : 0) + (categoryParam !== 'all' ? 1 : 0) + (inStockOnlyParam ? 1 : 0);
 
   const hasActiveFilters = activeFilterCount > 0;
   const activeCategoryObj = categories.find((c) => c.id === categoryParam);
@@ -381,19 +374,21 @@ export const ShopPage: React.FC = () => {
               <span>In-stock only</span>
             </button>
 
-            {/* Quick Offers Switch */}
-            <button
-              type="button"
-              onClick={() => updateParam('onOffer', onOfferOnlyParam ? null : 'true')}
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                onOfferOnlyParam
-                  ? 'bg-red/10 border-red text-red font-semibold'
-                  : 'bg-white border-line text-muted hover:text-ink'
-              }`}
-            >
-              {onOfferOnlyParam && <Check className="w-3 h-3 text-red" />}
-              <span>Harvest Offers</span>
-            </button>
+            {/* Quick Offers Switch (demo mode only) */}
+            {demoMode && (
+              <button
+                type="button"
+                onClick={() => updateParam('onOffer', onOfferOnlyParam ? null : 'true')}
+                className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                  onOfferOnlyParam
+                    ? 'bg-red/10 border-red text-red font-semibold'
+                    : 'bg-white border-line text-muted hover:text-ink'
+                }`}
+              >
+                {onOfferOnlyParam && <Check className="w-3 h-3 text-red" />}
+                <span>Harvest Offers</span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
@@ -407,7 +402,7 @@ export const ShopPage: React.FC = () => {
                 <option value="featured">Sort: Featured Harvest</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
-                <option value="offers">Biggest Discount</option>
+                {demoMode && <option value="offers">Biggest Discount</option>}
               </select>
               <ArrowUpDown className="w-3.5 h-3.5 text-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -499,7 +494,7 @@ export const ShopPage: React.FC = () => {
                 </button>
               </span>
             )}
-            {onOfferOnlyParam && (
+            {demoMode && onOfferOnlyParam && (
               <span className="inline-flex items-center gap-1 text-xs bg-cream border border-line px-2.5 py-1 rounded-full text-ink">
                 <span>Special Offers</span>
                 <button
@@ -511,7 +506,7 @@ export const ShopPage: React.FC = () => {
                 </button>
               </span>
             )}
-            {maxPriceParam < 1000 && (
+            {demoMode && maxPriceParam < 1000 && (
               <span className="inline-flex items-center gap-1 text-xs bg-cream border border-line px-2.5 py-1 rounded-full text-ink">
                 <span>Under ₹{maxPriceParam}</span>
                 <button
@@ -712,40 +707,44 @@ export const ShopPage: React.FC = () => {
                 />
                 <span className="font-medium">In-stock produce only</span>
               </label>
-              <label className="flex items-center gap-2.5 cursor-pointer py-1">
-                <input
-                  type="checkbox"
-                  checked={onOfferOnlyParam}
-                  onChange={(e) => updateParam('onOffer', e.target.checked ? 'true' : null)}
-                  className="w-4 h-4 rounded text-forest accent-forest"
-                />
-                <span className="font-medium">Harvest specials &amp; discounts only</span>
-              </label>
+              {demoMode && (
+                <label className="flex items-center gap-2.5 cursor-pointer py-1">
+                  <input
+                    type="checkbox"
+                    checked={onOfferOnlyParam}
+                    onChange={(e) => updateParam('onOffer', e.target.checked ? 'true' : null)}
+                    className="w-4 h-4 rounded text-forest accent-forest"
+                  />
+                  <span className="font-medium">Harvest specials &amp; discounts only</span>
+                </label>
+              )}
             </div>
           </div>
 
-          {/* Group 3: Price Range */}
-          <div className="space-y-3 pt-4 border-t border-line/60">
-            <div className="flex items-center justify-between font-semibold">
-              <span className="uppercase tracking-wider text-muted text-[11px] font-mono">
-                Maximum Price
-              </span>
-              <span className="font-mono text-forest font-bold text-sm">₹{maxPriceParam}</span>
+          {/* Group 3: Price Range (demo mode only) */}
+          {demoMode && (
+            <div className="space-y-3 pt-4 border-t border-line/60">
+              <div className="flex items-center justify-between font-semibold">
+                <span className="uppercase tracking-wider text-muted text-[11px] font-mono">
+                  Maximum Price
+                </span>
+                <span className="font-mono text-forest font-bold text-sm">₹{maxPriceParam}</span>
+              </div>
+              <input
+                type="range"
+                min="30"
+                max="1000"
+                step="20"
+                value={maxPriceParam}
+                onChange={(e) => updateParam('maxPrice', e.target.value)}
+                className="w-full accent-forest cursor-pointer"
+              />
+              <div className="flex justify-between text-[11px] text-muted font-mono">
+                <span>₹30</span>
+                <span>₹1,000</span>
+              </div>
             </div>
-            <input
-              type="range"
-              min="30"
-              max="1000"
-              step="20"
-              value={maxPriceParam}
-              onChange={(e) => updateParam('maxPrice', e.target.value)}
-              className="w-full accent-forest cursor-pointer"
-            />
-            <div className="flex justify-between text-[11px] text-muted font-mono">
-              <span>₹30</span>
-              <span>₹1,000</span>
-            </div>
-          </div>
+          )}
 
           {/* Actions */}
           <div className="pt-6 border-t border-line/80 flex items-center gap-3">
