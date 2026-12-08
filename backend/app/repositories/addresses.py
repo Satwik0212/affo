@@ -2,10 +2,17 @@
 
 import uuid
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models.address import Address
+from app.models.checkout_quote import CheckoutQuote
+from app.models.user import User
+
+
+def lock_user_for_addresses(session: Session, user_id: uuid.UUID) -> None:
+    """Serialize address mutations for a user via a row lock on users."""
+    session.execute(select(User.id).where(User.id == user_id).with_for_update())
 
 
 def list_user_addresses(session: Session, user_id: uuid.UUID) -> list[Address]:
@@ -54,6 +61,21 @@ def add_address(session: Session, address: Address) -> Address:
 
 
 def delete_address(session: Session, address: Address) -> None:
-    """Delete an address row and flush."""
+    """Delete an address row (clearing referencing checkout quotes) and flush."""
+    session.execute(delete(CheckoutQuote).where(CheckoutQuote.address_id == address.id))
     session.delete(address)
     session.flush()
+
+
+def get_next_fallback_default_address(
+    session: Session,
+    user_id: uuid.UUID,
+) -> Address | None:
+    """Return the deterministic fallback address to promote after deleting default."""
+    stmt = (
+        select(Address)
+        .where(Address.user_id == user_id)
+        .order_by(Address.created_at.asc(), Address.id.asc())
+        .limit(1)
+    )
+    return session.scalar(stmt)

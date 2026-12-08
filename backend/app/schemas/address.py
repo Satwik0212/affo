@@ -1,6 +1,6 @@
 """Saved address CRUD schemas matching frontend AddressDto."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class AddressDto(BaseModel):
@@ -29,6 +29,14 @@ class CreateAddressPayload(BaseModel):
     delivery_note: str | None = Field(default=None, max_length=500)
     is_default: bool = False
 
+    @field_validator("recipient_name", "phone", "line1", "locality", "city")
+    @classmethod
+    def _reject_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Field cannot be blank.")
+        return stripped
+
 
 class UpdateAddressPayload(BaseModel):
     """Partial update saved address request body."""
@@ -41,3 +49,13 @@ class UpdateAddressPayload(BaseModel):
     pincode: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
     delivery_note: str | None = Field(default=None, max_length=500)
     is_default: bool | None = None
+
+    @field_validator("recipient_name", "phone", "line1", "locality", "city")
+    @classmethod
+    def _reject_blank_optional(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Field cannot be blank.")
+        return stripped
