@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { businessInfo } from '../../config/business';
-import { Lock, Mail, Phone, MapPin } from 'lucide-react';
+import { formatMailtoHref, formatTelHref, formatWhatsAppHref } from '../../lib/contact';
+import { Lock, Mail, Phone, MapPin, MessageSquare } from 'lucide-react';
 
 export const StoreFooter: React.FC = () => {
   return (
@@ -109,12 +110,35 @@ export const StoreFooter: React.FC = () => {
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="w-3.5 h-3.5 text-lime/80 shrink-0" />
-                <span className="text-white/60">{businessInfo.supportEmail}</span>
+                <a
+                  href={formatMailtoHref(businessInfo.supportEmail) ?? undefined}
+                  className="text-white/60 hover:text-white transition-colors"
+                >
+                  {businessInfo.supportEmail}
+                </a>
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-lime/80 shrink-0" />
-                <span className="text-white/60">{businessInfo.supportPhone}</span>
+                <a
+                  href={formatTelHref(businessInfo.supportPhone) ?? undefined}
+                  className="text-white/60 hover:text-white transition-colors"
+                >
+                  {businessInfo.supportPhone}
+                </a>
               </div>
+              {formatWhatsAppHref(businessInfo.whatsappNumber) && (
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="w-3.5 h-3.5 text-lime/80 shrink-0" />
+                  <a
+                    href={formatWhatsAppHref(businessInfo.whatsappNumber) ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-white/60 hover:text-white transition-colors"
+                  >
+                    WhatsApp Support
+                  </a>
+                </div>
+              )}
               <div className="pt-1 text-[11px] text-white/40 font-mono">
                 FSSAI Lic. {businessInfo.fssaiNumber.split(' ')[0]}
               </div>
