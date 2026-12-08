@@ -372,6 +372,15 @@ def transition_order_status(
         raise InvalidStateTransitionError(
             f"Cannot transition order from {previous_status!r} to {to_status!r}."
         )
+    if (
+        to_status == "delivered"
+        and order.payment_method == "cod"
+        and order.payment_status != "captured"
+    ):
+        raise InvalidStateTransitionError(
+            "COD orders cannot be marked delivered while payment_status is "
+            f"{order.payment_status!r}; capture COD payment first."
+        )
 
     if to_status == "cancelled":
         if clean_reason is None:
