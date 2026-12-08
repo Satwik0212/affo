@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.errors import ConflictError
 from app.models import (
     Cart,
     CartItem,
@@ -23,6 +24,7 @@ from app.models import (
     ProductVariant,
     User,
 )
+from app.services import inventory as inventory_service
 from tests.test_migrations import _make_alembic_config, assert_distinct_test_database_target
 
 
@@ -421,5 +423,59 @@ def test_concurrent_cart_creation_on_conflict_read_committed(
                 select(func.count()).select_from(Cart).where(Cart.user_id == user_id)
             )
             assert cart_count == 1
+    finally:
+        scope.cleanup()
+
+
+def test_concurrent_admin_inventory_adjustments_serialize_with_for_update(
+    pg_concurrency_engine: Engine,
+) -> None:
+    scope = _CommittedScope(pg_concurrency_engine)
+    try:
+        admin_id = scope.create_user(role="admin")
+        variant_id = scope.create_variant_with_balance(on_hand=10, reserved=2)
+        worker_count = 6
+        barrier = threading.Barrier(worker_count)
+
+        def worker(idx: int) -> str:
+            with pg_concurrency_engine.connect().execution_options(
+                isolation_level="READ COMMITTED"
+            ) as conn:
+                with Session(bind=conn) as session:
+                    barrier.wait(timeout=15)
+                    try:
+                        inventory_service.adjust_inventory(
+                            session,
+                            variant_id=variant_id,
+                            delta=-3,
+                            reason=f"Concurrent deduction {idx}",
+                            actor_user_id=admin_id,
+                        )
+                        session.commit()
+                        return "ok"
+                    except ConflictError:
+                        session.rollback()
+                        return "conflict"
+
+        with ThreadPoolExecutor(max_workers=worker_count) as executor:
+            outcomes = list(executor.map(worker, range(worker_count)))
+
+        counts = Counter(outcomes)
+        # Available is 10 - 2 = 8, so at most 2 deductions of -3 can succeed (10 -> 7 -> 4 >= 2).
+        assert counts["ok"] == 2
+        assert counts["conflict"] == 4
+
+        with Session(pg_concurrency_engine) as session:
+            balance = session.scalar(
+                select(InventoryBalance).where(InventoryBalance.variant_id == variant_id)
+            )
+            assert balance is not None
+            assert balance.on_hand == 4
+            assert balance.reserved == 2
+
+            movements = session.scalars(
+                select(InventoryMovement).where(InventoryMovement.variant_id == variant_id)
+            ).all()
+            assert len(movements) == 2
     finally:
         scope.cleanup()
