@@ -5,10 +5,10 @@
 - **Document:** `docs/Current Feature Status.md` (uncommitted documentation-only audit)
 - **Repository:** `d:\annapurna` (`Satwik0212/affo`)
 - **Active Branch:** `main` (`## main...origin/main`, GitHub branch protection: `protected=False`)
-- **Verified HEAD Commit SHA:** `a02a5225321f31491c51da3c7a32a3dcd6160db1` (`Merge pull request #24 from Satwik0212/docs/update-satwik-prompts`; `66` commits on `main`)
-- **Merged Pull Requests Verified in Git History:** `#1`–`#24` (`#1` `6f34108` through `#24` `a02a522`)
-- **Alembic Migration Head:** `0005_checkout_orders_payments_schema` (`backend/migrations/versions/20261205_0005_checkout_orders_payments_schema.py`, linear chain `0001` -> `0005`)
-- **Audit Date:** `2026-12-07` (`2026-12-07T12:30Z` / `2026-12-07 18:00 IST`)
+- **Verified HEAD Commit SHA:** `ef913ab` (`Merge pull request #35 from Satwik0212/feat/backend-security-operations`)
+- **Merged Pull Requests Verified in Git History:** `#1`–`#37` (`#1` `6f34108` through `#35` `ef913ab` merged on top of `#37` `c1f76cc`)
+- **Alembic Migration Head:** `0006_engagement_ops_schema` (`backend/migrations/versions/20261207_0006_engagement_ops_schema.py`, linear chain `0001` -> `0006`)
+- **Audit Date:** `2026-12-08` (`2026-12-08 16:46 IST`)
 - **Feature Source Document:** `docs/features_implementation.md`
 - **Confirmed Feature Count:** **`42` features (`F01`–`F42`)** — explicitly confirming `42` (NOT `40`; any prior or informal references to "40 features" are incorrect, as `docs/features_implementation.md` specifies `F01`–`F42` across Groups A–G)
 - **Audit Integrity Mode:** Direct codebase inspection across `frontend/**`, `backend/**`, `infra/**`, `.github/**`, migrations, and tests (`333` non-cache repository files, including `54` zero-byte files in `backend/` and `51` binary media assets in `frontend/public/`), read-only local test/build verification, and read-only GitHub REST API CI verification. Zero repository files were modified, deleted, or committed; `backend/.env` was never read.
@@ -37,6 +37,14 @@
 ---
 
 ## 2. Executive Count Summary Table
+
+> **Progress Delta (`a02a522` → `ef913ab`, PRs #25–#37 & #35):**
+> - **PR #26 (`fix/backend-hardening-pass-1`):** `POST /orders` returns `201`, COD-only `payment_method`, idempotency replay status & full request hash, cart max `99` & `50`-line limit, PostgreSQL `ON CONFLICT` `get_or_create_cart`, `IntegrityError` `409` envelope (`F11`, `F15`, `F26`, `F39`).
+> - **PR #29 (`feat/admin-product-api-and-order-contracts`):** Added `GET /api/v1/admin/products` and `GET /api/v1/admin/products/{product_id}`, plus `OrderDetail` `subtotal`, `discount`, `delivery_fee`, `tax`, `wallet_applied`, `amount_due`, `address_snapshot`, and `status_events` (`F15`, `F16`, `F17`, `F19`).
+> - **PR #33 (`feat/engagement-ops-schema`):** Landed Alembic `0006_engagement_ops_schema` (`coupons`, `wallets`, `wallet_transactions`, `referrals`, `reviews`, `notifications`, `audit_events`) — DB schema ready for `F06`, `F24`, `F28`, `F29`, `F30`, `F31` (HTTP routes still pending).
+> - **PR #34 & PR #37 (`feat/backend-live-http-tests`, `fix/live-tests-csrf-origin`):** Added live HTTP integration tests (`test_live_http_api.py`) with CSRF origin (`F42`).
+> - **PR #35 (`feat/backend-security-operations`):** Wired production config fail-closed validation & docs disabling, `SecurityHeadersMiddleware`, CSRF Origin/Referer validation, secure cookie set/delete helpers, sliding-window rate limiting (`login`, `register`, `checkout_quote`, `orders`, `contact`), PII/secret-redacted logging, `GET /health/ready` PostgreSQL readiness check, idempotent `scripts/create_owner.py`, `workers/reservation_expiry.py` worker, and security/operations unit + DB-backed tests (`F38`, `F39`, `F41`, `F42`).
+> - **PR #36 (`feat/frontend-pass-4-admin-products-orders`):** Wired frontend admin product reads and aligned order details (`F16`, `F17`, `F19`).
 
 | Status | Count | Feature IDs |
 | --- | ---: | --- |
