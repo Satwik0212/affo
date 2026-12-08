@@ -57,6 +57,46 @@ class AdminCustomerSummary(BaseModel):
     created_at: datetime
 
 
+class AdminDeletionRequestSummary(BaseModel):
+    """Safe deletion request summary for customer administration."""
+
+    id: str
+    status: str
+    submitted_at: datetime
+    resolved_at: datetime | None = None
+
+
+class AdminCustomerDetail(BaseModel):
+    """Detailed customer DTO with intentional safe fields only (never secrets)."""
+
+    id: str
+    name: str
+    phone: str
+    email: str | None = None
+    status: str
+    phone_verified_at: datetime | None = None
+    email_verified_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+    order_count: int
+    deletion_requests: list[AdminDeletionRequestSummary]
+
+
+class AdminCustomerStatusPayload(BaseModel):
+    """Admin customer status transition payload (active <-> suspended)."""
+
+    status: Literal["active", "suspended"]
+    reason: str = Field(min_length=1, max_length=500)
+    expected_updated_at: datetime | None = None
+
+
+class AdminDeletionRequestResolvePayload(BaseModel):
+    """Admin deletion request resolution payload (approve or reject)."""
+
+    action: Literal["approve", "reject"]
+    reason: str | None = Field(default=None, max_length=500)
+
+
 class AdminReportSummary(BaseModel):
     """Admin dashboard summary KPIs.
 
