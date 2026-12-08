@@ -25,7 +25,7 @@ def get_current_user(
 def require_admin(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> User:
-    """Ensure the authenticated user has the admin role."""
-    if current_user.role != "admin":
+    """Ensure the authenticated user is active and has the admin role."""
+    if current_user.status != "active" or current_user.role != "admin":
         raise AuthorizationError("Admin access required.")
     return current_user

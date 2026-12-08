@@ -1,15 +1,20 @@
 """Integration contract tests for admin endpoints and RBAC enforcement."""
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+import pytest
+from alembic import command
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, require_admin
 from app.api.v1.endpoints import admin_inventory as admin_inv_ep
 from app.api.v1.endpoints import admin_orders as admin_ord_ep
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.main import create_app
 from app.repositories import customers as customers_repo
@@ -20,6 +25,8 @@ from app.schemas.common import Money
 from app.schemas.inventory import AdminInventoryAdjustmentResponse, AdminInventoryItem
 from app.schemas.order import OrderDetail, OrderLineItem
 from app.services import inventory as inventory_service
+from scripts.create_owner import ensure_owner_user
+from tests.test_migrations import _make_alembic_config, assert_distinct_test_database_target
 
 
 class _FakeSyncSession:
@@ -290,3 +297,115 @@ def test_admin_inventory_orders_customers_and_reports(monkeypatch) -> None:
         assert csv_res.status_code == 200
         assert "text/csv" in csv_res.headers["content-type"]
         assert "AFFO-1001" in csv_res.text
+
+
+@pytest.fixture(scope="module")
+def _live_pg_engine() -> Generator[Engine, None, None]:
+    get_settings.cache_clear()
+    settings = get_settings()
+    test_db_url = settings.test_database_url
+    if not test_db_url:
+        pytest.skip("TEST_DATABASE_URL is not configured; skipping live PostgreSQL admin auth tests.")
+
+    assert_distinct_test_database_target(test_db_url, settings.database_url)
+    cfg = _make_alembic_config(db_url=test_db_url)
+    command.upgrade(cfg, "head")
+
+    engine = create_engine(test_db_url)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture()
+def _live_db_session(_live_pg_engine: Engine) -> Generator[Session, None, None]:
+    with _live_pg_engine.connect() as connection:
+        outer_tx = connection.begin()
+        session = Session(bind=connection, join_transaction_mode="create_savepoint")
+        try:
+            yield session
+        finally:
+            session.close()
+            outer_tx.rollback()
+
+
+def test_live_owner_provisioning_admin_login_and_rbac(_live_db_session: Session) -> None:
+    owner_phone = f"+9199{uuid.uuid4().int % 100_000_000:08d}"
+    owner_email = f"owner-{uuid.uuid4().hex[:8]}@example.com"
+    owner_password = f"OwnerPass-{uuid.uuid4().hex[:8]}"
+
+    owner, created = ensure_owner_user(
+        _live_db_session,
+        name="Farm Owner",
+        phone=owner_phone,
+        email=owner_email,
+        password=owner_password,
+    )
+    assert created is True
+    assert owner.role == "admin"
+    assert owner.status == "active"
+
+    # Re-running ensure_owner_user is idempotent.
+    owner_again, created_again = ensure_owner_user(
+        _live_db_session,
+        name="Farm Owner",
+        phone=owner_phone,
+        email=owner_email,
+        password=owner_password,
+    )
+    assert created_again is False
+    assert owner_again.id == owner.id
+
+    app = create_app()
+
+    def override_get_db() -> Iterator[Session]:
+        yield _live_db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    with TestClient(app) as client:
+        # 1. Unauthenticated access to protected admin routes returns 401.
+        unauth_res = client.get("/api/v1/admin/reports/summary")
+        assert unauth_res.status_code == 401
+        assert unauth_res.json()["error"]["code"] == "unauthorized"
+
+        # 2. Public registration creates a customer, never an admin, and gets 403 on admin routes.
+        cust_phone = f"+9198{uuid.uuid4().int % 100_000_000:08d}"
+        reg_res = client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": "Customer User",
+                "phone": cust_phone,
+                "password": "CustomerPassword123",
+            },
+        )
+        assert reg_res.status_code == 201
+        assert reg_res.json()["role"] == "customer"
+
+        cust_admin_res = client.get("/api/v1/admin/orders")
+        assert cust_admin_res.status_code == 403
+        assert cust_admin_res.json()["error"]["code"] == "forbidden"
+
+        # 3. Admin login sets HttpOnly cookie, returns role="admin", and unlocks admin routes.
+        login_res = client.post(
+            "/api/v1/auth/login",
+            json={"identifier": owner_email, "password": owner_password},
+        )
+        assert login_res.status_code == 200
+        assert login_res.json()["role"] == "admin"
+        assert "HttpOnly" in login_res.headers.get("set-cookie", "")
+
+        summary_res = client.get("/api/v1/admin/reports/summary")
+        assert summary_res.status_code == 200
+
+        orders_res = client.get("/api/v1/admin/orders")
+        assert orders_res.status_code == 200
+
+        # 4. Logout revokes the admin session and restores 401 on admin routes.
+        logout_res = client.post(
+            "/api/v1/auth/logout",
+            headers={"Origin": "http://localhost:5173"},
+        )
+        assert logout_res.status_code == 204
+        assert client.get("/api/v1/admin/reports/summary").status_code == 401
