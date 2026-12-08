@@ -42,7 +42,7 @@ def get_user_order_by_id(
     stmt = (
         select(Order)
         .where(Order.id == order_id, Order.user_id == user_id)
-        .options(selectinload(Order.items))
+        .options(selectinload(Order.items), selectinload(Order.status_events))
     )
     return session.scalar(stmt)
 

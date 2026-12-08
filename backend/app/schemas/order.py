@@ -30,6 +30,8 @@ class OrderLineItem(BaseModel):
 
     variant_id: str
     name: str
+    unit: str | None = None
+    sku: str | None = None
     quantity: int
     unit_price: Money
     line_total: Money
@@ -60,6 +62,7 @@ class OrderDetail(OrderSummary):
     """Detailed order DTO including line items, totals, address snapshot, and status events."""
 
     items: list[OrderLineItem]
+    payment_method: str | None = None
     subtotal: Money | None = None
     discount: Money | None = None
     delivery_fee: Money | None = None
