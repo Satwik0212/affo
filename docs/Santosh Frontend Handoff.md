@@ -298,3 +298,40 @@ This document records backend feature contracts merged to `main` for frontend in
   - `frontend/src/pages/admin/AdminCustomersPage.tsx`
 - **Frontend Acceptance Criteria**:
   - Admin customers page supports search, status filtering, cursor pagination, customer detail drawer/view with `order_count` & deletion requests, status toggling with `reason` + `expected_updated_at` (`409` conflict handling), and deletion request resolution.
+
+---
+
+## F17 — Customer Order List, Detail, Status Timeline & Cancellation
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/63 (`28101f85f719e8c4da40423beb34486b83c1ee08`)
+- **Merge Commit SHA**: `fa07e70d6be28bb0e5206775169ca48b757c79aa`
+- **API Contracts**:
+  - `GET /api/v1/orders` (`cursor`, `limit`) — keyset pagination `(created_at DESC, id DESC)` returning customer's own orders (`422` on malformed cursor).
+  - `GET /api/v1/orders/{order_id}` — enforces `order.user_id == current_user.id` (`404` otherwise); returns sorted `status_events` `(created_at, id)`, totals, `address_snapshot`, `payment_method`, and `cancellation_reason`.
+  - `POST /api/v1/orders/{order_id}/cancel` (`{ reason? }`) — rejects blank `reason` (`422`), enforces cancellation cutoff & ownership, releases/restocks inventory atomically, and does not fabricate gateway refunds for captured online payments.
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/orders.ts`
+  - `frontend/src/pages/store/OrdersPage.tsx`
+  - `frontend/src/pages/store/OrderDetailPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Order history uses keyset cursor pagination, order detail renders sorted `status_events` and `cancellation_reason`, and cancel modal/form handles `422`/`409` errors cleanly.
+
+---
+
+## F24 — Audit Log and Internal Admin Notifications
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/62 (`851a9f911ecb9f6384d0acf8909c06289b176d17`)
+- **Merge Commit SHA**: `d864f08ea97155f94e43e25c79fb79170643356a`
+- **API Endpoints** (all protected by `require_admin` — `401`/`403` for non-admins):
+  - `GET /api/v1/admin/audit-events` (`actor_user_id`, `action`, `entity_type`, `entity_id`, `start_date`, `end_date`, `cursor`, `limit=1..100`) — paginated, sanitized audit events (secrets/tokens/PII redacted).
+  - `GET /api/v1/admin/audit-events/{event_id}` — single audit event detail.
+  - `GET /api/v1/admin/notifications` (`is_read`, `channel=in_app|email|sms|whatsapp`, `cursor`, `limit=1..100`) — returns `items`, `unread_count`, `next_cursor`, `has_more`.
+  - `POST /api/v1/admin/notifications` (`{ target_user_id?, channel, title, body }`) — validates `target_user_id` is an active admin (`404` otherwise).
+  - `POST /api/v1/admin/notifications/{notification_id}/read` — idempotent mark-as-read.
+  - `POST /api/v1/admin/notifications/read-all` — bulk mark-as-read for authenticated admin.
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/admin.ts`
+  - `frontend/src/components/admin/AdminTopbar.tsx`
+  - `frontend/src/pages/admin/AdminAuditPage.tsx` (or admin audit/notifications views)
+- **Frontend Acceptance Criteria**:
+  - Admin notifications bell/feed shows live `unread_count`, supports mark-read & read-all, and admin audit log view filters/paginates sanitized `AuditEvent` records.
