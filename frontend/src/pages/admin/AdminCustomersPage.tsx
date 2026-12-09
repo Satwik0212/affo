@@ -1,23 +1,46 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
-import { adminApi, type AdminCustomerSummary } from '../../lib/api/admin';
+import {
+  adminApi,
+  type AdminCustomerDetail,
+  type AdminCustomerStatusFilter,
+  type AdminCustomerSummary,
+} from '../../lib/api/admin';
+import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { Customer } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Drawer } from '../../components/ui/Drawer';
-import { formatCurrency, formatDate } from '../../lib/utils';
-import { Search, MapPin, ShoppingBag } from 'lucide-react';
+import { useToast } from '../../components/ui/Toast';
+import { formatCurrency, formatDate, formatDateTime } from '../../lib/utils';
+import { AlertCircle, Search, MapPin, ShoppingBag } from 'lucide-react';
 
 export const AdminCustomersPage: React.FC = () => {
   const demoMode = isDemoMode();
+  const navigate = useNavigate();
   const { customers, orders } = useAppStore();
+  const toast = useToast();
 
   const [apiCustomers, setApiCustomers] = useState<AdminCustomerSummary[]>([]);
+  const [apiSearchQuery, setApiSearchQuery] = useState('');
+  const [apiStatusFilter, setApiStatusFilter] = useState<AdminCustomerStatusFilter | 'all'>('all');
+  const [apiNextCursor, setApiNextCursor] = useState<string | null>(null);
+  const [apiLoadingMore, setApiLoadingMore] = useState(false);
   const [apiLoading, setApiLoading] = useState(!demoMode);
   const [apiError, setApiError] = useState<string | null>(null);
   const [apiRetryTick, setApiRetryTick] = useState(0);
+
+  const [selectedApiDetail, setSelectedApiDetail] = useState<AdminCustomerDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [statusReason, setStatusReason] = useState('');
+  const [statusSubmitting, setStatusSubmitting] = useState(false);
+  const [statusActionError, setStatusActionError] = useState<string | null>(null);
+  const [deletionReason, setDeletionReason] = useState('');
+  const [resolvingRequestId, setResolvingRequestId] = useState<string | null>(null);
 
   useEffect(() => {
     if (demoMode) return;
@@ -26,10 +49,23 @@ export const AdminCustomersPage: React.FC = () => {
       setApiLoading(true);
       setApiError(null);
       try {
-        const res = await adminApi.getCustomers();
-        if (!cancelled) setApiCustomers(res.items);
+        const res = await adminApi.getCustomers({
+          query: apiSearchQuery,
+          status: apiStatusFilter,
+          limit: 20,
+        });
+        if (!cancelled) {
+          setApiCustomers(res.items);
+          setApiNextCursor(res.next_cursor ?? null);
+        }
       } catch (err) {
-        if (!cancelled) setApiError(err instanceof Error ? err.message : 'Failed to load customers');
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            navigate('/admin/login', { replace: true });
+            return;
+          }
+          setApiError(err instanceof Error ? err.message : 'Failed to load customers');
+        }
       } finally {
         if (!cancelled) setApiLoading(false);
       }
@@ -38,7 +74,119 @@ export const AdminCustomersPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [demoMode, apiRetryTick]);
+  }, [demoMode, apiSearchQuery, apiStatusFilter, apiRetryTick]);
+
+  const handleLoadMoreApiCustomers = async () => {
+    if (!apiNextCursor || apiLoadingMore) return;
+    setApiLoadingMore(true);
+    try {
+      const res = await adminApi.getCustomers({
+        query: apiSearchQuery,
+        status: apiStatusFilter,
+        cursor: apiNextCursor,
+        limit: 20,
+      });
+      setApiCustomers((prev) => [...prev, ...res.items]);
+      setApiNextCursor(res.next_cursor ?? null);
+    } catch (err) {
+      toast.error('Failed to load more customers', err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setApiLoadingMore(false);
+    }
+  };
+
+  const openApiCustomerDetail = async (customerId: string) => {
+    setDetailLoading(true);
+    setDetailError(null);
+    setStatusActionError(null);
+    setStatusReason('');
+    setDeletionReason('');
+    try {
+      const detail = await adminApi.getCustomerDetail(customerId);
+      setSelectedApiDetail(detail);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+      setDetailError(err instanceof Error ? err.message : 'Failed to load customer details');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleToggleCustomerStatus = async () => {
+    if (!selectedApiDetail) return;
+    const trimmedReason = statusReason.trim();
+    if (!trimmedReason) {
+      setStatusActionError('A reason is required to update customer status.');
+      return;
+    }
+    const targetStatus = selectedApiDetail.status === 'active' ? 'suspended' : 'active';
+    setStatusSubmitting(true);
+    setStatusActionError(null);
+    try {
+      const updated = await adminApi.updateCustomerStatus(selectedApiDetail.id, {
+        status: targetStatus,
+        reason: trimmedReason,
+        expected_updated_at: selectedApiDetail.updated_at,
+      });
+      setSelectedApiDetail(updated);
+      setApiCustomers((prev) =>
+        prev.map((c) => (c.id === updated.id ? { ...c, status: updated.status } : c))
+      );
+      setStatusReason('');
+      toast.success('Customer status updated', `${updated.name} is now ${updated.status}.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to update customer status';
+      setStatusActionError(msg);
+      if (err instanceof ApiClientError && err.status === 409) {
+        // Reload fresh detail after optimistic concurrency conflict
+        try {
+          const fresh = await adminApi.getCustomerDetail(selectedApiDetail.id);
+          setSelectedApiDetail(fresh);
+          setApiCustomers((prev) =>
+            prev.map((c) => (c.id === fresh.id ? { ...c, status: fresh.status } : c))
+          );
+        } catch {
+          // Keep conflict error message visible
+        }
+      }
+    } finally {
+      setStatusSubmitting(false);
+    }
+  };
+
+  const handleResolveDeletion = async (requestId: string, action: 'approve' | 'reject') => {
+    if (!selectedApiDetail) return;
+    setResolvingRequestId(requestId);
+    setStatusActionError(null);
+    try {
+      const updated = await adminApi.resolveCustomerDeletionRequest(
+        selectedApiDetail.id,
+        requestId,
+        {
+          action,
+          ...(deletionReason.trim() ? { reason: deletionReason.trim() } : {}),
+        }
+      );
+      setSelectedApiDetail(updated);
+      setApiCustomers((prev) =>
+        prev.map((c) => (c.id === updated.id ? { ...c, status: updated.status } : c))
+      );
+      setDeletionReason('');
+      toast.success(
+        action === 'approve' ? 'Deletion approved' : 'Deletion rejected',
+        `Updated request for ${updated.name}.`
+      );
+    } catch (err) {
+      setStatusActionError(
+        err instanceof Error ? err.message : 'Failed to resolve deletion request'
+      );
+    } finally {
+      setResolvingRequestId(null);
+    }
+  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -68,22 +216,225 @@ export const AdminCustomersPage: React.FC = () => {
   }, [customers, searchQuery]);
 
   if (!demoMode) {
-    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
-    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
     return (
       <div className="space-y-6 pb-20">
-        <h2 className="font-heading text-2xl font-normal text-ink">Customer Directory ({apiCustomers.length})</h2>
-        <div className="bg-white rounded-card border border-line divide-y divide-line">
-          {apiCustomers.map((c) => (
-            <div key={c.id} className="p-4 flex items-center justify-between text-xs">
-              <div>
-                <p className="font-medium text-ink text-sm">{c.name}</p>
-                <p className="text-muted">{c.phone} {c.email ? `• ${c.email}` : ''}</p>
-              </div>
-              <span className="font-mono text-muted">{c.status}</span>
-            </div>
-          ))}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
+          <div>
+            <h2 className="font-heading text-2xl font-normal text-ink">
+              Customer Directory ({apiCustomers.length})
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              Search customers, inspect order counts, toggle status, or resolve deletion requests.
+            </p>
+          </div>
         </div>
+
+        <div className="bg-white rounded-card border border-line p-4 flex flex-wrap items-center gap-3 justify-between">
+          <div className="relative max-w-sm w-full">
+            <Search className="w-3.5 h-3.5 text-muted absolute left-3.5 top-3 pointer-events-none" />
+            <input
+              type="text"
+              aria-label="Search customers"
+              value={apiSearchQuery}
+              onChange={(e) => setApiSearchQuery(e.target.value)}
+              placeholder="Search name, phone, or email..."
+              className="w-full bg-cream/50 border border-line rounded-[10px] pl-9 pr-3 py-1.5 text-xs text-ink focus:outline-none focus:border-forest"
+            />
+          </div>
+          <select
+            aria-label="Filter by customer status"
+            value={apiStatusFilter}
+            onChange={(e) =>
+              setApiStatusFilter(e.target.value as AdminCustomerStatusFilter | 'all')
+            }
+            className="bg-white border border-line rounded-[10px] px-3 py-1.5 text-xs text-ink"
+          >
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+            <option value="pending_deletion">Pending deletion</option>
+            <option value="deleted">Deleted</option>
+          </select>
+        </div>
+
+        {apiLoading ? (
+          <Skeleton className="h-72 w-full rounded-card" />
+        ) : apiError ? (
+          <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />
+        ) : apiCustomers.length === 0 ? (
+          <div className="bg-white rounded-card border border-line p-8 text-center text-xs text-muted">
+            No matching customers found.
+          </div>
+        ) : (
+          <>
+            <div className="bg-white rounded-card border border-line divide-y divide-line">
+              {apiCustomers.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => openApiCustomerDetail(c.id)}
+                  className="w-full text-left p-4 flex items-center justify-between text-xs hover:bg-cream/50 transition-colors"
+                >
+                  <div>
+                    <p className="font-medium text-ink text-sm">{c.name}</p>
+                    <p className="text-muted">
+                      {c.phone} {c.email ? `• ${c.email}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-muted capitalize">{c.status}</span>
+                    <span className="text-forest font-medium">View</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+            {apiNextCursor && (
+              <div className="flex justify-center">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleLoadMoreApiCustomers}
+                  isLoading={apiLoadingMore}
+                >
+                  Load more customers
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+
+        <Drawer
+          isOpen={Boolean(selectedApiDetail) || detailLoading || Boolean(detailError)}
+          onClose={() => {
+            setSelectedApiDetail(null);
+            setDetailError(null);
+            setStatusActionError(null);
+          }}
+          title={selectedApiDetail ? selectedApiDetail.name : 'Customer Details'}
+          subtitle={selectedApiDetail ? `Status: ${selectedApiDetail.status}` : undefined}
+        >
+          {detailLoading ? (
+            <Skeleton className="h-48 w-full rounded-card" />
+          ) : detailError ? (
+            <ErrorState message={detailError} />
+          ) : selectedApiDetail ? (
+            <div className="space-y-6 text-xs">
+              <div className="bg-cream/50 rounded-xl border border-line p-4 space-y-1.5">
+                <p>
+                  <span className="text-muted">Phone:</span>{' '}
+                  <span className="font-medium text-ink">{selectedApiDetail.phone}</span>
+                </p>
+                {selectedApiDetail.email && (
+                  <p>
+                    <span className="text-muted">Email:</span>{' '}
+                    <span className="font-medium text-ink">{selectedApiDetail.email}</span>
+                  </p>
+                )}
+                <p>
+                  <span className="text-muted">Orders placed:</span>{' '}
+                  <span className="font-semibold text-ink">{selectedApiDetail.order_count}</span>
+                </p>
+                <p>
+                  <span className="text-muted">Joined:</span>{' '}
+                  <span>{formatDateTime(selectedApiDetail.created_at)}</span>
+                </p>
+              </div>
+
+              {statusActionError && (
+                <div
+                  role="alert"
+                  className="bg-red-50 border border-red-200 rounded-[8px] px-3 py-2 text-red-700 flex items-center gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{statusActionError}</span>
+                </div>
+              )}
+
+              {(selectedApiDetail.status === 'active' ||
+                selectedApiDetail.status === 'suspended') && (
+                <div className="border border-line rounded-xl p-4 space-y-3">
+                  <h3 className="font-medium text-ink text-sm">Account Status Control</h3>
+                  <div>
+                    <label htmlFor="customer-status-reason" className="block text-[11px] text-muted mb-1">
+                      Reason (required)
+                    </label>
+                    <input
+                      id="customer-status-reason"
+                      type="text"
+                      value={statusReason}
+                      onChange={(e) => setStatusReason(e.target.value)}
+                      placeholder="Explain status change..."
+                      className="w-full px-3 py-1.5 rounded-[8px] border border-line text-xs text-ink"
+                    />
+                  </div>
+                  <Button
+                    variant={selectedApiDetail.status === 'active' ? 'outline' : 'primary'}
+                    size="sm"
+                    onClick={handleToggleCustomerStatus}
+                    isLoading={statusSubmitting}
+                  >
+                    {selectedApiDetail.status === 'active'
+                      ? 'Suspend Customer'
+                      : 'Reactivate Customer'}
+                  </Button>
+                </div>
+              )}
+
+              <div className="border border-line rounded-xl p-4 space-y-3">
+                <h3 className="font-medium text-ink text-sm">
+                  Deletion Requests ({selectedApiDetail.deletion_requests.length})
+                </h3>
+                {selectedApiDetail.deletion_requests.length === 0 ? (
+                  <p className="text-muted">No deletion requests submitted.</p>
+                ) : (
+                  <div className="space-y-3">
+                    <div>
+                      <label htmlFor="deletion-resolve-reason" className="block text-[11px] text-muted mb-1">
+                        Resolution note (optional)
+                      </label>
+                      <input
+                        id="deletion-resolve-reason"
+                        type="text"
+                        value={deletionReason}
+                        onChange={(e) => setDeletionReason(e.target.value)}
+                        placeholder="Optional resolution note..."
+                        className="w-full px-3 py-1.5 rounded-[8px] border border-line text-xs text-ink"
+                      />
+                    </div>
+                    {selectedApiDetail.deletion_requests.map((req) => (
+                      <div key={req.id} className="p-3 rounded-lg bg-cream/40 border border-line space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono capitalize text-ink">{req.status}</span>
+                          <span className="text-muted">{formatDateTime(req.submitted_at)}</span>
+                        </div>
+                        {req.status === 'pending' && (
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={resolvingRequestId === req.id}
+                              onClick={() => handleResolveDeletion(req.id, 'approve')}
+                            >
+                              Approve Deletion
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={resolvingRequestId === req.id}
+                              onClick={() => handleResolveDeletion(req.id, 'reject')}
+                            >
+                              Reject Request
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </Drawer>
       </div>
     );
   }

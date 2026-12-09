@@ -95,13 +95,51 @@ export interface AdminNotificationBulkReadResponse {
   unread_count: number;
 }
 
+export type AdminCustomerStatusFilter =
+  | 'active'
+  | 'suspended'
+  | 'pending_deletion'
+  | 'deleted';
+
 export interface AdminCustomerSummary {
   id: string;
   name: string;
   phone: string;
-  email?: string;
+  email?: string | null;
   status: string;
   created_at: string;
+}
+
+export interface AdminDeletionRequestSummary {
+  id: string;
+  status: string;
+  submitted_at: string;
+  resolved_at?: string | null;
+}
+
+export interface AdminCustomerDetail {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string | null;
+  status: string;
+  phone_verified_at?: string | null;
+  email_verified_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  order_count: number;
+  deletion_requests: AdminDeletionRequestSummary[];
+}
+
+export interface AdminCustomerStatusPayload {
+  status: 'active' | 'suspended';
+  reason: string;
+  expected_updated_at?: string | null;
+}
+
+export interface AdminDeletionRequestResolvePayload {
+  action: 'approve' | 'reject';
+  reason?: string;
 }
 
 export interface AdminReportQueryParams {
@@ -343,9 +381,52 @@ export const adminApi = {
     );
   },
 
-  getCustomers(): Promise<PaginatedList<AdminCustomerSummary>> {
+  getCustomers(params?: {
+    query?: string;
+    status?: AdminCustomerStatusFilter | 'all';
+    cursor?: string;
+    limit?: number;
+  }): Promise<PaginatedList<AdminCustomerSummary>> {
     if (isDemoMode()) return assertApiMode('adminApi.getCustomers');
-    return apiClient.get<PaginatedList<AdminCustomerSummary>>('/admin/customers');
+    const qs = new URLSearchParams();
+    if (params?.query?.trim()) qs.set('query', params.query.trim());
+    if (params?.status && params.status !== 'all') qs.set('status', params.status);
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    return apiClient.get<PaginatedList<AdminCustomerSummary>>(
+      `/admin/customers${query ? `?${query}` : ''}`
+    );
+  },
+
+  getCustomerDetail(customerId: string): Promise<AdminCustomerDetail> {
+    if (isDemoMode()) return assertApiMode('adminApi.getCustomerDetail');
+    return apiClient.get<AdminCustomerDetail>(
+      `/admin/customers/${encodeURIComponent(customerId)}`
+    );
+  },
+
+  updateCustomerStatus(
+    customerId: string,
+    payload: AdminCustomerStatusPayload
+  ): Promise<AdminCustomerDetail> {
+    if (isDemoMode()) return assertApiMode('adminApi.updateCustomerStatus');
+    return apiClient.patch<AdminCustomerDetail>(
+      `/admin/customers/${encodeURIComponent(customerId)}/status`,
+      payload
+    );
+  },
+
+  resolveCustomerDeletionRequest(
+    customerId: string,
+    requestId: string,
+    payload: AdminDeletionRequestResolvePayload
+  ): Promise<AdminCustomerDetail> {
+    if (isDemoMode()) return assertApiMode('adminApi.resolveCustomerDeletionRequest');
+    return apiClient.post<AdminCustomerDetail>(
+      `/admin/customers/${encodeURIComponent(customerId)}/deletion-requests/${encodeURIComponent(requestId)}/resolve`,
+      payload
+    );
   },
 
   getSummary(params?: AdminReportQueryParams): Promise<AdminReportSummary> {
