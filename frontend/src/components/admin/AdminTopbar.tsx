@@ -13,6 +13,10 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useAppStore } from '../../store/AppStoreContext';
+import {
+  adminApi,
+  type AdminNotificationItem,
+} from '../../lib/api/admin';
 import { authApi, type AuthCustomer } from '../../lib/api/auth';
 import { isDemoMode } from '../../lib/api/config';
 import { useToast } from '../ui/Toast';
@@ -45,9 +49,57 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [apiNotifications, setApiNotifications] = useState<AdminNotificationItem[]>([]);
+  const [apiUnreadCount, setApiUnreadCount] = useState(0);
+  const [notifLoading, setNotifLoading] = useState(false);
 
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function loadNotifs() {
+      setNotifLoading(true);
+      try {
+        const res = await adminApi.getNotifications({ limit: 10 });
+        if (!cancelled && res && Array.isArray(res.items)) {
+          setApiNotifications(res.items);
+          setApiUnreadCount(res.unread_count ?? 0);
+        }
+      } catch {
+        // Ignore notification fetch failures on unmocked/offline topbar mounts
+      } finally {
+        if (!cancelled) setNotifLoading(false);
+      }
+    }
+    loadNotifs();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, isNotifOpen]);
+
+  const handleMarkNotifRead = async (id: string) => {
+    try {
+      const updated = await adminApi.markNotificationRead(id);
+      setApiNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, is_read: updated.is_read, read_at: updated.read_at } : n))
+      );
+      setApiUnreadCount((c) => Math.max(0, c - 1));
+    } catch {
+      toast.error('Failed to mark read');
+    }
+  };
+
+  const handleMarkAllNotifsRead = async () => {
+    try {
+      const res = await adminApi.markAllNotificationsRead();
+      setApiNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      setApiUnreadCount(res.unread_count ?? 0);
+    } catch {
+      toast.error('Failed to mark all read');
+    }
+  };
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -76,7 +128,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
 
   const totalNotifications = demoMode
     ? (lowStockProducts.length > 0 ? 1 : 0) + (pendingOrdersCount > 0 ? 1 : 0)
-    : 0;
+    : apiUnreadCount;
 
   const handleOpenDemoGuide = () => {
     setIsProfileOpen(false);
@@ -165,7 +217,12 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
           >
             <Bell className="w-4 h-4 stroke-[1.75]" />
             {totalNotifications > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-forest" />
+              <span
+                aria-label={`${totalNotifications} unread notifications`}
+                className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-forest text-white text-[10px] font-mono flex items-center justify-center"
+              >
+                {totalNotifications}
+              </span>
             )}
           </button>
 
@@ -173,12 +230,23 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
             <div className="absolute right-0 mt-2 w-80 bg-white rounded-card shadow-dropdown border border-line py-2 z-50 overflow-hidden">
               <div className="px-4 py-2 border-b border-line bg-cream/40 flex items-center justify-between">
                 <span className="text-xs font-mono font-semibold uppercase tracking-wider text-ink">
-                  Fulfillment Alerts
+                  {demoMode ? 'Fulfillment Alerts' : `Notifications (${apiUnreadCount})`}
                 </span>
-                <span className="text-[11px] text-muted font-mono">Live</span>
+                {!demoMode ? (
+                  <button
+                    type="button"
+                    disabled={apiUnreadCount === 0}
+                    onClick={handleMarkAllNotifsRead}
+                    className="text-[11px] text-forest font-medium hover:underline disabled:opacity-40"
+                  >
+                    Mark all read
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-muted font-mono">Live</span>
+                )}
               </div>
 
-              <div className="p-2 space-y-1.5">
+              <div className="p-2 space-y-1.5 max-h-80 overflow-y-auto">
                 {demoMode && pendingOrdersCount > 0 && (
                   <Link
                     to="/admin/orders"
@@ -214,12 +282,50 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
                 )}
 
                 {!demoMode ? (
-                  <div className="p-4 text-center text-xs text-muted">
-                    <span>Check Orders and Inventory pages for live alerts.</span>
-                  </div>
+                  notifLoading && apiNotifications.length === 0 ? (
+                    <div className="p-4 text-center text-xs text-muted">Loading notifications...</div>
+                  ) : apiNotifications.length === 0 ? (
+                    <div className="p-4 text-center text-xs text-muted">No notifications yet.</div>
+                  ) : (
+                    apiNotifications.map((item) => (
+                      <div
+                        key={item.id}
+                        className={`p-2.5 rounded-[8px] border text-xs space-y-1 ${
+                          item.is_read ? 'bg-white border-line/60 opacity-75' : 'bg-cream/60 border-line'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-semibold text-ink">{item.title}</p>
+                          <span className="text-[10px] font-mono text-muted uppercase">{item.channel}</span>
+                        </div>
+                        <p className="text-[11px] text-muted">{item.body}</p>
+                        {!item.is_read && (
+                          <button
+                            type="button"
+                            onClick={() => handleMarkNotifRead(item.id)}
+                            className="text-[11px] text-forest font-medium hover:underline"
+                          >
+                            Mark read
+                          </button>
+                        )}
+                      </div>
+                    ))
+                  )
                 ) : totalNotifications === 0 && (
                   <div className="p-4 text-center text-xs text-muted">
                     <span>All inventory healthy &amp; orders fulfilled.</span>
+                  </div>
+                )}
+
+                {!demoMode && (
+                  <div className="pt-1 border-t border-line text-center">
+                    <Link
+                      to="/admin/audit"
+                      onClick={() => setIsNotifOpen(false)}
+                      className="text-[11px] font-medium text-forest hover:underline"
+                    >
+                      Open Audit Log &amp; Alerts
+                    </Link>
                   </div>
                 )}
               </div>

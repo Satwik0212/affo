@@ -38,6 +38,7 @@ const AdminCustomersPage = lazy(() => import('./pages/admin/AdminCustomersPage')
 const AdminWalletPage = lazy(() => import('./pages/admin/AdminWalletPage').then((m) => ({ default: m.AdminWalletPage })));
 const AdminReferralsPage = lazy(() => import('./pages/admin/AdminReferralsPage').then((m) => ({ default: m.AdminReferralsPage })));
 const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })));
+const AdminAuditPage = lazy(() => import('./pages/admin/AdminAuditPage').then((m) => ({ default: m.AdminAuditPage })));
 
 const SuspenseLoader: React.FC = () => (
   <div className="min-h-[50vh] flex items-center justify-center">
@@ -100,6 +101,7 @@ export const App: React.FC = () => {
                 <Route path="wallet" element={<AdminWalletPage />} />
                 <Route path="referrals" element={<AdminReferralsPage />} />
                 <Route path="analytics" element={<AdminAnalyticsPage />} />
+                <Route path="audit" element={<AdminAuditPage />} />
               </Route>
             </Routes>
           </Suspense>

@@ -48,6 +48,49 @@ export interface AdminInventoryMovementItem {
   created_at: string;
 }
 
+export interface AdminAuditEventItem {
+  id: string;
+  actor_user_id?: string | null;
+  action: string;
+  entity_type: string;
+  entity_id?: string | null;
+  request_id?: string | null;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export type AdminNotificationChannel = 'in_app' | 'email' | 'sms' | 'whatsapp';
+
+export interface AdminNotificationCreatePayload {
+  target_user_id?: string | null;
+  channel?: AdminNotificationChannel;
+  title: string;
+  body: string;
+}
+
+export interface AdminNotificationItem {
+  id: string;
+  user_id: string;
+  channel: string;
+  title: string;
+  body: string;
+  is_read: boolean;
+  read_at?: string | null;
+  created_at: string;
+}
+
+export interface AdminNotificationListResponse {
+  items: AdminNotificationItem[];
+  unread_count: number;
+  next_cursor?: string | null;
+  has_more: boolean;
+}
+
+export interface AdminNotificationBulkReadResponse {
+  marked_count: number;
+  unread_count: number;
+}
+
 export interface AdminCustomerSummary {
   id: string;
   name: string;
@@ -327,5 +370,79 @@ export const adminApi = {
       throw new Error(message);
     }
     return response.blob();
+  },
+
+  getAuditEvents(params?: {
+    actor_user_id?: string;
+    action?: string;
+    entity_type?: string;
+    entity_id?: string;
+    start_date?: string;
+    end_date?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<PaginatedList<AdminAuditEventItem>> {
+    if (isDemoMode()) return assertApiMode('adminApi.getAuditEvents');
+    const qs = new URLSearchParams();
+    if (params?.actor_user_id?.trim()) qs.set('actor_user_id', params.actor_user_id.trim());
+    if (params?.action?.trim()) qs.set('action', params.action.trim());
+    if (params?.entity_type?.trim()) qs.set('entity_type', params.entity_type.trim());
+    if (params?.entity_id?.trim()) qs.set('entity_id', params.entity_id.trim());
+    if (params?.start_date) qs.set('start_date', params.start_date);
+    if (params?.end_date) qs.set('end_date', params.end_date);
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    return apiClient.get<PaginatedList<AdminAuditEventItem>>(
+      `/admin/audit-events${query ? `?${query}` : ''}`
+    );
+  },
+
+  getAuditEvent(eventId: string): Promise<AdminAuditEventItem> {
+    if (isDemoMode()) return assertApiMode('adminApi.getAuditEvent');
+    return apiClient.get<AdminAuditEventItem>(
+      `/admin/audit-events/${encodeURIComponent(eventId)}`
+    );
+  },
+
+  getNotifications(params?: {
+    is_read?: boolean;
+    channel?: AdminNotificationChannel | 'all';
+    cursor?: string;
+    limit?: number;
+  }): Promise<AdminNotificationListResponse> {
+    if (isDemoMode()) return assertApiMode('adminApi.getNotifications');
+    const qs = new URLSearchParams();
+    if (params?.is_read !== undefined) qs.set('is_read', String(params.is_read));
+    if (params?.channel && params.channel !== 'all') qs.set('channel', params.channel);
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    return apiClient.get<AdminNotificationListResponse>(
+      `/admin/notifications${query ? `?${query}` : ''}`
+    );
+  },
+
+  createNotification(
+    payload: AdminNotificationCreatePayload
+  ): Promise<AdminNotificationItem> {
+    if (isDemoMode()) return assertApiMode('adminApi.createNotification');
+    return apiClient.post<AdminNotificationItem>('/admin/notifications', payload);
+  },
+
+  markNotificationRead(notificationId: string): Promise<AdminNotificationItem> {
+    if (isDemoMode()) return assertApiMode('adminApi.markNotificationRead');
+    return apiClient.post<AdminNotificationItem>(
+      `/admin/notifications/${encodeURIComponent(notificationId)}/read`,
+      {}
+    );
+  },
+
+  markAllNotificationsRead(): Promise<AdminNotificationBulkReadResponse> {
+    if (isDemoMode()) return assertApiMode('adminApi.markAllNotificationsRead');
+    return apiClient.post<AdminNotificationBulkReadResponse>(
+      '/admin/notifications/read-all',
+      {}
+    );
   },
 };
