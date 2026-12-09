@@ -37,6 +37,11 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 
+const createIdempotencyKey = (): string =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
 const addressSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   mobile: z.string().regex(/^[6-9]\d{9}$/, 'Must be a valid 10-digit mobile number'),
@@ -119,11 +124,7 @@ interface CheckoutAddressItem {
   const [quoteTick, setQuoteTick] = useState(0);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [idempotencyKey, setIdempotencyKey] = useState<string>(() =>
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`
-  );
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(createIdempotencyKey);
 
   useEffect(() => {
     if (demoMode) return;
@@ -241,7 +242,7 @@ interface CheckoutAddressItem {
       !submittingOrder;
 
     const handlePlaceApiOrder = async () => {
-      if (!canPlaceApiOrder || !apiAddressId) return;
+      if (!canPlaceApiOrder || !apiAddressId || !apiQuote?.quote_id) return;
       setSubmittingOrder(true);
       setSubmitError(null);
       try {
@@ -249,7 +250,7 @@ interface CheckoutAddressItem {
           {
             address_id: apiAddressId,
             payment_method: 'cod',
-            quote_id: apiQuote?.quote_id,
+            quote_id: apiQuote.quote_id,
           },
           idempotencyKey
         );
@@ -259,15 +260,21 @@ interface CheckoutAddressItem {
           navigate('/login');
           return;
         }
+        const isConflict = err instanceof ApiClientError && err.status === 409;
+        if (isConflict) {
+          setSubmitError(
+            err.message ||
+              'Your quote expired or cart items changed. Refreshing quote — please review and place your order again.'
+          );
+          setQuoteTick((t) => t + 1);
+          setIdempotencyKey(createIdempotencyKey());
+          return;
+        }
         setSubmitError(err instanceof Error ? err.message : 'Unable to place order.');
         // Preserve idempotency key on network/timeout/5xx errors so safe retries do not duplicate orders.
         const isClientError = err instanceof ApiClientError && err.status >= 400 && err.status < 500;
         if (isClientError) {
-          setIdempotencyKey(
-            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-              ? crypto.randomUUID()
-              : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`
-          );
+          setIdempotencyKey(createIdempotencyKey());
         }
       } finally {
         setSubmittingOrder(false);
@@ -299,7 +306,12 @@ interface CheckoutAddressItem {
                     name="apiAddress"
                     value={addr.id}
                     checked={apiAddressId === addr.id}
-                    onChange={() => setApiAddressId(addr.id)}
+                    onChange={() => {
+                      setApiAddressId(addr.id);
+                      setApiQuote(null);
+                      setSubmitError(null);
+                      setIdempotencyKey(createIdempotencyKey());
+                    }}
                     className="sr-only"
                   />
                   <div className="flex items-center justify-between text-sm font-semibold text-ink">
