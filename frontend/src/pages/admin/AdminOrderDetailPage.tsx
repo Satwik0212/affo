@@ -11,10 +11,12 @@ import { OrderStatus } from '../../types';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { Modal } from '../../components/ui/Modal';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
 import { formatCurrency, formatDateTime } from '../../lib/utils';
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   MapPin,
@@ -49,6 +51,9 @@ export const AdminOrderDetailPage: React.FC = () => {
   const [apiError, setApiError] = useState<string | null>(null);
   const [apiRetryTick, setApiRetryTick] = useState(0);
   const [apiMutating, setApiMutating] = useState(false);
+  const [codActionError, setCodActionError] = useState<string | null>(null);
+  const [isRefuseModalOpen, setIsRefuseModalOpen] = useState(false);
+  const [refuseReason, setRefuseReason] = useState('');
 
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   const [internalNoteInput, setInternalNoteInput] = useState('');
@@ -81,27 +86,49 @@ export const AdminOrderDetailPage: React.FC = () => {
       return <EmptyState title="Order Not Found" description={`No order "${orderId}" found.`} actionLabel="Back" onAction={() => navigate('/admin/orders')} />;
     }
     const nextStatus = API_NEXT_STATUS[apiOrder.status];
+    const isCodOrder =
+      apiOrder.payment_method === 'cod' || apiOrder.payment_status === 'cod_pending';
+    const canShowCodActions =
+      isCodOrder &&
+      apiOrder.payment_status !== 'captured' &&
+      apiOrder.payment_status !== 'failed' &&
+      apiOrder.status !== 'cancelled' &&
+      apiOrder.status !== 'failed';
+    const codBlocksDelivered =
+      isCodOrder && nextStatus === 'delivered' && apiOrder.payment_status !== 'captured';
+    const createCodKey = (prefix: string) =>
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `cod-${prefix}-${apiOrder.id}-${Date.now()}`;
+
     return (
       <div className="space-y-6 pb-20 max-w-4xl">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="font-heading text-2xl font-mono text-ink">{apiOrder.number}</h2>
-            <p className="text-xs text-muted">{apiOrder.status} • {apiOrder.payment_status}</p>
+            <p className="text-xs text-muted">
+              {apiOrder.status} • {apiOrder.payment_status}
+              {apiOrder.payment_method ? ` • ${apiOrder.payment_method.toUpperCase()}` : ''}
+            </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {nextStatus && (
               <Button
                 variant="primary"
                 size="sm"
+                disabled={codBlocksDelivered}
                 isLoading={apiMutating}
                 onClick={async () => {
                   setApiMutating(true);
+                  setCodActionError(null);
                   try {
                     const updated = await adminApi.updateOrderStatus(apiOrder.id, { status: nextStatus });
                     setApiOrder(updated);
                     toast.success(`Order updated to ${updated.status}`);
                   } catch (err) {
-                    toast.error('Update failed', err instanceof Error ? err.message : 'Failed');
+                    const msg = err instanceof Error ? err.message : 'Failed';
+                    setCodActionError(msg);
+                    toast.error('Update failed', msg);
                   } finally {
                     setApiMutating(false);
                   }
@@ -110,29 +137,70 @@ export const AdminOrderDetailPage: React.FC = () => {
                 Advance to {nextStatus}
               </Button>
             )}
-            {apiOrder.payment_status === 'cod_pending' && (
-              <Button
-                variant="outline"
-                size="sm"
-                isLoading={apiMutating}
-                onClick={async () => {
-                  setApiMutating(true);
-                  try {
-                    const updated = await adminApi.captureCodPayment(apiOrder.id);
-                    setApiOrder(updated);
-                    toast.success('COD payment captured');
-                  } catch (err) {
-                    toast.error('Capture failed', err instanceof Error ? err.message : 'Failed');
-                  } finally {
-                    setApiMutating(false);
-                  }
-                }}
-              >
-                Capture COD
-              </Button>
+            {canShowCodActions && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  isLoading={apiMutating}
+                  onClick={async () => {
+                    setApiMutating(true);
+                    setCodActionError(null);
+                    try {
+                      const updated = await adminApi.captureCodPayment(
+                        apiOrder.id,
+                        undefined,
+                        createCodKey('capture')
+                      );
+                      setApiOrder(updated);
+                      toast.success('COD payment captured');
+                    } catch (err) {
+                      const msg = err instanceof Error ? err.message : 'Failed';
+                      setCodActionError(msg);
+                      toast.error('Capture failed', msg);
+                    } finally {
+                      setApiMutating(false);
+                    }
+                  }}
+                >
+                  Capture COD
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={apiMutating}
+                  onClick={() => {
+                    setCodActionError(null);
+                    setIsRefuseModalOpen(true);
+                  }}
+                >
+                  Refuse COD
+                </Button>
+              </>
             )}
           </div>
         </div>
+
+        {codBlocksDelivered && (
+          <div
+            role="status"
+            className="bg-amber-50 border border-amber-200 rounded-[8px] px-4 py-2.5 text-xs text-amber-900 flex items-center gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>Capture COD payment before marking this order delivered.</span>
+          </div>
+        )}
+
+        {codActionError && (
+          <div
+            role="alert"
+            className="bg-red-50 border border-red-200 rounded-[8px] px-4 py-2.5 text-xs text-red-700 flex items-center gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{codActionError}</span>
+          </div>
+        )}
+
         <div className="bg-white rounded-card border border-line p-6 divide-y divide-line text-xs">
           {apiOrder.items.map((it) => (
             <div key={it.variant_id} className="py-2 flex justify-between">
@@ -142,6 +210,71 @@ export const AdminOrderDetailPage: React.FC = () => {
           ))}
         </div>
         <OrderDetailSections order={apiOrder} />
+
+        <Modal
+          isOpen={isRefuseModalOpen}
+          onClose={() => {
+            if (!apiMutating) setIsRefuseModalOpen(false);
+          }}
+          title="Refuse COD Payment"
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setApiMutating(true);
+              setCodActionError(null);
+              try {
+                const updated = await adminApi.refuseCodPayment(
+                  apiOrder.id,
+                  refuseReason.trim() ? { reason: refuseReason.trim() } : undefined,
+                  createCodKey('refusal')
+                );
+                setApiOrder(updated);
+                setIsRefuseModalOpen(false);
+                setRefuseReason('');
+                toast.success('COD refusal recorded');
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : 'Refusal failed';
+                setCodActionError(msg);
+                toast.error('Refusal failed', msg);
+              } finally {
+                setApiMutating(false);
+              }
+            }}
+            className="space-y-4 text-xs"
+          >
+            <p className="text-muted">
+              Recording COD refusal for order <span className="font-mono text-ink">{apiOrder.number}</span> will release reserved inventory and mark the order failed.
+            </p>
+            <div>
+              <label htmlFor="cod-refusal-reason" className="block text-[11px] font-medium text-ink mb-1">
+                Refusal reason (optional)
+              </label>
+              <input
+                id="cod-refusal-reason"
+                type="text"
+                value={refuseReason}
+                onChange={(e) => setRefuseReason(e.target.value)}
+                placeholder="Customer refused COD at doorstep"
+                className="w-full px-3 py-1.5 rounded-[8px] border border-line text-xs text-ink"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={apiMutating}
+                onClick={() => setIsRefuseModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary-red" size="sm" isLoading={apiMutating}>
+                Confirm COD Refusal
+              </Button>
+            </div>
+          </form>
+        </Modal>
       </div>
     );
   }
