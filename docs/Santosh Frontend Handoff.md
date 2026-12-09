@@ -372,3 +372,12 @@ This document records backend feature contracts merged to `main` for frontend in
   - `frontend/src/pages/store/RegisterPage.tsx`
 - **Frontend Acceptance Criteria**:
   - Registration and login forms accept valid phone formats or email, surface `409` duplicate, `422` validation, `401` invalid credentials, and `429` rate-limit errors cleanly without leaking sensitive fields.
+- **F11 — Persistent Shopping Cart**: Frontend handoff **COMPLETE** — PR #54 (`https://github.com/Satwik0212/affo/pull/54`), merge commit `de943295c76568e7f94d34d1bd43ad7bebea4b96` (`Frontend build` passed).
+- **F21 — Admin Dashboard and Analytics**: Frontend handoff **COMPLETE** — PR #56 (`https://github.com/Satwik0212/affo/pull/56`), merge commit `b5ce3b70ba41060619512c420bb51a10c6d19fc0` (`Frontend build` passed).
+- **F14 — Cart Totals and Checkout Quote**: Frontend handoff **COMPLETE** — PR #59 (`https://github.com/Satwik0212/affo/pull/59`), merge commit `a3c42adcf18c44cc243f8aded76d5122ca96bcce` (`Frontend build` passed).
+- **F15 — Checkout and Order Creation**: Frontend handoff **COMPLETE** — PR #60 (`https://github.com/Satwik0212/affo/pull/60`), merge commit `4d0715cca16f32d66c2218728801652a2ff0a97d` (`Frontend build` passed).
+- **F17 — Customer Order History, Detail, and Cancellation**: Frontend handoff **COMPLETE** — PR #66 (`https://github.com/Satwik0212/affo/pull/66`), merge commit `e55666757d182cb3be17abaac269ac58241de5b7` (`Frontend build` passed).
+- **F24 — Audit Log and Internal Admin Notifications**: Frontend handoff **COMPLETE** — PR #67 (`https://github.com/Satwik0212/affo/pull/67`), merge commit `276937bec4ccaad2e8d1f53fb846c15a9e90657e` (`Frontend build` passed).
+- **F26 — COD Order Handling and Collection**: Frontend handoff **COMPLETE** — PR #70 (`https://github.com/Satwik0212/affo/pull/70`), merge commit `14416cc9d5ddf31e3328d33ac839125d7bb49a8b` (`Frontend build` passed).
+- **F22 — Customer Administration (PR #61)**: Needs rebase by Santosh due to merge conflict in `frontend/src/lib/api/admin.ts`.
+- **F32 — WhatsApp & Phone Contact (PR #42)**: Blocked pending owner approval of production contact details and resolution of `StoreFooter.tsx` / `OrderDetailPage.tsx` overlap.
