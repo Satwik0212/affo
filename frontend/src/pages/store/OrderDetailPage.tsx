@@ -12,6 +12,7 @@ import { Drawer } from '../../components/ui/Drawer';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { Modal } from '../../components/ui/Modal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { OrderStatus } from '../../types';
@@ -53,6 +54,8 @@ export const OrderDetailPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   const [isHelpDrawerOpen, setIsHelpDrawerOpen] = useState(false);
@@ -99,16 +102,32 @@ export const OrderDetailPage: React.FC = () => {
     };
   }, [demoMode, orderId, navigate, retryTick]);
 
-  const handleApiCancel = async () => {
+  const handleApiCancel = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!apiOrder || cancelling) return;
     setCancelling(true);
+    setCancelError(null);
     try {
-      const updated = await ordersApi.cancelOrder(apiOrder.id, 'Customer cancelled');
+      const updated = await ordersApi.cancelOrder(
+        apiOrder.id,
+        cancelReason.trim() ? cancelReason.trim() : cancelReason
+      );
       setApiOrder(updated);
       setIsCancelConfirmOpen(false);
+      setCancelReason('');
       toast.success('Order cancelled', `Order ${updated.number} is now ${updated.status}.`);
     } catch (err) {
-      toast.error('Cancel failed', err instanceof Error ? err.message : 'Unable to cancel order.');
+      const msg = err instanceof Error ? err.message : 'Unable to cancel order.';
+      setCancelError(msg);
+      toast.error('Cancel failed', msg);
+      if (err instanceof ApiClientError && err.status === 409) {
+        try {
+          const fresh = await ordersApi.getOrderById(apiOrder.id);
+          setApiOrder(fresh);
+        } catch {
+          // Keep conflict error message visible
+        }
+      }
     } finally {
       setCancelling(false);
     }
@@ -142,6 +161,10 @@ export const OrderDetailPage: React.FC = () => {
       );
     }
     const apiCanCancel = API_CANCELLABLE_STATUSES.has(apiOrder.status);
+    const cancelledEventReason = (apiOrder.status_events ?? []).find(
+      (ev) => ev.to_status === 'cancelled' && Boolean(ev.reason)
+    )?.reason;
+    const cancellationReason = apiOrder.cancellation_reason ?? cancelledEventReason ?? null;
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6 pb-20">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -191,6 +214,13 @@ export const OrderDetailPage: React.FC = () => {
           </div>
         </div>
 
+        {apiOrder.status === 'cancelled' && cancellationReason && (
+          <div className="bg-red/5 border border-red/20 rounded-card p-4 text-xs text-ink">
+            <span className="font-semibold text-red">Cancellation reason:</span>{' '}
+            <span>{cancellationReason}</span>
+          </div>
+        )}
+
         <OrderDetailSections order={apiOrder} />
 
         {apiCanCancel && (
@@ -198,7 +228,10 @@ export const OrderDetailPage: React.FC = () => {
             <Button
               variant="outline"
               size="md"
-              onClick={() => setIsCancelConfirmOpen(true)}
+              onClick={() => {
+                setCancelError(null);
+                setIsCancelConfirmOpen(true);
+              }}
               icon={<XCircle className="w-4 h-4 text-red" />}
             >
               Cancel Order
@@ -206,16 +239,51 @@ export const OrderDetailPage: React.FC = () => {
           </div>
         )}
 
-        <ConfirmDialog
+        <Modal
           isOpen={isCancelConfirmOpen}
-          onClose={() => setIsCancelConfirmOpen(false)}
-          onConfirm={handleApiCancel}
+          onClose={() => {
+            if (!cancelling) setIsCancelConfirmOpen(false);
+          }}
           title="Cancel this order?"
-          description={`Are you sure you want to cancel order ${apiOrder.number}?`}
-          confirmText="Confirm Cancel"
-          isLoading={cancelling}
-          isDestructive={true}
-        />
+        >
+          <form onSubmit={handleApiCancel} className="space-y-4 text-xs">
+            <p className="text-muted">
+              Are you sure you want to cancel order <span className="font-mono text-ink">{apiOrder.number}</span>?
+            </p>
+            <div>
+              <label htmlFor="cancel-order-reason" className="block text-[11px] font-medium text-ink mb-1">
+                Cancellation reason
+              </label>
+              <textarea
+                id="cancel-order-reason"
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Tell us why you are cancelling (optional, or required if specified)..."
+                className="w-full rounded-[8px] border border-line px-3 py-2 text-xs text-ink focus:outline-none focus:border-forest"
+              />
+            </div>
+            {cancelError && (
+              <p role="alert" className="text-xs text-red bg-red/10 border border-red/20 rounded-[8px] px-3 py-2">
+                {cancelError}
+              </p>
+            )}
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={cancelling}
+                onClick={() => setIsCancelConfirmOpen(false)}
+              >
+                Keep Order
+              </Button>
+              <Button type="submit" variant="primary-red" size="sm" isLoading={cancelling}>
+                Confirm Cancel
+              </Button>
+            </div>
+          </form>
+        </Modal>
       </div>
     );
   }
