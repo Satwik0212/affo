@@ -8,6 +8,7 @@ import { useAppStore } from '../../store/AppStoreContext';
 import { apiClient, ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { ordersApi, type QuoteResponse } from '../../lib/api/orders';
+import { checkoutApi } from '../../lib/api/checkout';
 import { Address, PaymentMethod } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -113,6 +114,7 @@ interface CheckoutAddressItem {
   const [apiAddrLoading, setApiAddrLoading] = useState(!demoMode);
   const [apiQuoteLoading, setApiQuoteLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [apiQuoteError, setApiQuoteError] = useState<string | null>(null);
   const [apiRetryTick, setApiRetryTick] = useState(0);
   const [quoteTick, setQuoteTick] = useState(0);
   const [submittingOrder, setSubmittingOrder] = useState(false);
@@ -161,9 +163,13 @@ interface CheckoutAddressItem {
     let cancelled = false;
     async function loadQuote() {
       setApiQuoteLoading(true);
-      setApiError(null);
+      setApiQuoteError(null);
+      const quoteKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `quote-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       try {
-        const quote = await ordersApi.getCheckoutQuote({ address_id: apiAddressId });
+        const quote = await checkoutApi.quote({ address_id: apiAddressId }, quoteKey);
         if (!cancelled) {
           setApiQuote(quote);
         }
@@ -173,7 +179,8 @@ interface CheckoutAddressItem {
             navigate('/login', { replace: true });
             return;
           }
-          setApiError(err instanceof Error ? err.message : 'Failed to compute checkout quote');
+          setApiQuote(null);
+          setApiQuoteError(err instanceof Error ? err.message : 'Failed to compute checkout quote');
         }
       } finally {
         if (!cancelled) {
@@ -221,10 +228,15 @@ interface CheckoutAddressItem {
       );
     }
     const isQuoteExpired = apiQuote ? new Date(apiQuote.expires_at).getTime() <= Date.now() : false;
+    const hasUnavailableItems = (apiQuote?.items ?? []).some(
+      (it) => it.available === false || Boolean(it.issue)
+    );
     const canPlaceApiOrder =
       Boolean(apiQuote) &&
       !apiQuoteLoading &&
+      !apiQuoteError &&
       !isQuoteExpired &&
+      !hasUnavailableItems &&
       (apiQuote?.issues.length ?? 0) === 0 &&
       !submittingOrder;
 
@@ -321,6 +333,17 @@ interface CheckoutAddressItem {
 
             {apiQuoteLoading ? (
               <Skeleton className="h-44 w-full rounded-xl" />
+            ) : apiQuoteError ? (
+              <div role="alert" className="p-3 rounded-lg bg-red/10 border border-red/20 text-red text-xs space-y-2">
+                <p>{apiQuoteError}</p>
+                <button
+                  type="button"
+                  onClick={() => setQuoteTick((t) => t + 1)}
+                  className="font-semibold underline"
+                >
+                  Retry Quote
+                </button>
+              </div>
             ) : apiQuote ? (
               <div className="space-y-3 text-xs">
                 {apiQuote.issues.length > 0 && (
@@ -337,11 +360,18 @@ interface CheckoutAddressItem {
                 )}
                 <div className="divide-y divide-line">
                   {apiQuote.items.map((it) => (
-                    <div key={it.variant_id} className="py-2 flex justify-between gap-2">
-                      <span>{it.name} x {it.quantity}</span>
-                      <span className="font-medium tabular-nums">
-                        {formatCurrency(it.line_total.amount_minor / 100)}
-                      </span>
+                    <div key={it.variant_id} className="py-2 space-y-0.5">
+                      <div className="flex justify-between gap-2">
+                        <span>{it.name} x {it.quantity}</span>
+                        <span className="font-medium tabular-nums">
+                          {formatCurrency(it.line_total.amount_minor / 100)}
+                        </span>
+                      </div>
+                      {(it.available === false || it.issue) && (
+                        <p className="text-[11px] text-red">
+                          {it.issue || 'Item is currently unavailable'}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -371,6 +401,9 @@ interface CheckoutAddressItem {
                     <span className="tabular-nums">{formatCurrency(apiQuote.amount_due.amount_minor / 100)}</span>
                   </div>
                 </div>
+                <p className="text-[11px] text-muted">
+                  Coupons, wallet deductions, and delivery/tax fees are calculated server-side (₹0 when not enabled).
+                </p>
                 <p className="text-[11px] text-muted">
                   Quote ID: <span className="font-mono">{apiQuote.quote_id}</span>
                 </p>

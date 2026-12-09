@@ -52,6 +52,8 @@ export interface QuoteResponse {
     quantity: number;
     unit_price: Money;
     line_total: Money;
+    available?: boolean;
+    issue?: string | null;
   }>;
   subtotal: Money;
   discount: Money;
@@ -151,9 +153,23 @@ export const ordersApi = {
     return apiClient.delete<void>(`/cart/items/${encodeURIComponent(variantId)}`);
   },
 
-  getCheckoutQuote(payload: QuoteRequest): Promise<QuoteResponse> {
+  getCheckoutQuote(
+    payload: QuoteRequest,
+    idempotencyKey?: string
+  ): Promise<QuoteResponse> {
     if (isDemoMode()) return assertApiMode('ordersApi.getCheckoutQuote');
-    return apiClient.post<QuoteResponse>('/checkout/quote', payload);
+    const cleanKey = idempotencyKey?.trim();
+    return apiClient.post<QuoteResponse>(
+      '/checkout/quote',
+      payload,
+      cleanKey
+        ? {
+            headers: {
+              'Idempotency-Key': cleanKey,
+            },
+          }
+        : undefined
+    );
   },
 
   createOrder(
