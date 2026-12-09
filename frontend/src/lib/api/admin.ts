@@ -8,6 +8,10 @@ export interface AdminOrderStatusPayload {
   reason?: string;
 }
 
+export interface AdminCodActionPayload {
+  reason?: string;
+}
+
 export interface AdminInventoryAdjustmentPayload {
   variant_id: string;
   delta: number;
@@ -269,10 +273,31 @@ export const adminApi = {
     );
   },
 
-  captureCodPayment(orderId: string): Promise<OrderDetail> {
+  captureCodPayment(
+    orderId: string,
+    payload?: AdminCodActionPayload,
+    idempotencyKey?: string
+  ): Promise<OrderDetail> {
     if (isDemoMode()) return assertApiMode('adminApi.captureCodPayment');
+    const cleanKey = idempotencyKey?.trim();
     return apiClient.post<OrderDetail>(
-      `/admin/orders/${encodeURIComponent(orderId)}/cod-capture`
+      `/admin/orders/${encodeURIComponent(orderId)}/cod-capture`,
+      payload ?? {},
+      cleanKey ? { headers: { 'Idempotency-Key': cleanKey } } : undefined
+    );
+  },
+
+  refuseCodPayment(
+    orderId: string,
+    payload?: AdminCodActionPayload,
+    idempotencyKey?: string
+  ): Promise<OrderDetail> {
+    if (isDemoMode()) return assertApiMode('adminApi.refuseCodPayment');
+    const cleanKey = idempotencyKey?.trim();
+    return apiClient.post<OrderDetail>(
+      `/admin/orders/${encodeURIComponent(orderId)}/cod-refusal`,
+      payload ?? {},
+      cleanKey ? { headers: { 'Idempotency-Key': cleanKey } } : undefined
     );
   },
 
