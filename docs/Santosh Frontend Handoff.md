@@ -381,3 +381,20 @@ This document records backend feature contracts merged to `main` for frontend in
 - **F26 — COD Order Handling and Collection**: Frontend handoff **COMPLETE** — PR #70 (`https://github.com/Satwik0212/affo/pull/70`), merge commit `14416cc9d5ddf31e3328d33ac839125d7bb49a8b` (`Frontend build` passed).
 - **F22 — Customer Administration (PR #61)**: Needs rebase by Santosh due to merge conflict in `frontend/src/lib/api/admin.ts`.
 - **F32 — WhatsApp & Phone Contact (PR #42)**: Blocked pending owner approval of production contact details and resolution of `StoreFooter.tsx` / `OrderDetailPage.tsx` overlap.
+
+---
+
+## F09 — Customer Profile and Deletion Request
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/71 (`344d989af53ee405f32b4545c99095bf580969e9`)
+- **Merge Commit SHA**: `d0cb83dbc43551eaa3d2d7b098b35d25578e833a`
+- **API Contracts**:
+  - `GET /api/v1/me`, `PATCH /api/v1/me` (`UpdateProfileRequest` with `extra="forbid"`; normalizes `phone` via `normalize_phone`, validates `email`, resets `phone_verified_at`/`email_verified_at` on change, catches concurrent `IntegrityError` -> `409 Conflict`).
+  - `POST /api/v1/me/deletion-requests` — `FOR UPDATE` user-row lock + race-safe pending request deduplication (`DeletionRequestResponse` with `request_id`, `status`, `submitted_at`, `resolved_at`).
+  - `GET /api/v1/me/deletion-requests` — lists authenticated user's deletion requests newest-first.
+  - `GET /api/v1/me/deletion-requests/{request_id}` — returns single deletion request owned by `current_user` (`404` otherwise).
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/profile.ts` (or `auth.ts`)
+  - `frontend/src/pages/store/ProfilePage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Profile edit handles `409` duplicate phone/email, `422` validation errors, and deletion request list/detail displays `status`, `submitted_at`, and `resolved_at`.
