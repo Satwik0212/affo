@@ -17,12 +17,23 @@ export interface CartItemPayload {
   quantity: number;
 }
 
+export interface CartLine {
+  variant_id: string;
+  quantity: number;
+  display_price?: Money | null;
+  product_id?: string | null;
+  product_name?: string | null;
+  product_slug?: string | null;
+  variant_label?: string | null;
+  unit?: string | null;
+  sku?: string | null;
+  image_url?: string | null;
+  available?: boolean;
+  unavailable_reason?: string | null;
+}
+
 export interface CartResponse {
-  items: Array<{
-    variant_id: string;
-    quantity: number;
-    display_price?: Money;
-  }>;
+  items: CartLine[];
 }
 
 export interface QuoteRequest {
