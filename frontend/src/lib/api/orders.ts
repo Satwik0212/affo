@@ -93,6 +93,7 @@ export interface OrderStatusEventDto {
 
 export interface OrderDetail extends OrderSummary {
   payment_method?: string | null;
+  cancellation_reason?: string | null;
   items: Array<{
     variant_id: string;
     name: string;
@@ -188,10 +189,13 @@ export const ordersApi = {
     });
   },
 
-  getOrders(cursor?: string): Promise<PaginatedList<OrderSummary>> {
+  getOrders(cursor?: string, limit?: number): Promise<PaginatedList<OrderSummary>> {
     if (isDemoMode()) return assertApiMode('ordersApi.getOrders');
-    const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-    return apiClient.get<PaginatedList<OrderSummary>>(`/orders${qs}`);
+    const qs = new URLSearchParams();
+    if (cursor) qs.set('cursor', cursor);
+    if (limit !== undefined) qs.set('limit', String(limit));
+    const query = qs.toString();
+    return apiClient.get<PaginatedList<OrderSummary>>(`/orders${query ? `?${query}` : ''}`);
   },
 
   getOrderById(orderId: string): Promise<OrderDetail> {

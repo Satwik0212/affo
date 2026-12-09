@@ -25,6 +25,7 @@ export const OrdersPage: React.FC = () => {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(!demoMode);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
 
@@ -66,12 +67,13 @@ export const OrdersPage: React.FC = () => {
   const handleLoadMore = async () => {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
+    setLoadMoreError(null);
     try {
       const res = await ordersApi.getOrders(nextCursor);
       setApiOrders((prev) => [...prev, ...res.items]);
       setNextCursor(res.next_cursor);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load more orders');
+      setLoadMoreError(err instanceof Error ? err.message : 'Failed to load more orders');
     } finally {
       setLoadingMore(false);
     }
@@ -157,6 +159,11 @@ export const OrdersPage: React.FC = () => {
             </div>
           ))}
         </div>
+        {loadMoreError && (
+          <p role="alert" className="text-xs text-red text-center">
+            {loadMoreError}
+          </p>
+        )}
         {nextCursor && (
           <div className="text-center">
             <Button variant="outline" size="md" onClick={handleLoadMore} isLoading={loadingMore}>
