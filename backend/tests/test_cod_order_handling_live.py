@@ -30,7 +30,6 @@ from app.models.payment import PaymentAttempt
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.user import User
-from app.services import checkout as checkout_service
 from app.services import payments as payments_service
 
 CSRF_HEADERS = {"Origin": "http://localhost:5173"}
