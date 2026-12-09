@@ -1,5 +1,6 @@
 """Origin-based CSRF protection for cookie-authenticated mutations."""
 
+import logging
 from urllib.parse import urlparse
 
 from fastapi import Request
@@ -7,6 +8,7 @@ from fastapi import Request
 from app.core.config import Settings, get_settings
 from app.core.errors import DomainError
 
+logger = logging.getLogger(__name__)
 _MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
@@ -18,7 +20,12 @@ def _normalize_origin(raw_url: str) -> str | None:
     return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
 
 
-def verify_csrf_origin(request: Request, settings: Settings | None = None) -> None:
+def verify_csrf_origin(
+    request: Request,
+    settings: Settings | None = None,
+    *,
+    allow_testclient_without_origin: bool = False,
+) -> None:
     """Validate Origin/Referer on cookie-authenticated mutating requests.
 
     Raises DomainError(403) when a mutating request carries the session cookie
@@ -33,6 +40,18 @@ def verify_csrf_origin(request: Request, settings: Settings | None = None) -> No
 
     raw_origin = request.headers.get("origin") or request.headers.get("referer")
     if not raw_origin:
+        is_testclient = (
+            not active_settings.is_production
+            and request.client is not None
+            and request.client.host == "testclient"
+        )
+        if allow_testclient_without_origin and is_testclient:
+            return
+        logger.warning(
+            "CSRF origin missing on cookie-authenticated %s %s",
+            request.method,
+            request.url.path,
+        )
         raise DomainError(
             status_code=403,
             code="csrf_origin_missing",
@@ -46,6 +65,11 @@ def verify_csrf_origin(request: Request, settings: Settings | None = None) -> No
         if (norm := _normalize_origin(item)) is not None
     }
     if origin is None or origin not in allowed_origins:
+        logger.warning(
+            "CSRF origin rejected on cookie-authenticated %s %s",
+            request.method,
+            request.url.path,
+        )
         raise DomainError(
             status_code=403,
             code="csrf_origin_invalid",
