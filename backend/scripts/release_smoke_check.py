@@ -9,8 +9,10 @@ from pathlib import Path
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import get_settings
+from app.core.logging import redact_sensitive_text
 from app.db.session import get_engine
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -30,9 +32,16 @@ def verify_single_alembic_head(alembic_ini: Path | None = None) -> str:
 def verify_database_at_head(expected_head: str) -> None:
     """Verify the configured database is reachable and migrated to expected_head."""
     engine = get_engine()
-    with engine.connect() as conn:
-        conn.execute(text("SELECT 1"))
-        version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+            version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+    except SQLAlchemyError as exc:
+        raise RuntimeError(
+            "Database is unavailable or migrations have not been applied: "
+            f"{redact_sensitive_text(str(exc))}"
+        ) from exc
+
     if version != expected_head:
         raise RuntimeError(
             f"Database alembic_version {version!r} does not match head {expected_head!r}."
@@ -63,7 +72,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.check_db:
             verify_database_at_head(head)
     except Exception as exc:
-        print(f"Release smoke check failed: {exc}", file=sys.stderr)
+        print(
+            f"Release smoke check failed: {redact_sensitive_text(str(exc))}",
+            file=sys.stderr,
+        )
         return 1
 
     print(f"Release smoke check passed: alembic_head={head}")

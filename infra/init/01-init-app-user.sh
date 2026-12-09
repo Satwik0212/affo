@@ -1,0 +1,17 @@
+#!/bin/sh
+# Provision a dedicated non-privileged application user for local development.
+set -eu
+
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
+    DO \$\$
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${APP_DB_USER}') THEN
+            EXECUTE format('CREATE ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE', '${APP_DB_USER}', '${APP_DB_PASSWORD}');
+        END IF;
+    END
+    \$\$;
+    GRANT CONNECT ON DATABASE ${POSTGRES_DB} TO ${APP_DB_USER};
+    GRANT USAGE, CREATE ON SCHEMA public TO ${APP_DB_USER};
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${APP_DB_USER};
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO ${APP_DB_USER};
+EOSQL
