@@ -352,3 +352,23 @@ This document records backend feature contracts merged to `main` for frontend in
   - `frontend/src/pages/admin/AdminOrderDetailPage.tsx`
 - **Frontend Acceptance Criteria**:
   - Admin order detail exposes COD collection (capture) and refusal actions only for COD orders with `payment_status != "captured"`, passes `Idempotency-Key`, and blocks/guides `delivered` transitions until COD payment is captured.
+
+---
+
+## F07 — Customer Registration and Login Hardening
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/69 (`b08cc9fbe1958c8e5cffde8ccc77e68ba5ee0ead`)
+- **Merge Commit SHA**: `aacfea14c65b15a88480ddf687ab07f2ebf68bd0`
+- **Phone-Format Behavior**:
+  - `normalize_phone` canonicalizes phone numbers to E.164 (`+91XXXXXXXXXX` for 10-digit, `0`-prefixed 11-digit, or `91`-prefixed 12-digit Indian numbers, plus `00`/`+` E.164 8–15 digits).
+  - Equivalent duplicate accounts (e.g., `9876543210` vs `+919876543210`) are rejected with `409 Conflict` (including concurrent race `IntegrityError` handling).
+  - Invalid phone formats and blank/whitespace passwords are rejected with `422`.
+- **Auth Error & Rate-Limit Behavior**:
+  - `POST /api/v1/auth/login` returns generic `401` without revealing whether the phone/email exists; inactive/suspended users cannot authenticate.
+  - Register and login endpoints enforce F39 sliding-window rate limiting and return `429 Too Many Requests` with `Retry-After` when exceeded.
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/auth.ts`
+  - `frontend/src/pages/store/LoginPage.tsx`
+  - `frontend/src/pages/store/RegisterPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Registration and login forms accept valid phone formats or email, surface `409` duplicate, `422` validation, `401` invalid credentials, and `429` rate-limit errors cleanly without leaking sensitive fields.
