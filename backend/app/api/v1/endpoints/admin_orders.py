@@ -1,9 +1,10 @@
 """Admin order management and COD capture endpoints."""
 
 import uuid
+from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_admin
@@ -12,9 +13,14 @@ from app.core.errors import NotFoundError
 from app.db.session import get_db
 from app.models.user import User
 from app.repositories import orders as orders_repo
-from app.schemas.admin import AdminCodCapturePayload, AdminOrderStatusPayload
+from app.schemas.admin import (
+    AdminCodCapturePayload,
+    AdminCodRefusalPayload,
+    AdminOrderStatusPayload,
+)
 from app.schemas.common import PaginatedList
 from app.schemas.order import OrderDetail, OrderSummary
+from app.services import checkout as checkout_service
 from app.services import orders as orders_service
 from app.services import payments as payments_service
 
@@ -56,6 +62,72 @@ def _run_cod_capture_sync(
         reason=reason,
     )
     return _to_order_detail(order)
+
+
+def _run_cod_refusal_sync(
+    sync_db: Session,
+    *,
+    order_id: uuid.UUID,
+    actor_user_id: uuid.UUID,
+    reason: str,
+) -> OrderDetail:
+    order = payments_service.refuse_cod_payment(
+        sync_db,
+        order_id=order_id,
+        actor_user_id=actor_user_id,
+        reason=reason,
+    )
+    return _to_order_detail(order)
+
+
+def _execute_cod_action(
+    db: Session,
+    *,
+    order_id: str,
+    admin_user: User,
+    action: str,
+    raw_reason: str | None,
+    default_reason: str,
+    idempotency_key: str | None,
+    runner_fn: Callable[..., OrderDetail],
+) -> OrderDetail:
+    try:
+        parsed_id = uuid.UUID(order_id)
+    except ValueError as exc:
+        raise NotFoundError(f"Order {order_id} not found") from exc
+
+    reason = raw_reason.strip() if raw_reason and raw_reason.strip() else default_reason
+
+    def _apply() -> OrderDetail:
+        return runner_fn(
+            db,
+            order_id=parsed_id,
+            actor_user_id=admin_user.id,
+            reason=reason,
+        )
+
+    if idempotency_key is not None and idempotency_key.strip():
+        request_hash = checkout_service.compute_request_hash(
+            {
+                "order_id": str(parsed_id),
+                "action": action,
+                "reason": reason,
+            }
+        )
+        result = checkout_service.execute_idempotent(
+            db,
+            user_id=admin_user.id,
+            scope=f"admin_cod_{action}:{parsed_id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            handler=lambda: (200, _apply().model_dump(mode="json")),
+        )
+        db.commit()
+        return OrderDetail.model_validate(result.body)
+
+    detail = _apply()
+    db.commit()
+    return detail
 
 
 @router.get("", response_model=PaginatedList[OrderSummary])
@@ -128,23 +200,37 @@ def capture_admin_cod_payment(
     admin_user: Annotated[User, Depends(require_admin)],
     db: Annotated[Session, Depends(get_db)],
     payload: AdminCodCapturePayload | None = None,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> OrderDetail:
     """Mark a COD order's payment as captured by an admin."""
-    try:
-        parsed_id = uuid.UUID(order_id)
-    except ValueError as exc:
-        raise NotFoundError(f"Order {order_id} not found") from exc
-
-    reason = (
-        payload.reason.strip()
-        if payload and payload.reason and payload.reason.strip()
-        else "Admin COD payment captured"
-    )
-    detail = _run_cod_capture_sync(
+    return _execute_cod_action(
         db,
-        order_id=parsed_id,
-        actor_user_id=admin_user.id,
-        reason=reason,
+        order_id=order_id,
+        admin_user=admin_user,
+        action="capture",
+        raw_reason=payload.reason if payload else None,
+        default_reason="Admin COD payment captured",
+        idempotency_key=idempotency_key,
+        runner_fn=_run_cod_capture_sync,
     )
-    db.commit()
-    return detail
+
+
+@router.post("/{order_id}/cod-refusal", response_model=OrderDetail)
+def refuse_admin_cod_payment(
+    order_id: str,
+    admin_user: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    payload: AdminCodRefusalPayload | None = None,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> OrderDetail:
+    """Record COD payment refusal by an admin, failing the order and releasing stock."""
+    return _execute_cod_action(
+        db,
+        order_id=order_id,
+        admin_user=admin_user,
+        action="refusal",
+        raw_reason=payload.reason if payload else None,
+        default_reason="COD payment refused at delivery",
+        idempotency_key=idempotency_key,
+        runner_fn=_run_cod_refusal_sync,
+    )

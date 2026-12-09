@@ -25,7 +25,11 @@ from app.models.order_event import OrderStatusEvent
 from app.models.payment import PaymentAttempt
 from app.models.payment_event import PaymentEvent
 from app.models.user import User
-from app.services.orders import capture_order_reservations, transition_order_status
+from app.services.orders import (
+    capture_order_reservations,
+    release_order_reservations,
+    transition_order_status,
+)
 
 PAYMENT_STATUSES = frozenset(
     {
@@ -81,6 +85,84 @@ def validate_payment_transition(from_status: str, to_status: str) -> None:
         )
 
 
+def _prepare_cod_order_and_attempts(
+    session: Session,
+    *,
+    order_id: uuid.UUID,
+    actor_user_id: uuid.UUID,
+    reason: str,
+    target_payment_status: str,
+    action_label: str,
+) -> tuple[str, Order, list[PaymentAttempt]]:
+    """Validate reason, active admin, and locked COD order/attempts for capture or refusal."""
+    clean_reason = reason.strip()
+    if not clean_reason:
+        raise ValidationDomainError(f"Reason is required to {action_label} COD payment.")
+    if len(clean_reason) > _REASON_MAX_LEN:
+        raise ValidationDomainError(
+            f"Reason must not exceed {_REASON_MAX_LEN} characters."
+        )
+
+    actor = session.get(User, actor_user_id)
+    if actor is None or actor.role != "admin" or actor.status != "active":
+        raise AuthorizationError(f"Only active admin users can {action_label} COD payments.")
+
+    order = session.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    if order is None:
+        raise NotFoundError(f"Order {order_id} was not found.")
+
+    if (
+        order.payment_method != "cod"
+        or order.status in {"cancelled", "failed", "delivered"}
+        or order.payment_status != "cod_pending"
+    ):
+        raise InvalidStateTransitionError(
+            f"Order {order.order_number} is not eligible for COD payment {action_label}."
+        )
+    validate_payment_transition(order.payment_status, target_payment_status)
+
+    attempts = list(
+        session.scalars(
+            select(PaymentAttempt)
+            .where(PaymentAttempt.order_id == order.id)
+            .order_by(PaymentAttempt.id.asc())
+            .with_for_update()
+        )
+    )
+    return clean_reason, order, attempts
+
+
+def _record_cod_payment_attempt(
+    session: Session,
+    *,
+    order: Order,
+    attempts: list[PaymentAttempt],
+    target_status: str,
+    action_payload: dict[str, str],
+    current_now: datetime,
+) -> None:
+    if attempts:
+        latest_attempt = max(attempts, key=lambda item: (item.created_at, item.id))
+        validate_payment_transition(latest_attempt.status, target_status)
+        latest_attempt.status = target_status
+        latest_attempt.payment_action = action_payload
+        latest_attempt.updated_at = current_now
+    else:
+        session.add(
+            PaymentAttempt(
+                order_id=order.id,
+                provider=None,
+                payment_method="cod",
+                amount_minor=order.amount_due_minor,
+                currency=order.currency,
+                status=target_status,
+                payment_action=action_payload,
+                created_at=current_now,
+                updated_at=current_now,
+            )
+        )
+
+
 def capture_cod_payment(
     session: Session,
     *,
@@ -91,40 +173,13 @@ def capture_cod_payment(
 ) -> Order:
     """Capture COD payment as an active admin, recording actor, timestamp, and reason."""
     current_now = _resolve_now(now)
-
-    clean_reason = reason.strip()
-    if not clean_reason:
-        raise ValidationDomainError("Reason is required to capture COD payment.")
-    if len(clean_reason) > _REASON_MAX_LEN:
-        raise ValidationDomainError(
-            f"Reason must not exceed {_REASON_MAX_LEN} characters."
-        )
-
-    actor = session.get(User, actor_user_id)
-    if actor is None or actor.role != "admin" or actor.status != "active":
-        raise AuthorizationError("Only active admin users can capture COD payments.")
-
-    order = session.scalar(select(Order).where(Order.id == order_id).with_for_update())
-    if order is None:
-        raise NotFoundError(f"Order {order_id} was not found.")
-
-    if (
-        order.payment_method != "cod"
-        or order.status in {"cancelled", "failed"}
-        or order.payment_status != "cod_pending"
-    ):
-        raise InvalidStateTransitionError(
-            f"Order {order.order_number} is not eligible for COD payment capture."
-        )
-    validate_payment_transition(order.payment_status, "captured")
-
-    attempts = list(
-        session.scalars(
-            select(PaymentAttempt)
-            .where(PaymentAttempt.order_id == order.id)
-            .order_by(PaymentAttempt.id.asc())
-            .with_for_update()
-        )
+    clean_reason, order, attempts = _prepare_cod_order_and_attempts(
+        session,
+        order_id=order_id,
+        actor_user_id=actor_user_id,
+        reason=reason,
+        target_payment_status="captured",
+        action_label="capture",
     )
 
     capture_order_reservations(
@@ -144,26 +199,14 @@ def capture_cod_payment(
         "captured_at": current_now.isoformat(),
         "reason": clean_reason,
     }
-    if attempts:
-        latest_attempt = max(attempts, key=lambda item: (item.created_at, item.id))
-        validate_payment_transition(latest_attempt.status, "captured")
-        latest_attempt.status = "captured"
-        latest_attempt.payment_action = action_payload
-        latest_attempt.updated_at = current_now
-    else:
-        session.add(
-            PaymentAttempt(
-                order_id=order.id,
-                provider=None,
-                payment_method="cod",
-                amount_minor=order.amount_due_minor,
-                currency=order.currency,
-                status="captured",
-                payment_action=action_payload,
-                created_at=current_now,
-                updated_at=current_now,
-            )
-        )
+    _record_cod_payment_attempt(
+        session,
+        order=order,
+        attempts=attempts,
+        target_status="captured",
+        action_payload=action_payload,
+        current_now=current_now,
+    )
 
     event_reason = f"COD payment captured: {clean_reason}"[:_REASON_MAX_LEN]
     session.add(
@@ -171,6 +214,68 @@ def capture_cod_payment(
             order_id=order.id,
             from_status=order.status,
             to_status=order.status,
+            reason=event_reason,
+            actor_user_id=actor_user_id,
+            created_at=current_now,
+        )
+    )
+    session.flush()
+    return order
+
+
+def refuse_cod_payment(
+    session: Session,
+    *,
+    order_id: uuid.UUID,
+    actor_user_id: uuid.UUID,
+    reason: str,
+    now: datetime | None = None,
+) -> Order:
+    """Refuse/fail COD collection as an active admin, releasing inventory reservations."""
+    current_now = _resolve_now(now)
+    clean_reason, order, attempts = _prepare_cod_order_and_attempts(
+        session,
+        order_id=order_id,
+        actor_user_id=actor_user_id,
+        reason=reason,
+        target_payment_status="failed",
+        action_label="refuse",
+    )
+
+    release_order_reservations(
+        session,
+        order_id=order.id,
+        actor_user_id=actor_user_id,
+        reason=f"COD refusal: {clean_reason}",
+        now=current_now,
+    )
+
+    previous_status = order.status
+    order.status = "failed"
+    order.payment_status = "failed"
+    order.cancellation_reason = clean_reason
+    order.updated_at = current_now
+
+    action_payload = {
+        "refused_by": str(actor_user_id),
+        "refused_at": current_now.isoformat(),
+        "reason": clean_reason,
+    }
+    _record_cod_payment_attempt(
+        session,
+        order=order,
+        attempts=attempts,
+        target_status="failed",
+        action_payload=action_payload,
+        current_now=current_now,
+    )
+
+    event_reason = f"COD payment refused: {clean_reason}"[:_REASON_MAX_LEN]
+    session.add(
+        OrderStatusEvent(
+            order_id=order.id,
+            from_status=previous_status,
+            to_status="failed",
             reason=event_reason,
             actor_user_id=actor_user_id,
             created_at=current_now,

@@ -46,6 +46,12 @@ class AdminCodCapturePayload(BaseModel):
     reason: str | None = Field(default=None, max_length=255)
 
 
+class AdminCodRefusalPayload(BaseModel):
+    """Optional reason payload for COD payment refusal."""
+
+    reason: str | None = Field(default=None, max_length=500)
+
+
 class AdminCustomerSummary(BaseModel):
     """Customer summary DTO for admin customer directory."""
 
