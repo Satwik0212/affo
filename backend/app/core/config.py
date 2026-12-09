@@ -9,8 +9,20 @@ from urllib.parse import urlparse
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.logging import redact_sensitive_text
+
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 _LOCALHOST_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
+_PLACEHOLDER_MARKERS = (
+    "change_me",
+    "changeme",
+    "placeholder",
+    "your_password",
+    "your-secret",
+    "demo_secret",
+    "demo_password",
+    "replace_me",
+)
 
 
 class Settings(BaseSettings):
@@ -26,6 +38,9 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    allow_api_docs_in_production: bool = False
+    app_secret_key: str | None = None
+
     session_cookie_name: str = "affo_session"
     session_ttl_days: int = Field(default=14, ge=1)
     cookie_secure: bool | None = None
@@ -79,29 +94,78 @@ class Settings(BaseSettings):
 
     @property
     def api_docs_enabled(self) -> bool:
-        """Return False in production so OpenAPI/Swagger/ReDoc are disabled."""
-        return not self.is_production
+        """Return False in production unless explicitly enabled."""
+        if self.is_production:
+            return bool(self.allow_api_docs_in_production)
+        return True
 
     @property
     def fastapi_docs_kwargs(self) -> dict[str, str | None]:
         """Return FastAPI docs_url/redoc_url/openapi_url kwargs for the active environment."""
-        if self.is_production:
+        if not self.api_docs_enabled:
             return {"docs_url": None, "redoc_url": None, "openapi_url": None}
         return {"docs_url": "/docs", "redoc_url": "/redoc", "openapi_url": "/openapi.json"}
 
     @model_validator(mode="after")
-    def validate_production_settings(self) -> "Settings":
-        """Fail closed in production when required security/database settings are unsafe."""
+    def validate_security_and_production_settings(self) -> "Settings":
+        """Validate cookie topology and fail closed on unsafe production settings."""
+        if not self.session_cookie_name.strip() or any(
+            ch.isspace() or ch == ";" for ch in self.session_cookie_name
+        ):
+            raise ValueError("SESSION_COOKIE_NAME must be a valid non-empty cookie name.")
+
+        if not self.cookie_path.startswith("/"):
+            raise ValueError("COOKIE_PATH must start with '/'.")
+
+        if self.cookie_samesite == "none" and not self.effective_cookie_secure:
+            raise ValueError("COOKIE_SAMESITE='none' requires COOKIE_SECURE=true.")
+
         if not self.is_production:
             return self
 
         if not self.database_url or not self.database_url.strip():
             raise ValueError("DATABASE_URL must be configured when APP_ENV=production.")
 
+        db_lower = self.database_url.lower()
+        if any(marker in db_lower for marker in _PLACEHOLDER_MARKERS):
+            raise ValueError(
+                "DATABASE_URL contains placeholder credentials when APP_ENV=production."
+            )
+
+        parsed_db = urlparse(self.database_url)
+        db_host = (parsed_db.hostname or "").lower()
+        if not parsed_db.scheme or not db_host:
+            raise ValueError("DATABASE_URL must be a valid connection URL when APP_ENV=production.")
+        if db_host in _LOCALHOST_HOSTS:
+            raise ValueError(
+                "Localhost DATABASE_URL host is forbidden when APP_ENV=production."
+            )
+
+        if self.db_echo:
+            raise ValueError("DB_ECHO must be false when APP_ENV=production.")
+
+        if self.cookie_secure is False:
+            raise ValueError("COOKIE_SECURE cannot be false when APP_ENV=production.")
+
+        if self.app_secret_key is not None:
+            clean_secret = self.app_secret_key.strip()
+            if not clean_secret or any(
+                marker in clean_secret.lower() for marker in _PLACEHOLDER_MARKERS
+            ):
+                raise ValueError(
+                    "APP_SECRET_KEY cannot be blank or a placeholder when APP_ENV=production."
+                )
+            if len(clean_secret) < 32:
+                raise ValueError(
+                    "APP_SECRET_KEY must be at least 32 characters when APP_ENV=production."
+                )
+
         if not self.cors_origins:
             raise ValueError("CORS_ORIGINS must not be empty when APP_ENV=production.")
 
         for origin in self.cors_origins:
+            if origin.strip() == "*":
+                raise ValueError("Wildcard CORS origin '*' is forbidden when APP_ENV=production.")
             parsed = urlparse(origin)
             hostname = (parsed.hostname or "").lower()
             if not parsed.scheme or not hostname:
@@ -109,6 +173,14 @@ class Settings(BaseSettings):
             if hostname in _LOCALHOST_HOSTS:
                 raise ValueError(
                     f"Localhost CORS origin {origin!r} is forbidden when APP_ENV=production."
+                )
+            if parsed.scheme.lower() != "https":
+                raise ValueError(
+                    f"CORS origin {origin!r} must use https when APP_ENV=production."
+                )
+            if parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+                raise ValueError(
+                    f"CORS origin {origin!r} must not contain path, query, or fragment."
                 )
 
         return self
@@ -120,6 +192,25 @@ class Settings(BaseSettings):
                 "DATABASE_URL is not configured. Set DATABASE_URL in the environment or .env."
             )
         return self.database_url
+
+    def safe_summary(self) -> dict[str, object]:
+        """Return non-sensitive configuration diagnostics with credentials redacted."""
+        return {
+            "app_name": self.app_name,
+            "app_env": self.app_env,
+            "log_level": self.log_level,
+            "cors_origins": list(self.cors_origins),
+            "api_docs_enabled": self.api_docs_enabled,
+            "cookie_secure": self.effective_cookie_secure,
+            "cookie_samesite": self.cookie_samesite,
+            "database_url": (
+                redact_sensitive_text(self.database_url) if self.database_url else None
+            ),
+            "app_secret_key": "[REDACTED]" if self.app_secret_key else None,
+        }
+
+    def __repr__(self) -> str:
+        return f"Settings({self.safe_summary()!r})"
 
 
 @lru_cache
