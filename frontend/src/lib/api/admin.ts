@@ -57,12 +57,96 @@ export interface AdminCustomerSummary {
   created_at: string;
 }
 
+export interface AdminReportQueryParams {
+  start_date?: string;
+  end_date?: string;
+  all_time?: boolean;
+}
+
 export interface AdminReportSummary {
   total_orders: number;
   total_revenue: Money;
+  gross_revenue: Money;
+  collected_revenue: Money;
+  net_revenue: Money;
+  refunds_represented: boolean;
   pending_orders: number;
   active_products: number;
   total_customers: number;
+  timezone: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  all_time: boolean;
+}
+
+export interface AdminRevenueTrendPoint {
+  bucket_start: string;
+  label: string;
+  order_count: number;
+  gross_revenue: Money;
+  collected_revenue: Money;
+  net_revenue: Money;
+}
+
+export interface AdminRevenueTrendsResponse {
+  granularity: 'daily' | 'weekly' | 'monthly';
+  timezone: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  all_time: boolean;
+  refunds_represented: boolean;
+  points: AdminRevenueTrendPoint[];
+}
+
+export interface AdminTopProductMetric {
+  product_id: string;
+  product_name: string;
+  units_sold: number;
+  gross_revenue: Money;
+  collected_revenue: Money;
+}
+
+export interface AdminCategoryBreakdownItem {
+  category_id: string;
+  category_name: string;
+  units_sold: number;
+  gross_revenue: Money;
+  collected_revenue: Money;
+}
+
+export interface AdminOrderStatusBreakdownItem {
+  status: string;
+  order_count: number;
+  gross_revenue: Money;
+}
+
+export interface AdminAnalyticsBreakdownsResponse {
+  timezone: string;
+  start_date?: string | null;
+  end_date?: string | null;
+  all_time: boolean;
+  top_products: AdminTopProductMetric[];
+  categories: AdminCategoryBreakdownItem[];
+  order_statuses: AdminOrderStatusBreakdownItem[];
+}
+
+function buildReportQuery(
+  params?: AdminReportQueryParams & {
+    granularity?: 'daily' | 'weekly' | 'monthly';
+    limit?: number;
+  }
+): string {
+  const qs = new URLSearchParams();
+  if (params?.granularity) qs.set('granularity', params.granularity);
+  if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+  if (params?.all_time) {
+    qs.set('all_time', 'true');
+  } else {
+    if (params?.start_date) qs.set('start_date', params.start_date);
+    if (params?.end_date) qs.set('end_date', params.end_date);
+  }
+  const query = qs.toString();
+  return query ? `?${query}` : '';
 }
 
 export interface AdminProductVariantSummary {
@@ -196,12 +280,52 @@ export const adminApi = {
     return apiClient.get<PaginatedList<AdminCustomerSummary>>('/admin/customers');
   },
 
-  getSummary(): Promise<AdminReportSummary> {
+  getSummary(params?: AdminReportQueryParams): Promise<AdminReportSummary> {
     if (isDemoMode()) return assertApiMode('adminApi.getSummary');
-    return apiClient.get<AdminReportSummary>('/admin/reports/summary');
+    return apiClient.get<AdminReportSummary>(`/admin/reports/summary${buildReportQuery(params)}`);
   },
 
-  exportOrdersCsvUrl(): string {
-    return `${API_BASE_URL.replace(/\/+$/, '')}/admin/reports/orders.csv`;
+  getTrends(
+    params?: AdminReportQueryParams & { granularity?: 'daily' | 'weekly' | 'monthly' }
+  ): Promise<AdminRevenueTrendsResponse> {
+    if (isDemoMode()) return assertApiMode('adminApi.getTrends');
+    return apiClient.get<AdminRevenueTrendsResponse>(
+      `/admin/reports/trends${buildReportQuery(params)}`
+    );
+  },
+
+  getBreakdowns(
+    params?: AdminReportQueryParams & { limit?: number }
+  ): Promise<AdminAnalyticsBreakdownsResponse> {
+    if (isDemoMode()) return assertApiMode('adminApi.getBreakdowns');
+    return apiClient.get<AdminAnalyticsBreakdownsResponse>(
+      `/admin/reports/breakdowns${buildReportQuery(params)}`
+    );
+  },
+
+  exportOrdersCsvUrl(params?: AdminReportQueryParams): string {
+    return `${API_BASE_URL.replace(/\/+$/, '')}/admin/reports/orders.csv${buildReportQuery(params)}`;
+  },
+
+  async exportOrdersCsv(params?: AdminReportQueryParams): Promise<Blob> {
+    if (isDemoMode()) return assertApiMode('adminApi.exportOrdersCsv');
+    const response = await fetch(this.exportOrdersCsvUrl(params), {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      let message = `CSV export failed (${response.status})`;
+      try {
+        const body = (await response.json()) as {
+          error?: { message?: string };
+          detail?: string;
+        };
+        message = body?.error?.message || body?.detail || message;
+      } catch {
+        // Ignore non-JSON error payloads
+      }
+      throw new Error(message);
+    }
+    return response.blob();
   },
 };
