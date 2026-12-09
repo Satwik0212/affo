@@ -1,8 +1,10 @@
 """Profile, account deletion, and saved address services."""
 
+import re
 import uuid
 
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError, ValidationDomainError
@@ -13,7 +15,9 @@ from app.repositories import addresses as addresses_repo
 from app.schemas.address import AddressDto, CreateAddressPayload, UpdateAddressPayload
 from app.schemas.auth import AuthCustomer
 from app.schemas.profile import DeletionRequestResponse, UpdateProfileRequest
-from app.services.auth import to_auth_customer
+from app.services.auth import normalize_phone, to_auth_customer
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _to_address_dto(address: Address) -> AddressDto:
@@ -35,6 +39,17 @@ def get_profile(user: User) -> AuthCustomer:
     return to_auth_customer(user)
 
 
+def _to_deletion_request_response(
+    deletion_request: DeletionRequest,
+) -> DeletionRequestResponse:
+    return DeletionRequestResponse(
+        request_id=str(deletion_request.id),
+        status=deletion_request.status,
+        submitted_at=deletion_request.submitted_at,
+        resolved_at=deletion_request.resolved_at,
+    )
+
+
 def update_profile(
     session: Session,
     user: User,
@@ -42,39 +57,56 @@ def update_profile(
 ) -> AuthCustomer:
     """Update the authenticated user's name, email, or phone."""
     conflict_filters = []
+    fields_set = payload.model_fields_set
 
-    if payload.name is not None:
-        cleaned_name = payload.name.strip()
-        if not cleaned_name:
+    if "name" in fields_set:
+        if payload.name is None or not payload.name.strip():
             raise ValidationDomainError(
                 "Name cannot be blank.",
                 fields=[{"field": "name", "message": "Name cannot be blank."}],
             )
-        user.name = cleaned_name
+        user.name = payload.name.strip()
 
-    if payload.phone is not None:
-        cleaned_phone = payload.phone.strip()
-        if not cleaned_phone:
+    if "phone" in fields_set:
+        if payload.phone is None or not payload.phone.strip():
             raise ValidationDomainError(
                 "Phone cannot be blank.",
                 fields=[{"field": "phone", "message": "Phone cannot be blank."}],
             )
-        if cleaned_phone != user.phone:
-            conflict_filters.append(User.phone == cleaned_phone)
-        user.phone = cleaned_phone
+        normalized_phone = normalize_phone(payload.phone)
+        if normalized_phone != user.phone:
+            conflict_filters.append(User.phone == normalized_phone)
+            user.phone = normalized_phone
+            user.phone_verified_at = None
 
-    if payload.email is not None:
-        cleaned_email = payload.email.strip().lower() or None
-        if cleaned_email is not None and cleaned_email != (user.email or "").lower():
-            conflict_filters.append(func.lower(User.email) == cleaned_email)
-        user.email = cleaned_email
+    if "email" in fields_set:
+        if payload.email is None:
+            if user.email is not None:
+                user.email = None
+                user.email_verified_at = None
+        else:
+            cleaned_email = payload.email.strip().lower()
+            if not cleaned_email or not _EMAIL_RE.match(cleaned_email):
+                raise ValidationDomainError(
+                    "Invalid email address.",
+                    fields=[{"field": "email", "message": "Invalid email address."}],
+                )
+            if cleaned_email != (user.email or "").lower():
+                conflict_filters.append(func.lower(User.email) == cleaned_email)
+                user.email = cleaned_email
+                user.email_verified_at = None
 
     if conflict_filters:
         existing_stmt = select(User.id).where(User.id != user.id, or_(*conflict_filters))
         if session.scalar(existing_stmt) is not None:
             raise ConflictError("Phone or email is already in use by another account.")
 
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise ConflictError("Phone or email is already in use by another account.") from exc
+
     session.refresh(user)
     return to_auth_customer(user)
 
@@ -84,27 +116,66 @@ def request_account_deletion(
     user: User,
 ) -> DeletionRequestResponse:
     """Create or return an active pending account deletion request."""
+    session.scalar(select(User.id).where(User.id == user.id).with_for_update())
+
     existing_stmt = select(DeletionRequest).where(
         DeletionRequest.user_id == user.id,
         DeletionRequest.status == "pending",
     )
     existing = session.scalar(existing_stmt)
     if existing is not None:
-        return DeletionRequestResponse(
-            request_id=str(existing.id),
-            status=existing.status,
-            submitted_at=existing.submitted_at,
-        )
+        return _to_deletion_request_response(existing)
 
     deletion_request = DeletionRequest(user_id=user.id, status="pending")
     session.add(deletion_request)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        existing = session.scalar(existing_stmt)
+        if existing is not None:
+            return _to_deletion_request_response(existing)
+        raise
+
     session.refresh(deletion_request)
-    return DeletionRequestResponse(
-        request_id=str(deletion_request.id),
-        status=deletion_request.status,
-        submitted_at=deletion_request.submitted_at,
+    return _to_deletion_request_response(deletion_request)
+
+
+def list_account_deletion_requests(
+    session: Session,
+    user: User,
+) -> list[DeletionRequestResponse]:
+    """List account deletion requests owned by the authenticated user."""
+    rows = list(
+        session.scalars(
+            select(DeletionRequest)
+            .where(DeletionRequest.user_id == user.id)
+            .order_by(DeletionRequest.submitted_at.desc(), DeletionRequest.id.desc())
+        )
     )
+    return [_to_deletion_request_response(row) for row in rows]
+
+
+def get_account_deletion_request(
+    session: Session,
+    user: User,
+    request_id: str,
+) -> DeletionRequestResponse:
+    """Return a single account deletion request owned by the authenticated user."""
+    try:
+        parsed_id = uuid.UUID(request_id)
+    except ValueError as exc:
+        raise NotFoundError(f"Deletion request {request_id} not found") from exc
+
+    row = session.scalar(
+        select(DeletionRequest).where(
+            DeletionRequest.id == parsed_id,
+            DeletionRequest.user_id == user.id,
+        )
+    )
+    if row is None:
+        raise NotFoundError(f"Deletion request {request_id} not found")
+    return _to_deletion_request_response(row)
 
 
 def list_addresses(session: Session, user: User) -> list[AddressDto]:
