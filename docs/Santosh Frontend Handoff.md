@@ -335,3 +335,20 @@ This document records backend feature contracts merged to `main` for frontend in
   - `frontend/src/pages/admin/AdminAuditPage.tsx` (or admin audit/notifications views)
 - **Frontend Acceptance Criteria**:
   - Admin notifications bell/feed shows live `unread_count`, supports mark-read & read-all, and admin audit log view filters/paginates sanitized `AuditEvent` records.
+
+---
+
+## F26 — COD Order Handling and Collection
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/65 (`19b678d56203055f244da63df5a9e1e281215592`)
+- **Merge Commit SHA**: `6ea9b7bf0ca97ab97b80e013fcc3e6a40075ecdf`
+- **API Endpoints** (all protected by `require_admin` — `401`/`403` for non-admins):
+  - `POST /api/v1/admin/orders/{order_id}/cod/capture` (supports `Idempotency-Key` replay/`409`; transitions COD `payment_status` to `captured` with `FOR UPDATE` locking)
+  - `POST /api/v1/admin/orders/{order_id}/cod/refuse` (`{ reason? }`, supports `Idempotency-Key` replay/`409`; releases inventory reservations and records failed payment/order/status-event state)
+  - `PATCH /api/v1/admin/orders/{order_id}/status` — blocks COD orders from transitioning to `delivered` while `payment_status != "captured"` (`409`).
+  - Non-COD orders calling COD capture/refusal endpoints are rejected (`409`/`422`).
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/admin.ts`
+  - `frontend/src/pages/admin/AdminOrderDetailPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Admin order detail exposes COD collection (capture) and refusal actions only for COD orders with `payment_status != "captured"`, passes `Idempotency-Key`, and blocks/guides `delivered` transitions until COD payment is captured.
