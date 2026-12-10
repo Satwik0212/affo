@@ -1,5 +1,5 @@
 import { apiClient, assertApiMode } from './client';
-import { isDemoMode } from './config';
+import { API_BASE_URL, isDemoMode } from './config';
 import type { Money, PaginatedList } from './types';
 
 export interface ServiceabilityResponse {
@@ -209,5 +209,33 @@ export const ordersApi = {
       `/orders/${encodeURIComponent(orderId)}/cancel`,
       reason ? { reason } : {}
     );
+  },
+
+  getOrderReceiptUrl(orderId: string): string {
+    return `${API_BASE_URL.replace(/\/+$/, '')}/orders/${encodeURIComponent(orderId)}/invoice`;
+  },
+
+  async downloadOrderReceipt(orderId: string): Promise<{ blob: Blob; filename: string }> {
+    if (isDemoMode()) return assertApiMode('ordersApi.downloadOrderReceipt');
+    const response = await fetch(this.getOrderReceiptUrl(orderId), {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      let message = `Unable to download Order Receipt (${response.status})`;
+      try {
+        const body = (await response.json()) as { error?: { message?: string }; detail?: string };
+        message = body?.error?.message || body?.detail || message;
+      } catch {
+        // Ignore non-JSON error payloads
+      }
+      throw new Error(message);
+    }
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    return {
+      blob: await response.blob(),
+      filename: match?.[1] || `receipt-${orderId}.html`,
+    };
   },
 };
