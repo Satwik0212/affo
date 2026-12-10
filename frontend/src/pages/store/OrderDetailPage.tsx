@@ -17,6 +17,7 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { OrderStatus } from '../../types';
 import { businessInfo } from '../../config/business';
+import { formatMailtoHref, formatTelHref, formatWhatsAppHref } from '../../lib/contact';
 import {
   ChevronRight,
   Clock,
@@ -29,6 +30,7 @@ import {
   XCircle,
   Phone,
   Mail,
+  MessageSquare,
 } from 'lucide-react';
 
 const ORDER_STEPS: OrderStatus[] = [
@@ -618,14 +620,39 @@ export const OrderDetailPage: React.FC = () => {
               If you need to change your morning delivery instructions or report an item issue, reach out to customer care.
             </p>
             <div className="pt-2 space-y-1.5">
-              <div className="flex items-center gap-2">
+              <a
+                href={formatTelHref(businessInfo.supportPhone) ?? undefined}
+                className="flex items-center gap-2 hover:text-forest transition-colors"
+              >
                 <Phone className="w-3.5 h-3.5 text-forest" />
                 <span>{businessInfo.supportPhone}</span>
-              </div>
-              <div className="flex items-center gap-2">
+              </a>
+              <a
+                href={formatMailtoHref(businessInfo.supportEmail) ?? undefined}
+                className="flex items-center gap-2 hover:text-forest transition-colors"
+              >
                 <Mail className="w-3.5 h-3.5 text-forest" />
                 <span>{businessInfo.supportEmail}</span>
-              </div>
+              </a>
+              {formatWhatsAppHref(
+                businessInfo.whatsappNumber,
+                `Hi Annapurna team, I need help with order ${order.id}.`
+              ) && (
+                <a
+                  href={
+                    formatWhatsAppHref(
+                      businessInfo.whatsappNumber,
+                      `Hi Annapurna team, I need help with order ${order.id}.`
+                    ) ?? undefined
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 text-forest font-medium hover:underline"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-forest" />
+                  <span>Chat on WhatsApp</span>
+                </a>
+              )}
             </div>
           </div>
 
