@@ -399,3 +399,80 @@ This document records backend feature contracts merged to `main` for frontend in
   - `frontend/src/pages/store/ProfilePage.tsx`
 - **Frontend Acceptance Criteria**:
   - Profile edit handles `409` duplicate phone/email, `422` validation errors, and deletion request list/detail displays `status`, `submitted_at`, and `resolved_at`.
+
+---
+
+## F12 — Configurable PIN Serviceability
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/78 (`6b8587bfba742ec8b222e82961c9a34e8696d061`)
+- **Merge / Wiring Commit SHAs**: `88916075d57bb65f12ada337b0e958a5c3d9f2f0` (PR merge), `ce3dc8993d05c43afd69b66c7a33c33a6bd112b4` (wiring), `ea72e904c0e7baac41ea6de40153a138a4c33051` (CI green)
+- **Alembic Migration**: `0007_serviceability` (`serviceable_pincodes`)
+- **API Contracts**:
+  - `POST /api/v1/serviceability/check` (`{ pincode }`) and `GET /api/v1/serviceability/check?pincode=XXXXXX` — returns `serviceable: boolean`, `pincode`, `city`, `state`, `min_order_minor`, `delivery_fee_minor`, `message`. **Fail-closed**: unconfigured or inactive PINs return `serviceable: false`; invalid formats return `422`.
+  - Admin CRUD (`require_admin`, `401`/`403` for non-admins, `AuditEvent` logged): `GET /api/v1/admin/serviceability/pincodes`, `POST /api/v1/admin/serviceability/pincodes` (`201`, `409` duplicate PIN), `PATCH /api/v1/admin/serviceability/pincodes/{pincode_id}`, `DELETE /api/v1/admin/serviceability/pincodes/{pincode_id}` (`204`).
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/serviceability.ts` (or checkout/address helper)
+  - `frontend/src/pages/admin/AdminDeliveryPage.tsx` (PIN configuration management)
+  - `frontend/src/pages/store/CheckoutPage.tsx` (live PIN serviceability check; never claim serviceable when `serviceable: false`)
+- **Frontend Acceptance Criteria**:
+  - Storefront disables delivery promise when `serviceable: false` and surfaces `min_order_minor` / `delivery_fee_minor` when configured; admin UI manages PINs via live API.
+
+---
+
+## F13 — Configurable Delivery Slots & Capacity
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/81 (`6994b07124e3075550a2f58577156be049516044`)
+- **Merge / Wiring Commit SHAs**: `7f8f4a1ff4a6c604c5a71f6b69ce8063f23a14cd` (PR merge + wiring), `34d6e5faf59f62ddc89982c26baa587b5739f0e8` (CI green)
+- **Alembic Migration**: `0008_delivery_slots` (`delivery_slots`)
+- **API Contracts**:
+  - `GET /api/v1/delivery/slots?slot_date=YYYY-MM-DD` — returns active open slots within `Asia/Kolkata` cutoff and remaining capacity (`items` empty until admin configures slots).
+  - Admin CRUD (`require_admin`, `401`/`403` for non-admins, `AuditEvent` logged): `GET /api/v1/admin/delivery/slots`, `POST /api/v1/admin/delivery/slots` (`201`), `PATCH /api/v1/admin/delivery/slots/{slot_id}`, `DELETE /api/v1/admin/delivery/slots/{slot_id}` (`204`).
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/delivery.ts`
+  - `frontend/src/pages/admin/AdminDeliveryPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Slot picker shows only API-returned open slots (never fabricated slots when empty); admin UI creates, updates, toggles, and deletes slots with `409`/`422` handling.
+
+---
+
+## F23 — WhatsApp Dispatch Sharing (MVP)
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/82 (`cfd81cc861cf7bd836a7fe6001f3bc14082fbc03`)
+- **Merge Commit SHA**: `4aad0ae047037fcbb899535eb2e6017b0162da0c`
+- **API Contract** (`require_admin`, `401`/`403` for non-admins):
+  - `POST /api/v1/admin/delivery/orders/{order_id}/dispatch-message` — returns `AdminDeliveryDispatchMessageResponse` (`order_id`, `order_number`, `order_status`, `payment_method`, `payment_status`, `currency`, `total_minor`, `amount_due_minor`, `message_text`, `whatsapp_share_url`, `generated_at`) and records an `AuditEvent`; returns `409` for `cancelled`/`failed` orders and `404` if missing.
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/admin.ts`
+  - `frontend/src/pages/admin/AdminOrderDetailPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Admin order detail exposes a "Share WhatsApp Dispatch" action for active orders using the server-generated `whatsapp_share_url` / `message_text` (no driver management or hardcoded driver phone numbers).
+
+---
+
+## F31 — Customer Website Notifications
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/79 (`d981eeca3a45bc2653a9a29a5edcb15f2fcaa0f3`)
+- **Merge / Wiring Commit SHAs**: `c959f31432ccdfb95bda1aeb13021df50fd79505` (PR merge), `1e7b66a4bea9fc6703c063ff553ad18a78979c82` (wiring, CI green)
+- **API Contracts** (authenticated customer, `401` if unauthenticated):
+  - `GET /api/v1/me/notifications?is_read=...&cursor=...&limit=1..100` — returns `items`, `unread_count`, `next_cursor`, `has_more` within the 90-day retention window.
+  - `POST /api/v1/me/notifications/{notification_id}/read` — idempotent mark-as-read (`404` if missing or owned by another user).
+  - `POST /api/v1/me/notifications/read-all` — marks all unread customer notifications within retention as read.
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/notifications.ts`
+  - `frontend/src/components/storefront/StoreHeader.tsx` / customer notifications view
+- **Frontend Acceptance Criteria**:
+  - Customer bell/list renders live `unread_count` and paginated notifications, supports mark-read & read-all, and never fabricates demo notifications in API mode.
+
+---
+
+## F35 — Downloadable Order Receipt / Invoice
+
+- **Merged PR**: https://github.com/Satwik0212/affo/pull/77 (`3d0c57f99e366d61390e3e2efe81da92eb403262`)
+- **Merge Commit SHA**: `e4419798011436d9c41f28431457d73b388a29b1`
+- **API Contract** (authenticated customer, `401` if unauthenticated, `404` if missing or owned by another user):
+  - `GET /api/v1/orders/{order_id}/invoice` — returns `text/html; charset=utf-8` with `Content-Disposition: attachment; filename="receipt-<order_number>.html"` and `Cache-Control: no-store`, rendered strictly from immutable `Order`, `address_snapshot`, and `OrderItem` snapshots and labeled **Order Receipt** (not a GST Tax Invoice).
+- **Required Frontend Files**:
+  - `frontend/src/lib/api/orders.ts`
+  - `frontend/src/pages/store/OrderDetailPage.tsx`
+- **Frontend Acceptance Criteria**:
+  - Order detail provides a "Download Receipt" action targeting `/api/v1/orders/{order_id}/invoice` with session credentials and labels the document as Order Receipt.
