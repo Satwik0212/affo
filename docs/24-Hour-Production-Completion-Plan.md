@@ -1,155 +1,180 @@
-# Annapurna (`Satwik0212/affo`) — 24-Hour Final Production-Readiness Audit & Completion Plan
+# Annapurna (`Satwik0212/affo`) — Final Production-Readiness Audit & 24-Hour Completion Plan
 
-**Audit Baseline:**
-- **`origin/main` SHA:** `58014df1c45c5354432228473e55a0bfa58854c5` (PRs `#1`–`#74` merged)
-- **Alembic Head:** `0006_engagement_ops_schema` (single linear head `0001` → `0006`)
+**Verified Repository Baseline:**
+- **`origin/main` SHA:** `c0cb22666ffa588e69548c2cae8817e56b24317e` (includes PRs `#1`–`#74` + prior audit commit)
+- **Alembic Head:** `0006_engagement_ops_schema` (single linear chain `0001` → `0006`)
+- **Feature Authority:** `docs/features_implementation.md` (`F01`–`F42`, exact 42 features)
 - **Local PostgreSQL Tooling:** Docker Compose (`postgres:16-alpine`, `annapurna_local_pgdata`, non-privileged `annapurna_app`, fail-closed `db-reset`, LF-enforced `infra/init/01-init-app-user.sh`)
-- **Open PRs at Audit Time:**
-  - **PR #75** (`Santoshray-27`, `feat/F09-customer-profile-deletion` → `main`, `e256e0d`): `mergeable=True` (`clean`), `Frontend build: success`
-  - **PR #61** (`Santoshray-27`, `feat/F22-customer-administration` → `main`, `f3ad1e2`): `mergeable=unknown` (verify/rebase against `58014df`), `Frontend build: success`
-  - **PR #42** (`Santoshray-27`, `feat/F32-whatsapp-phone-contact` → `main`, `70eed91`): **BLOCKED** by owner approval of real production contact details + overlap with `StoreFooter.tsx` / `OrderDetailPage.tsx`
 
 ---
 
-## 1. Executive Conclusion: What Can & Cannot Be Production-Ready in 24 Hours
+## 1. Maturity Separation & Executive Conclusion
 
-- **Can Be Production-Ready in 24 Hours (COD-Only Single-Process MVP):**
-  - Core storefront & customer flows (`F01`–`F05`, `F07`, `F09`–`F11`, `F14`–`F17`) and admin operations (`F18`–`F22`, `F24`, `F26`, `F38`, `F42`) once remaining frontend API-mode decoupling, `F39` trusted-proxy `X-Forwarded-For` hardening, `F12`/`F13`/`F23`/`F31` engineering-default implementations, `F35` backup/restore scripts & drill, and open PR #75/#61 merges are completed.
-- **Cannot Be Production-Ready Without External Owner/Vendor Input:**
-  - **F08** (SMS/OTP + DLT), **F25** (Razorpay/online payment gateway), **F27** (gateway refunds/reconciliation), **F32** (owner-approved phone/WhatsApp/legal entity/FSSAI in `business.ts`), **F34** (external email/SMS/Sentry), **F41** (hosting/domain/TLS/managed PostgreSQL), and **horizontal scaling** of `F39` (requires Redis/shared rate-limit store).
-  - **Verdict:** Launchable in 24h **only** as a **COD-only, single-worker/single-process MVP** behind a trusted reverse proxy **if and only if** the owner provides hosting/domain/TLS (`F41`), managed PostgreSQL, and approved contact/legal details (`F32` / `business.ts`).
+We strictly distinguish five maturity states so no test-passing component is mislabeled as production-hosted:
+
+1. **Code-complete:** Implemented across all required application layers (DB/API/FE/tests) with CI passing.
+2. **Locally verified:** Verified end-to-end against local PostgreSQL (`db-up`, `db-migrate`, `db-smoke`, `pytest`, `npm run build`, `npm test`).
+3. **Staging-ready:** All code, migrations, trusted-proxy hardening, backup scripts, and demo-data cleanup merged to `main`.
+4. **Production-hosted:** Hosted infrastructure, DNS, TLS, managed PostgreSQL, rotated secrets outside Git, backup/restore drill, and `/health/ready` live on public HTTPS domain.
+5. **Blocked by credentials/vendor/owner decisions:** Cannot ship without external accounts, credentials, legal copy, or policy sign-off.
+
+### What Can & Cannot Be Production-Ready in 24 Hours
+- **Achievable in 24 hours (Staging-Ready COD-Only Single-Process MVP):**
+  - Merge open clean frontend PRs (**#75**, **#61**), remove remaining frontend storefront/demo leakage (`F01`, `F03`, `F06` fake ratings, `F29`/`F30` demo UI), harden `F39` trusted-proxy `X-Forwarded-For`, implement `F40` backup/restore scripts, and ship engineering-default PRs for `F12`, `F13`, `F23` (WhatsApp dispatch summary), `F31` (website notifications), and `F35` (non-tax order receipt/invoice download).
+- **Explicit "Cannot Ship in 24 Hours" Blockers:**
+  - **F08** (OTP account recovery — requires SMS vendor + DLT onboarding).
+  - **F25** (Online payment gateway — requires Cashfree/gateway KYC, merchant keys, webhook secret).
+  - **F27** (Refunds & gateway reconciliation — depends on `F25`).
+  - **F28** (Coupons & promotions — deferred pending discount/stacking policy; `422` enforced).
+  - **F29 / F30** (Wallet & referral rewards — deferred pending accounting/return-period policy; `422` enforced).
+  - **F34** (External email/SMS/downtime alerts — requires SMTP/SMS/monitoring vendor credentials).
+  - **F41** (Production hosting — **production hosting cannot be declared possible until the owner confirms/provisions hosting, DNS, TLS, managed PostgreSQL, secret store, off-server backup target, and deployment access**).
+  - **Multi-worker / horizontal scaling of `F39`:** Current rate limiter is in-memory per process; **single-process MVP only** (`uvicorn --workers 1`) unless explicitly approved, and **Redis/shared storage is required before multi-worker or horizontal deployment**.
 
 ---
 
-## 2. Current F01–F42 Status Matrix
+## 2. Exact Current Open PR Table
 
-Statuses used: `COMPLETE`, `IMPLEMENTABLE NOW`, `IMPLEMENTABLE WITH ENGINEERING DEFAULTS`, `BLOCKED BY CUSTOMER/OWNER DECISION`, `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL`, `DEFERRED`, `CONTRADICTED`, `NOT STARTED`.
+| PR | Title | Author | Branch → Base | Head SHA | Changed Files | CI Status | Mergeability vs `origin/main` | Classification & Next Action |
+|---|---|---|---|---|---|---|---|---|
+| **#75** | `feat(F09): complete customer profile and deletion requests` | `Santoshray-27` | `feat/F09-customer-profile-deletion` → `main` | `e256e0d8c097acb172d3143d5422b6ea1fe38525` | `auth.ts`, `profile.ts`, `ProfilePage.tsx`, `ProfileAndDeletion.test.tsx` | `Frontend build`: **success** (`CodeRabbit`: skipped) | `NO_CONFLICT` (`git merge-tree` exit `0`) | **1. Safe to review and merge now** |
+| **#61** | `feat(F22): complete customer administration` | `Santoshray-27` | `feat/F22-customer-administration` → `main` | `f3ad1e2329ec9982b7e955125b19521eeb8819c8` | `admin.ts`, `AdminCustomersPage.tsx`, `AdminCustomersPage.test.tsx` | `Frontend build`: **success** (`CodeRabbit`: skipped) | `NO_CONFLICT` (`git merge-tree` exit `0`, rebased!) | **2. Safe after PR #75** (review & merge next) |
+| **#42** | `feat(F32): complete WhatsApp and phone contact` | `Santoshray-27` | `feat/F32-whatsapp-phone-contact` → `main` | `70eed91004941dd84d9772dc40f60dc3e1e9513a` | `HelpDrawer*`, `StoreFooter.tsx`, `contact*`, `OrderDetailPage.tsx` | `Frontend build`: **success** (`CodeRabbit`: skipped) | Overlaps `StoreFooter.tsx` (F01) & `OrderDetailPage.tsx` (F17) | **6. Blocked by owner contact approval + rebase required** |
 
-| ID | Feature | Current Status | Layers Present | Production Gap / Blocker | 24h Window? |
+---
+
+## 3. Corrected F01–F42 Status Matrix (`docs/features_implementation.md`)
+
+Statuses: `COMPLETE`, `IMPLEMENTABLE NOW`, `IMPLEMENTABLE WITH ENGINEERING DEFAULTS`, `BLOCKED BY CUSTOMER/OWNER DECISION`, `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL`, `DEFERRED`, `CONTRADICTED`, `NOT STARTED`.
+
+| ID | Feature | Status | Maturity Tier | Gaps / Missing Files / Blockers | 24h? |
 |---|---|---|---|---|---|
-| **F01** | Home page, brand content & navigation | `IMPLEMENTABLE NOW` | FE (`HomePage.tsx`, `StoreHeader.tsx`, `StoreFooter.tsx`) | Decouple `StoreHeader`/`HarvestBeltSection`/`CategorySpotlightSection` from demo `AppStoreContext`; gate unapproved `brandClaims`/`business.ts` | Yes (FE + owner copy) |
-| **F02** | Product catalogue list | `COMPLETE` | BE (`categories.py`, `products.py`, PR #43) + FE | Live API active-variant visibility enforced | Yes |
-| **F03** | Categories & navigation | `IMPLEMENTABLE NOW` | BE + FE (`CategoryPage.tsx`, PR #39) | Fix `/category/juices` → `/category/juices-beverages` link in `CategorySpotlightSection.tsx` | Yes |
-| **F04** | Search, filters, sorting & pagination | `COMPLETE` | BE + FE (`ShopPage.tsx`, PR #40) | Live API cursor pagination & filtering | Yes |
-| **F05** | Product details, variants & media | `COMPLETE` | BE + FE (`ProductDetailPage.tsx`, PR #41) | Live API variant/media rendering | Yes |
-| **F06** | Reviews & ratings | `CONTRADICTED` / `DEFERRED` | DB (`0006` `reviews` table) | Storefront/harvest UI shows fake ratings; no review API routes; eligibility/moderation deferred | Remove fake UI (Yes); full F06 (No) |
-| **F07** | Customer registration & login hardening | `COMPLETE` | BE (`auth.py`, PR #69) + FE | E.164 phone normalization, `409` race safety, `429` rate limit | Yes |
-| **F08** | OTP / phone verification | `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL` | None | Requires SMS provider + DLT registration | No |
-| **F09** | Customer profile & deletion request | `IMPLEMENTABLE NOW` | BE (`profile.py`, PR #71) + FE PR #75 open | Merge PR #75 (`e256e0d`) | Yes |
-| **F10** | Saved addresses & default address | `COMPLETE` | BE (PR #46) + FE (PR #51) | Live CRUD, serialized default switch, quoted-address safe delete | Yes |
-| **F11** | Persistent shopping cart | `COMPLETE` | BE (PR #48) + FE (PR #54) | PostgreSQL persistence, set-qty, server-derived availability | Yes |
-| **F12** | PIN serviceability | `IMPLEMENTABLE WITH ENGINEERING DEFAULTS` | DB/BE `serviceability.py` (`0 B`) | Needs admin-managed PIN/zone table + `/api/v1/serviceability/check` (default: unconfigured PINs = unserviceable) | Yes |
-| **F13** | Delivery slots & capacity | `IMPLEMENTABLE WITH ENGINEERING DEFAULTS` | BE `admin_delivery.py` (`0 B`) | Needs admin-configurable slots/capacity/cutoff + quote/order validation | Yes |
-| **F14** | Cart totals & checkout quote | `COMPLETE` | BE (PR #55) + FE (PR #59) | `Idempotency-Key`, `FOR UPDATE`, `422` on unsupported fields | Yes |
-| **F15** | Checkout & order creation | `COMPLETE` | BE (PR #57) + FE (PR #60) | Atomic COD order, inventory lock, cart clear, `201`/`409` | Yes |
-| **F16** | Order confirmation & receipt | `COMPLETE` | BE (PR #45) + FE (PR #50) | Full `OrderDetail` totals, address snapshot, item `unit`/`sku` | Yes |
-| **F17** | Customer order list, detail & cancel | `COMPLETE` | BE (PR #63) + FE (PR #66) | Keyset pagination, sorted `status_events`, atomic cancel/restock | Yes |
-| **F18** | Owner/admin authentication | `COMPLETE` | BE (PR #44) + FE (PR #49) | `create_owner.py`, `require_admin`, `401`/`403` | Yes |
-| **F19** | Admin product CRUD | `COMPLETE` | BE (PR #29) + FE (PR #36) | Draft/active/archived CRUD + inventory summary | Yes |
-| **F20** | Inventory operations & availability | `COMPLETE` | BE (PR #47) + FE (PR #52) | `FOR UPDATE`, server-side low-stock, movement history | Yes |
-| **F21** | Admin dashboard & analytics | `COMPLETE` | BE (PR #53) + FE (PR #56) | IST buckets, gross/collected/net, bounded 5,000-row CSV | Yes |
-| **F22** | Customer administration | `IMPLEMENTABLE NOW` | BE (PR #58) + FE PR #61 open | Rebase/merge PR #61 (`f3ad1e2`) | Yes |
-| **F23** | Delivery dispatch (MVP WhatsApp) | `IMPLEMENTABLE WITH ENGINEERING DEFAULTS` | BE `admin_delivery.py` (`0 B`) | Reduced MVP: WhatsApp dispatch summary generation + audit log (no driver fleet) | Yes |
-| **F24** | Audit log & internal admin notifications | `COMPLETE` | BE (PR #62) + FE (PR #67) | Redacted audit log, active-admin notifications, read/read-all | Yes |
-| **F25** | Online payment gateway | `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL` | BE `payments.py` (`0 B`) | Requires Razorpay/gateway merchant keys & webhook secret | No |
-| **F26** | COD order handling & collection | `COMPLETE` | BE (PR #65) + FE (PR #70) | Capture/refuse endpoints, `delivered` blocked until `captured` | Yes |
-| **F27** | Refunds & gateway reconciliation | `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL` | None | Depends on F25 gateway | No |
-| **F28** | Coupons & promotions | `DEFERRED` | DB (`0006` `coupons`), BE `admin_promotions.py` (`0 B`) | Explicitly gated (`422`) until owner discount/stacking rules | No |
-| **F29** | Customer wallet | `DEFERRED` / `CONTRADICTED` | DB (`0006` `wallets`) | Gated (`422`) in checkout; remove demo wallet UI in API mode | Remove demo UI (Yes) |
-| **F30** | Referrals | `DEFERRED` / `CONTRADICTED` | DB (`0006` `referrals`) | Remove demo referral UI in API mode | Remove demo UI (Yes) |
-| **F31** | Internal website notifications | `IMPLEMENTABLE WITH ENGINEERING DEFAULTS` | DB (`0006` `notifications`), BE `notifications.py` (`0 B`) | Customer order-status in-app notifications + retention policy | Yes |
-| **F32** | WhatsApp & phone contact | `BLOCKED BY CUSTOMER/OWNER DECISION` | FE PR #42 open; `business.ts` | Owner must approve real phone/WhatsApp/email/FSSAI/address | Yes (once owner provides data) |
-| **F33** | Legal pages & policies | `BLOCKED BY CUSTOMER/OWNER DECISION` | Placeholder `business.ts` | Owner must approve legal entity, FSSAI, refund/privacy copy | Yes (once owner provides copy) |
-| **F34** | External email/SMS/monitoring | `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL` | None | Requires SMTP/Resend/SES, SMS, Sentry DSN | No |
-| **F35** | Backup & restore | `IMPLEMENTABLE NOW` | None | Add `pg_dump`/`pg_restore` scripts + tested restore drill | Yes |
-| **F36** | Frontend API-mode decoupling | `IMPLEMENTABLE NOW` | Partial across FE | Remove remaining demo `AppStoreContext` calls in API mode (`StoreHeader`, `HarvestBeltSection`, `SeasonalRecipesSection`, `Wallet`/`Referrals`) | Yes |
-| **F37** | Unapproved claims & fake social proof | `CONTRADICTED` | `brandClaims.ts`, `HomePage.tsx` | Remove/gate unapproved claims (`approved: false`), fake testimonials, fake dish ratings | Yes |
-| **F38** | Secure config & secrets | `COMPLETE` | BE (`config.py`, PR #64) | Production fail-closed validation & redaction | Yes |
-| **F39** | Security controls, privacy & auth | `IMPLEMENTABLE NOW` | BE (`csrf.py`, `rate_limit.py`, PR #68) | **Gap:** `extract_client_ip` blindly trusts `X-Forwarded-For` without trusted proxy list; in-memory limiter is single-process only | Yes (fix `X-Forwarded-For` + document single-process MVP) |
-| **F40** | CI/CD deployment pipeline | `IMPLEMENTABLE WITH ENGINEERING DEFAULTS` | CI (`backend-ci.yml`, `frontend-ci.yml`) | Add build/deploy/migrate workflow once hosting target (`F41`) is chosen | Depends on F41 |
-| **F41** | Hosting, domain, TLS & managed DB | `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL` | None | Owner must provision VPS/PaaS, domain, TLS, managed PostgreSQL | Owner action |
-| **F42** | Release readiness & smoke checks | `COMPLETE` | BE (`release_smoke_check.py`, PR #72) + `infra/` (PR #73/#74) | Alembic single-head, DB readiness, live smoke suite | Yes |
+| **F01** | Home page, brand content & navigation | `CONTRADICTED` / `IMPLEMENTABLE NOW` | Partial (FE) | Unapproved `brandClaims.ts` (`approved:false`), fake testimonials, placeholder `business.ts`, `StoreHeader` demo `AppStoreContext` search/cart | Yes (FE cleanup + owner copy) |
+| **F02** | Product catalogue list | `COMPLETE` | Locally verified | BE (`products.py` PR #43) + FE (`ShopPage.tsx`) live API parity | Yes |
+| **F03** | Categories, subcategories & navigation | `IMPLEMENTABLE NOW` | Partial | `CategoryPage.tsx` (PR #39) done; fix `/category/juices` → `/category/juices-beverages` in `CategorySpotlightSection.tsx` | Yes |
+| **F04** | Product search, filters, sorting & pagination | `COMPLETE` | Locally verified | BE + FE (`ShopPage.tsx` PR #40) live API parity | Yes |
+| **F05** | Product details, variants, images & video | `COMPLETE` | Locally verified | BE + FE (`ProductDetailPage.tsx` PR #41) live API parity | Yes |
+| **F06** | Product reviews & ratings | `CONTRADICTED` / `DEFERRED` | DB `0006` only | `HarvestBeltSection.tsx` renders fake dish ratings (`4.8`–`5.0`); no review routes; eligibility/moderation deferred | Remove fake UI (Yes); Full F06 (No) |
+| **F07** | Customer registration & login | `COMPLETE` | Locally verified | BE (`auth.py` PR #69) + FE live cookie auth, E.164 normalization, `429` rate limit | Yes |
+| **F08** | OTP account recovery | `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL` | Not started | Requires SMS/OTP vendor selection + India DLT onboarding | No |
+| **F09** | Customer profile & deletion request | `IMPLEMENTABLE NOW` | BE verified; FE PR #75 open | Merge PR #75 (`e256e0d`) | Yes |
+| **F10** | Saved addresses & default address | `COMPLETE` | Locally verified | BE (PR #46) + FE (PR #51) | Yes |
+| **F11** | Persistent shopping cart | `COMPLETE` | Locally verified | BE (PR #48) + FE (PR #54) | Yes |
+| **F12** | PIN-code serviceability | `IMPLEMENTABLE WITH ENGINEERING DEFAULTS` | `serviceability.py` (`0 B`) | Add `serviceable_pincodes` table + `/api/v1/serviceability/check` + admin CRUD. **Default:** all unconfigured PINs = unserviceable until admin enables a PIN | Yes |
+| **F13** | Delivery slots | `IMPLEMENTABLE WITH ENGINEERING DEFAULTS` | `admin_delivery.py` (`0 B`) | Add `delivery_slots` table + admin CRUD + `FOR UPDATE` capacity/cutoff check. **Default:** no active slots until admin configures them | Yes |
+| **F14** | Cart totals, coupon & checkout quote | `COMPLETE` | Locally verified | BE (PR #55) + FE (PR #59); `coupon_code` / `wallet_amount_minor` / `slot_id` gated `422` | Yes |
+| **F15** | Checkout & order creation | `COMPLETE` | Locally verified | BE (PR #57) + FE (PR #60) | Yes |
+| **F16** | Order confirmation & receipt | `COMPLETE` | Locally verified | BE (PR #45) + FE (PR #50) | Yes |
+| **F17** | Customer order list, detail, timeline & cancel | `COMPLETE` | Locally verified | BE (PR #63) + FE (PR #66) | Yes |
+| **F18** | Owner/admin authentication & protected area | `COMPLETE` | Locally verified | BE (PR #44) + FE (PR #49) | Yes |
+| **F19** | Product CRUD, duplication & bulk editing | `IMPLEMENTABLE NOW` | Partial (CRUD complete) | `admin_products.py` (PR #29) + FE (PR #36) cover list/detail/create/edit; `/duplicate` & `/bulk` not yet implemented | CRUD done; Dup/Bulk optional |
+| **F20** | Inventory, adjustment, low-stock & availability | `COMPLETE` | Locally verified | BE (PR #47) + FE (PR #52) | Yes |
+| **F21** | Admin dashboard & analytics | `COMPLETE` | Locally verified | BE (PR #53) + FE (PR #56) | Yes |
+| **F22** | Customer administration | `IMPLEMENTABLE NOW` | BE verified; FE PR #61 open | Merge PR #61 (`f3ad1e2`) | Yes |
+| **F23** | Delivery personnel / MVP WhatsApp dispatch | `IMPLEMENTABLE WITH ENGINEERING DEFAULTS` | `admin_delivery.py` (`0 B`) | Reduced MVP: WhatsApp dispatch message endpoint under `admin_delivery.py` (no driver app/fleet); writes `AuditEvent` | Yes |
+| **F24** | Audit log & internal admin notifications | `COMPLETE` | Locally verified | BE (PR #62) + FE (PR #67) | Yes |
+| **F25** | Payment method & gateway payment | `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL` | `payments.py` (`0 B`) | Requires Cashfree/gateway merchant KYC & credentials | No |
+| **F26** | COD order handling & collection | `COMPLETE` | Locally verified | BE (PR #65) + FE (PR #70) | Yes |
+| **F27** | Refunds & payment reconciliation | `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL` | Not started | Depends on `F25` gateway | No |
+| **F28** | Coupons, manual discounts & thresholds | `DEFERRED` | DB `0006` (`coupons`), `admin_promotions.py` (`0 B`) | Gated `422`; deferred pending owner discount/stacking rules | No |
+| **F29** | Wallet balance & transactions | `CONTRADICTED` / `DEFERRED` | DB `0006` (`wallets`) | Gated `422`; remove demo `WalletPage` / `AppStoreContext` leakage in API mode | Remove demo UI (Yes) |
+| **F30** | Referral program & rewards | `CONTRADICTED` / `DEFERRED` | DB `0006` (`referrals`) | Remove demo `ReferralsPage` / `AppStoreContext` leakage in API mode | Remove demo UI (Yes) |
+| **F31** | Website customer notifications | `IMPLEMENTABLE WITH ENGINEERING DEFAULTS` | DB `0006` (`notifications`), `notifications.py` (`0 B`) | Canonical routes: `GET /api/v1/me/notifications` & `POST /api/v1/me/notifications/{notification_id}/read` (90-day retention default) | Yes |
+| **F32** | WhatsApp & phone contact | `BLOCKED BY CUSTOMER/OWNER DECISION` | FE PR #42 open; `business.ts` | Placeholder `+91 98765 43210` / `.demo` email in `business.ts`; PR #42 held until owner approves real contact info & rebases | Owner input required |
+| **F33** | Browser GPS, order coordinates & Maps | `NOT STARTED` (Optional MVP) | None | Optional lat/lng fields on address/order snapshot + Google Maps URL; exclude live driver tracking | Post-MVP / Optional |
+| **F34** | External email/SMS/WhatsApp & downtime alerts | `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL` | None | Requires SMTP/SMS/monitoring vendor selection & credentials | No |
+| **F35** | Invoices & downloadable receipts | `IMPLEMENTABLE WITH ENGINEERING DEFAULTS` | `invoices.py` (`0 B`) | Non-tax order receipt download (`GET /api/v1/orders/{order_id}/invoice` JSON/HTML/PDF from immutable order snapshot; not labeled GST tax invoice until tax rules confirmed) | Yes |
+| **F36** | Admin reports, CSV/Excel & full data export | `COMPLETE` (CSV MVP) | BE `admin_reports.py` (PR #53) + FE (PR #56) | Bounded 5,000-row IST-filtered formula-escaped `/orders.csv` complete; async multi-table export job optional | CSV MVP Complete |
+| **F37** | Contact form & customer support request | `BLOCKED BY CUSTOMER/OWNER DECISION` | DB `0006` (`contact_requests`) | No HTTP endpoint (`contact.py` absent); requires owner recipient/SLA decision before enabling | Owner input required |
+| **F38** | Secure application config & secrets | `COMPLETE` | Locally verified (`config.py`, PR #64) | Production fail-closed checks + `.env.example` | Yes |
+| **F39** | Security controls, privacy & authorization | `IMPLEMENTABLE NOW` (Single-Process MVP Gap) | `csrf.py`, `rate_limit.py`, `main.py` (PR #68) | **Gap:** `extract_client_ip` (`rate_limit.py:86-95`) blindly trusts `X-Forwarded-For` without `TRUSTED_PROXY_IPS`. In-memory limiter is **single-process MVP only**; Redis required before horizontal scaling | Yes (`TRUSTED_PROXY_IPS` fix) |
+| **F40** | Database backup, restore & retention | `IMPLEMENTABLE NOW` | Not started | Add `infra/scripts/backup_restore.py` (`pg_dump`/`pg_restore` + non-prod guard) & rehearse restore drill; off-server storage vendor still open | Local/VPS scripts (Yes); Off-server vendor (Owner) |
+| **F41** | Hosting, domain, DNS, TLS & deployment | `BLOCKED BY EXTERNAL VENDOR/CREDENTIAL` | None | Owner must confirm/provision VPS/PaaS, domain, DNS, Let's Encrypt TLS, managed PostgreSQL, and deployment access | Owner action required |
+| **F42** | CI, tests, release & client acceptance | `COMPLETE` (Local/CI) | `release_smoke_check.py`, `backend-ci.yml`, `infra/` (PRs #72–#74) | Local & CI smoke checks verified; live hosted production smoke check pending `F41` | Local/CI Complete |
 
 ---
 
-## 3. Production Shortcuts Audit (Zero-Shortcut Policy)
+## 4. Canonical Contracts, Shared-File Prevention & One Feature = One PR
 
-1. **`F39` Rate Limiter (`backend/app/core/rate_limit.py`)**:
-   - **Current state:** `SlidingWindowRateLimiter` uses an in-memory `OrderedDict` (`max_buckets=10_000`) per Python process.
-   - **Required architecture:** Safe **only** for a **single-process MVP** (`uvicorn --workers 1`). **Redis / shared rate-limit storage** is mandatory before running multiple workers or horizontal scaling.
-   - **Trusted Proxy / `X-Forwarded-For` (`rate_limit.py:86-95`):** Currently trusts the first IP in `X-Forwarded-For` unconditionally, allowing trivial IP spoofing to bypass rate limits. Must be hardened with `TRUSTED_PROXY_IPS` (only honor `X-Forwarded-For` when `request.client.host` is in trusted proxies).
-2. **Local vs. Hosted PostgreSQL & Backups (`F35`, `F41`)**:
-   - Local Docker PostgreSQL (`infra/docker-compose.yml`) is for development only. Hosted production requires managed PostgreSQL (SSL/TLS) + `pg_dump` / `pg_restore` backup/restore scripts and a verified restore drill (`F35`).
-3. **Fake/Demo Data Leakage (`F01`, `F36`, `F37`)**:
-   - `frontend/src/config/business.ts` (`10023000000000 (Demo Placeholder)`, `.demo` email/phone/socials) and `brandClaims.ts` (`approved: false`) + `HarvestBeltSection` fake ratings/prices must be gated/replaced before public launch.
-
----
-
-## 4. Engineering-Default Contracts (Unblocked for Immediate Implementation)
-
-- **F12 — Configurable PIN Serviceability**:
-  - Add `serviceable_pincodes` (PIN, zone label, `is_active`, `min_order_minor`, `created_at`/`updated_at`).
-  - Default: **fail closed** (any PIN not explicitly enabled returns `serviceable: false`).
-  - Admin endpoints (`require_admin`): `GET/POST/PATCH/DELETE /api/v1/admin/serviceability/pincodes` + audit logging.
-  - Public endpoint: `GET /api/v1/serviceability/check?pincode=XXXXXX` (no fabricated ETA/charges).
-- **F13 — Configurable Delivery Slots & Capacity**:
-  - Add `delivery_slots` (label, start/end IST time, `max_orders`, `cutoff_minutes`, `is_active`).
-  - Quote/Order validation (`FOR UPDATE` capacity check + IST cutoff check); default `is_active=false` until admin creates slots.
-- **F23 — Reduced MVP: WhatsApp Dispatch Sharing**:
-  - Admin endpoint `POST /api/v1/admin/orders/{order_id}/dispatch-message` (`require_admin`) returning a formatted WhatsApp dispatch summary (order number, items, address snapshot, COD amount due) + `AuditEvent` log. No driver-management platform.
-- **F31 — Internal Website Notifications**:
-  - Customer endpoint `GET /api/v1/notifications` + `POST /api/v1/notifications/{id}/read` (ownership-scoped to `current_user.id`, keyset paginated, `90`-day retention default).
+- **Canonical F31 Route:** `GET /api/v1/me/notifications` (`is_read`, `cursor`, `limit`) and `POST /api/v1/me/notifications/{notification_id}/read`, mounted in `backend/app/api/v1/endpoints/notifications.py` (scoped to `current_user.id`, distinct from `F24` `/api/v1/admin/notifications`).
+- **F23 Non-Overlapping Route:** Do **NOT** modify `backend/app/api/v1/endpoints/admin_orders.py` (owned by `F26`). Mount `POST /api/v1/admin/delivery/orders/{order_id}/dispatch-message` inside `backend/app/api/v1/endpoints/admin_delivery.py`.
+- **Shared Files Requiring Sequential Merge Coordination:**
+  - `backend/app/api/v1/router.py` (touched by F12, F13/F23, F31, F35 — merge sequentially!)
+  - `backend/app/models/__init__.py` (touched by F12, F13 — merge sequentially!)
+  - `backend/migrations/versions/*` (`0007_serviceability_pincodes` → `0008_delivery_slots` — strict linear chain!)
+  - `frontend/src/lib/api/admin.ts` and `frontend/src/lib/api/orders.ts`
+- **One Feature = One PR:** Every feature (`F12`, `F13`, `F23`, `F31`, `F35`, `F39`, `F40`, plus FE `F01/F03/F36`) gets its own isolated branch and PR.
 
 ---
 
-## 5. Parallel Workstreams & Exact File Ownership (Zero Overlap)
+## 5. Non-Overlapping Workstream Assignments
 
-| Workstream | Owner | Scope | Exact Owned Files |
+| Workstream | Owner | PRs (1 Feature = 1 PR) | Exact Owned Files (Zero Overlap) |
 |---|---|---|---|
-| **WS-A: Security & Infra Hardening** | **Luffy** | `F39` trusted-proxy `X-Forwarded-For`, `F35` backup/restore scripts & drill | `backend/app/core/rate_limit.py`, `backend/app/core/config.py`, `backend/tests/unit/test_f39_security_controls.py`, `infra/scripts/backup_restore.py`, `infra/README.md` |
-| **WS-B: F12/F13/F23/F31 Backend** | **Zoro** | Alembic `0007` + models + endpoints + live PG tests for F12, F13, F23, F31 | `backend/migrations/versions/20261210_0007_*`, `backend/app/models/serviceability.py`, `backend/app/models/delivery_slot.py`, `backend/app/api/v1/endpoints/{serviceability,admin_delivery,notifications}.py`, `backend/app/api/v1/endpoints/admin_orders.py` (dispatch only), `backend/tests/integration/test_f12_f13_f23_f31_live.py` |
-| **WS-C: PR Review, Merge & Release Gate** | **Nami** | Merge PR #75, review/merge PR #61 after rebase, review WS-A/WS-B/WS-D, maintain `Santosh Frontend Handoff.md` | `docs/Santosh Frontend Handoff.md`, `docs/24-Hour-Production-Completion-Plan.md` |
-| **WS-D: Frontend API-Mode Cleanup & Integration** | **Santosh** | Rebase PR #61, fix `F01`/`F03`/`F36`/`F37` demo leakage, wire F09/F12/F13/F23/F31 | `frontend/src/lib/api/*`, `frontend/src/components/storefront/{StoreHeader,StoreFooter,CategorySpotlightSection,HarvestBeltSection,SeasonalRecipesSection}.tsx`, `frontend/src/pages/store/{HomePage,OrdersPage,ProfilePage}.tsx`, `frontend/src/pages/admin/{AdminCustomersPage,AdminOrderDetailPage}.tsx` |
+| **WS-PR-Merges** | **Nami** | Review & merge **PR #75** (F09), **PR #61** (F22), then all PRs below sequentially | `docs/Santosh Frontend Handoff.md`, `docs/24-Hour-Production-Completion-Plan.md` |
+| **WS-F39-Proxy** | **Luffy** | 1 PR: `fix(F39): add trusted proxy IP validation for rate limiter` | `backend/app/core/config.py` (`trusted_proxy_ips`), `backend/app/core/rate_limit.py` (`extract_client_ip`), `backend/tests/unit/test_f39_security_controls.py` |
+| **WS-F40-Backup** | **Luffy** | 1 PR: `feat(F40): add PostgreSQL backup and restore tooling` | `infra/scripts/backup_restore.py`, `infra/README.md`, `backend/tests/unit/test_f40_backup_tooling.py` |
+| **WS-F12** | **Zoro** | 1 PR: `feat(F12): complete configurable PIN serviceability` (`0007`) | `backend/migrations/versions/*_0007_serviceability.py`, `backend/app/models/serviceability.py`, `backend/app/schemas/serviceability.py`, `backend/app/repositories/serviceability.py`, `backend/app/services/serviceability.py`, `backend/app/api/v1/endpoints/serviceability.py`, `backend/tests/test_f12_serviceability_live.py` |
+| **WS-F13** | **Zoro** | 1 PR (after F12): `feat(F13): complete configurable delivery slots` (`0008`) | `backend/migrations/versions/*_0008_delivery_slots.py`, `backend/app/models/delivery_slot.py`, `backend/app/schemas/delivery.py`, `backend/app/repositories/delivery.py`, `backend/app/services/delivery.py`, `backend/app/api/v1/endpoints/admin_delivery.py`, `backend/tests/test_f13_delivery_slots_live.py` |
+| **WS-F23** | **Zoro** | 1 PR (after F13): `feat(F23): add MVP WhatsApp dispatch summary` | `backend/app/api/v1/endpoints/admin_delivery.py` (dispatch route only), `backend/app/services/delivery.py`, `backend/tests/test_f23_dispatch_live.py` |
+| **WS-F31** | **Zoro** | 1 PR: `feat(F31): complete website customer notifications` | `backend/app/api/v1/endpoints/notifications.py`, `backend/app/schemas/notifications.py` (or `audit_notifications.py`), `backend/app/services/notifications.py`, `backend/tests/test_f31_customer_notifications_live.py` |
+| **WS-F35** | **Zoro** | 1 PR: `feat(F35): add downloadable order receipt/invoice` | `backend/app/api/v1/endpoints/orders.py` (`GET /orders/{id}/invoice` only), `backend/app/services/invoices.py`, `backend/tests/test_f35_invoice_live.py` |
+| **WS-FE-Storefront** | **Santosh** | 1 PR: `fix(F01): remove storefront demo leakage and gate unapproved claims` | `frontend/src/components/storefront/{StoreHeader,CategorySpotlightSection,HarvestBeltSection,SeasonalRecipesSection}.tsx`, `frontend/src/pages/store/{HomePage,WalletPage,ReferralsPage}.tsx` |
+
+*(Note: `router.py` and `models/__init__.py` additions are merged sequentially by Nami as each backend PR lands.)*
 
 ---
 
-## 6. 24-Hour Execution Plan
+## 6. Realistic 24-Hour Execution Schedule
 
-- **Hours 0–2:** Nami merges PR #75 (F09 FE); Santosh rebases PR #61 (F22 FE) onto `main` (`58014df`) and Nami merges it.
-- **Hours 2–8:** Luffy completes WS-A (`F39` trusted proxy + `F35` backup/restore); Zoro completes WS-B (`0007` migration + F12/F13/F23/F31 live PG tests); Santosh completes WS-D (`F01`/`F03`/`F36`/`F37` demo cleanup).
-- **Hours 8–14:** Nami reviews & merges WS-A, WS-B, and WS-D sequentially, verifying CI after every merge and updating `Santosh Frontend Handoff.md`.
-- **Hours 14–18:** Owner supplies production hosting/domain/TLS (`F41`), managed PostgreSQL, and approved `business.ts` / `F32` contact/legal values; Santosh updates `business.ts` & rebases PR #42.
-- **Hours 18–22:** Deploy to staging/production, run `alembic upgrade head`, `create_owner.py`, `release_smoke_check.py --check-db --require-production`, and live `/health/ready` + E2E COD order smoke check.
-- **Hours 22–24:** Execute backup/restore verification drill (`F35`), verify rollback procedure, and sign off on Release Gate.
-
----
-
-## 7. Checklists & Release Gate
-
-- **Local PostgreSQL Verification**: `db-up` → `db-migrate` → `db-health` → `db-smoke` → `pytest -q` (all pass, single Alembic head, `db-reset` refuses `production`/`staging`/remote hosts).
-- **Hosted Deployment Prerequisites**: Managed PostgreSQL (TLS), `APP_ENV=production`, `APP_SECRET_KEY` (>=32 chars), `CORS_ORIGINS` (HTTPS only), `ALLOW_API_DOCS_IN_PRODUCTION=false`, `COOKIE_SECURE=true`, single-worker `uvicorn` (or Redis if multi-worker), `TRUSTED_PROXY_IPS` set.
-- **Rollback & Emergency-Stop**: Tag release SHA prior to deploy; on failure, roll back container/service to previous tag, run `alembic downgrade <prev_rev>` only if schema-breaking, and disable traffic via reverse proxy.
-- **Final Release Gate (ALL required)**:
-  1. Single Alembic head & clean migration on local + hosted DB.
-  2. `release_smoke_check.py --check-db --require-production` & `/health/ready` pass.
-  3. Full backend PostgreSQL pytest + Ruff + `git diff --check` pass.
-  4. Frontend `npm run build` + `npm test` pass.
-  5. Zero unapproved placeholder legal/contact/FSSAI data (`business.ts`, `brandClaims.ts`).
-  6. Backup & restore drill verified; secrets configured outside Git.
-  7. All open PRs resolved/classified; remaining deferred features (`F08`, `F25`, `F27`, `F28`, `F34`) explicitly accepted by owner.
+- **Hours 0–2 (Immediate):** Nami reviews & merges **PR #75** (`e256e0d`), verifies `Frontend build` CI, then reviews & merges **PR #61** (`f3ad1e2`), verifying `Frontend build` CI.
+- **Hours 2–8 (Parallel Implementation):**
+  - **Luffy:** `WS-F39-Proxy` PR + `WS-F40-Backup` PR.
+  - **Zoro:** `WS-F12` PR (`0007`) + `WS-F31` PR + `WS-F35` PR (non-overlapping!).
+  - **Santosh:** `WS-FE-Storefront` PR (remove demo leakage & gate unapproved `brandClaims.ts` / fake dish ratings / `/category/juices` bug).
+- **Hours 8–12 (Sequential Backend Merges & Handoffs):** Nami merges `WS-F39-Proxy`, `WS-F40-Backup`, `WS-F12`, `WS-F31`, `WS-F35`, and `WS-FE-Storefront` one by one, updating `docs/Santosh Frontend Handoff.md`.
+- **Hours 12–16 (Dependent Backend PRs):** Zoro opens `WS-F13` (`0008` on updated `main`), then `WS-F23`; Nami merges both sequentially.
+- **Hours 16–20 (Owner Gate & Hosting Setup):** Owner provides `F41` hosting/DNS/TLS/managed PostgreSQL + `F32`/`F33` approved contact/legal values; Santosh updates `business.ts` & rebases PR #42.
+- **Hours 20–24 (Staging/Production Verification & Release Gate):** Run `alembic upgrade head`, `create_owner.py`, `release_smoke_check.py --check-db --require-production`, `/health/ready`, `F40` backup/restore drill, and E2E COD checkout smoke check.
 
 ---
 
-## 8. Copy-Paste Prompts for Remaining Workstreams
+## 7. Final Release / No-Release Gate
 
-### For Luffy (WS-A: F39 Trusted Proxy + F35 Backup/Restore)
-> On a new branch from `origin/main` (`58014df`), implement WS-A only: (1) add `TRUSTED_PROXY_IPS` to `backend/app/core/config.py` and update `extract_client_ip` in `backend/app/core/rate_limit.py` so `X-Forwarded-For` is only honored when `request.client.host` is in `TRUSTED_PROXY_IPS` (default empty), plus document single-process MVP vs Redis scaling; (2) add `infra/scripts/backup_restore.py` (`pg_dump` / `pg_restore` with non-production restore guard) and update `infra/README.md` with backup/restore verification steps; (3) add unit tests in `backend/tests/unit/test_f39_security_controls.py`. Run `ruff check`, `pytest`, and `git diff --check`, then open a PR targeting `main`.
+Production deployment is **BLOCKED** until ALL items pass:
+1. Single Alembic head verified on local & hosted PostgreSQL (`alembic upgrade head` from empty DB).
+2. `release_smoke_check.py --check-db --require-production` and `GET /health/ready` return healthy.
+3. Full backend PostgreSQL pytest suite, `ruff check`, and `git diff --check` pass on `main`.
+4. Frontend `npm run build` and `npm test` pass on `main`.
+5. `TRUSTED_PROXY_IPS` enforced for `X-Forwarded-For`; deployment confirmed single-worker (`--workers 1`) or Redis configured for `F39`.
+6. Zero demo/placeholder legal, FSSAI, or `.demo` contact strings in `business.ts`, and zero `approved: false` claims rendered.
+7. `F40` backup & restore rehearsal succeeds on an isolated database; secrets configured strictly outside Git.
+8. All open PRs resolved; deferred features (`F08`, `F25`, `F27`, `F28`, `F29`, `F30`, `F33`, `F34`) explicitly accepted by the owner.
 
-### For Zoro (WS-B: F12, F13, F23, F31 Backend)
-> On a new branch from `origin/main` (`58014df`), implement WS-B with Alembic migration `0007`: (1) F12 `serviceable_pincodes` model, admin CRUD (`/api/v1/admin/serviceability/pincodes`), and `GET /api/v1/serviceability/check` (fail-closed if PIN not enabled); (2) F13 `delivery_slots` model, admin CRUD (`/api/v1/admin/delivery/slots`), and `FOR UPDATE` capacity/cutoff validation; (3) F23 `POST /api/v1/admin/orders/{order_id}/dispatch-message` returning WhatsApp dispatch summary + `AuditEvent`; (4) F31 `GET /api/v1/notifications` and `POST /api/v1/notifications/{id}/read` scoped to `current_user.id`. Add live PostgreSQL tests, run `ruff check`, `alembic heads`, and `pytest`, and open a PR targeting `main`.
+---
 
-### For Santosh (WS-D: PR #61 Rebase + F01/F03/F36/F37 Cleanup)
-> (1) Rebase `feat/F22-customer-administration` (PR #61) onto `origin/main` (`58014df`), resolve `frontend/src/lib/api/admin.ts` keeping F21/F24/F26 APIs intact, run `npm run build` and `npm test`, and push. (2) On a clean branch from `main`, remove demo `AppStoreContext` usage in `StoreHeader.tsx`, `HarvestBeltSection.tsx`, `SeasonalRecipesSection.tsx`, and `Wallet`/`Referrals` when `VITE_DATA_MODE=api`; fix `/category/juices` → `/category/juices-beverages` in `CategorySpotlightSection.tsx`; and gate unapproved `brandClaims.ts` / fake testimonials / placeholder `business.ts` values. Keep PR #42 on hold until owner-approved contact details are provided.
+## 8. Copy-Paste Prompts for Each Workstream
 
-### For Nami (WS-C: PR Review & Release Gate)
-> Review and merge PR #75 (F09 FE) and rebased PR #61 (F22 FE) sequentially, then review and merge WS-A, WS-B, and WS-D PRs one at a time, verifying CI on every merge commit and updating `docs/Santosh Frontend Handoff.md` after backend merges. Do not merge PR #42 until owner-approved contact details are confirmed.
+### Luffy — `WS-F39-Proxy` (PR 1)
+> Create a clean branch from `origin/main` (`c0cb226`). Implement F39 trusted-proxy hardening only: add `trusted_proxy_ips: list[str] = []` to `backend/app/core/config.py`, update `extract_client_ip` in `backend/app/core/rate_limit.py` to honor `X-Forwarded-For` ONLY when `request.client.host` is in `trusted_proxy_ips` (otherwise use `request.client.host`), and add unit tests in `backend/tests/unit/test_f39_security_controls.py` proving spoofed `X-Forwarded-For` headers from untrusted peers are ignored. Document single-process MVP vs Redis scaling. Run `ruff check`, `pytest`, and `git diff --check`, then open PR targeting `main`.
+
+### Luffy — `WS-F40-Backup` (PR 2)
+> Create a clean branch from `origin/main`. Implement F40 PostgreSQL backup/restore tooling only: add `infra/scripts/backup_restore.py` supporting `pg_dump` custom format, checksum verification, and `pg_restore` with strict fail-closed refusal against `APP_ENV=production` or non-local targets unless explicitly confirmed; document backup, retention, and restore drill steps in `infra/README.md`; add unit tests in `backend/tests/unit/test_f40_backup_tooling.py`. Run `ruff check`, `pytest`, and `git diff --check`, then open PR targeting `main`.
+
+### Zoro — `WS-F12` (PR 1, Alembic `0007`)
+> Create a clean branch from `origin/main`. Implement F12 configurable PIN serviceability only: add Alembic `0007_serviceability_pincodes` (`serviceable_pincodes` table), ORM model, admin CRUD endpoints (`/api/v1/admin/serviceability/pincodes` protected by `require_admin` + `AuditEvent`), and `POST /api/v1/serviceability/check` (fail-closed: unconfigured/inactive PINs return `serviceable: false`). Do not touch `admin_delivery.py` or `admin_orders.py`. Add live PostgreSQL tests, run `ruff check`, `alembic heads`, and `pytest`, and open PR targeting `main`.
+
+### Zoro — `WS-F13` (PR 2, after F12 merges, Alembic `0008`)
+> Create a clean branch from updated `main`. Implement F13 configurable delivery slots only: add Alembic `0008_delivery_slots` (`delivery_slots` table), ORM model, admin CRUD endpoints in `backend/app/api/v1/endpoints/admin_delivery.py` (`require_admin`), and `FOR UPDATE` capacity + IST cutoff checks (no active slots until admin creates them). Add live PostgreSQL concurrency tests, run `ruff check`, `alembic heads`, and `pytest`, and open PR targeting `main`.
+
+### Zoro — `WS-F23` (PR 3, after F13 merges)
+> Create a clean branch from updated `main`. Implement reduced-scope F23 WhatsApp dispatch summary only inside `backend/app/api/v1/endpoints/admin_delivery.py` (`POST /api/v1/admin/delivery/orders/{order_id}/dispatch-message`, protected by `require_admin`, returning formatted WhatsApp dispatch summary + `AuditEvent`). Do NOT modify `admin_orders.py` and do not add driver accounts or live tracking. Add live PostgreSQL tests and open PR targeting `main`.
+
+### Zoro — `WS-F31` (PR 4)
+> Create a clean branch from `origin/main`. Implement F31 internal website customer notifications using the canonical routes `GET /api/v1/me/notifications` (`is_read`, `cursor`, `limit`) and `POST /api/v1/me/notifications/{notification_id}/read` in `backend/app/api/v1/endpoints/notifications.py` (ownership-scoped to `current_user.id`, 90-day retention default). Add live PostgreSQL tests and open PR targeting `main`.
+
+### Zoro — `WS-F35` (PR 5)
+> Create a clean branch from `origin/main`. Implement F35 downloadable non-tax order receipt in `backend/app/services/invoices.py` and `GET /api/v1/orders/{order_id}/invoice` in `backend/app/api/v1/endpoints/orders.py` (ownership-enforced, rendered strictly from immutable order/address/item snapshots, clearly labeled Receipt rather than GST Tax Invoice). Add live PostgreSQL tests and open PR targeting `main`.
+
+### Santosh — `WS-FE-Storefront` (1 PR)
+> Create a clean branch from updated `main`. Fix storefront API-mode leakage (`F01`/`F03`/`F06`/`F29`/`F30`): fix `/category/juices` → `/category/juices-beverages` in `CategorySpotlightSection.tsx`; remove demo `AppStoreContext` calls in `StoreHeader.tsx`, `HarvestBeltSection.tsx`, `SeasonalRecipesSection.tsx` in API mode; remove fake dish ratings/testimonials and gate `approved: false` claims in `brandClaims.ts`; hide/disable demo Wallet/Referrals in API mode. Run `npm run build` and `npm test` in `frontend/`, and open PR targeting `main`. Keep PR #42 on hold until owner-approved contact details are supplied.
