@@ -379,7 +379,8 @@ This document records backend feature contracts merged to `main` for frontend in
 - **F17 — Customer Order History, Detail, and Cancellation**: Frontend handoff **COMPLETE** — PR #66 (`https://github.com/Satwik0212/affo/pull/66`), merge commit `e55666757d182cb3be17abaac269ac58241de5b7` (`Frontend build` passed).
 - **F24 — Audit Log and Internal Admin Notifications**: Frontend handoff **COMPLETE** — PR #67 (`https://github.com/Satwik0212/affo/pull/67`), merge commit `276937bec4ccaad2e8d1f53fb846c15a9e90657e` (`Frontend build` passed).
 - **F26 — COD Order Handling and Collection**: Frontend handoff **COMPLETE** — PR #70 (`https://github.com/Satwik0212/affo/pull/70`), merge commit `14416cc9d5ddf31e3328d33ac839125d7bb49a8b` (`Frontend build` passed).
-- **F22 — Customer Administration (PR #61)**: Needs rebase by Santosh due to merge conflict in `frontend/src/lib/api/admin.ts`.
+- **F22 — Customer Administration**: Frontend handoff **COMPLETE** — PR #61 (`https://github.com/Satwik0212/affo/pull/61`), merge commit `fce49de38c61f3f25d13654772083650d0f4db54` (`Frontend build` passed).
+- **F09 — Customer Profile and Deletion Request**: Frontend handoff **COMPLETE** — PR #75 (`https://github.com/Satwik0212/affo/pull/75`), merge commit `bb37c5a71ec1783489717e154950d15b4effc91b` (`Frontend build` passed).
 - **F32 — WhatsApp & Phone Contact (PR #42)**: Blocked pending owner approval of production contact details and resolution of `StoreFooter.tsx` / `OrderDetailPage.tsx` overlap.
 
 ---
