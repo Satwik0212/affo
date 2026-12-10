@@ -16,6 +16,7 @@ from app.api.v1.endpoints import (
     categories,
     checkout,
     health,
+    notifications,
     orders,
     products,
     profile,
@@ -38,3 +39,4 @@ api_v1_router.include_router(admin_customers.router)
 api_v1_router.include_router(admin_reports.router)
 api_v1_router.include_router(admin_audit.router)
 api_v1_router.include_router(admin_notifications.router)
+api_v1_router.include_router(notifications.router)
