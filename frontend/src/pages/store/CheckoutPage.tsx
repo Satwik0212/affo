@@ -9,6 +9,11 @@ import { apiClient, ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { ordersApi, type QuoteResponse } from '../../lib/api/orders';
 import { checkoutApi } from '../../lib/api/checkout';
+import {
+  serviceabilityApi,
+  formatServiceabilityError,
+  type ServiceabilityCheckResponse,
+} from '../../lib/api/serviceability';
 import { Address, PaymentMethod } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -116,6 +121,11 @@ interface CheckoutAddressItem {
   const [apiAddresses, setApiAddresses] = useState<CheckoutAddressItem[]>([]);
   const [apiAddressId, setApiAddressId] = useState<string>('');
   const [apiQuote, setApiQuote] = useState<QuoteResponse | null>(null);
+  const [apiServiceability, setApiServiceability] =
+    useState<ServiceabilityCheckResponse | null>(null);
+  const [apiServiceabilityLoading, setApiServiceabilityLoading] = useState(false);
+  const [apiServiceabilityError, setApiServiceabilityError] = useState<string | null>(null);
+  const [serviceabilityTick, setServiceabilityTick] = useState(0);
   const [apiAddrLoading, setApiAddrLoading] = useState(!demoMode);
   const [apiQuoteLoading, setApiQuoteLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -195,6 +205,45 @@ interface CheckoutAddressItem {
     };
   }, [demoMode, apiAddressId, navigate, quoteTick]);
 
+  useEffect(() => {
+    if (demoMode || !apiAddressId) {
+      setApiServiceability(null);
+      setApiServiceabilityLoading(false);
+      setApiServiceabilityError(null);
+      return;
+    }
+    const selectedAddr = apiAddresses.find((a) => a.id === apiAddressId);
+    if (!selectedAddr?.pincode) {
+      setApiServiceability(null);
+      setApiServiceabilityLoading(false);
+      setApiServiceabilityError('Selected address does not have a valid PIN code.');
+      return;
+    }
+    let cancelled = false;
+    setApiServiceabilityLoading(true);
+    setApiServiceabilityError(null);
+    setApiServiceability(null);
+    serviceabilityApi
+      .check(selectedAddr.pincode)
+      .then((res) => {
+        if (!cancelled) setApiServiceability(res);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setApiServiceability(null);
+          setApiServiceabilityError(
+            formatServiceabilityError(err, 'Unable to verify PIN serviceability right now.')
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setApiServiceabilityLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, apiAddressId, apiAddresses, serviceabilityTick]);
+
   if (!demoMode) {
     if (apiAddrLoading) {
       return (
@@ -232,12 +281,21 @@ interface CheckoutAddressItem {
     const hasUnavailableItems = (apiQuote?.items ?? []).some(
       (it) => it.available === false || Boolean(it.issue)
     );
+    const selectedApiAddr = apiAddresses.find((a) => a.id === apiAddressId);
+    const isServiceabilityVerified =
+      Boolean(selectedApiAddr?.pincode) &&
+      !apiServiceabilityLoading &&
+      !apiServiceabilityError &&
+      apiServiceability !== null &&
+      apiServiceability.serviceable === true &&
+      apiServiceability.pincode === selectedApiAddr?.pincode.trim();
     const canPlaceApiOrder =
       Boolean(apiQuote) &&
       !apiQuoteLoading &&
       !apiQuoteError &&
       !isQuoteExpired &&
       !hasUnavailableItems &&
+      isServiceabilityVerified &&
       (apiQuote?.issues.length ?? 0) === 0 &&
       !submittingOrder;
 
@@ -358,6 +416,86 @@ interface CheckoutAddressItem {
               </div>
             ) : apiQuote ? (
               <div className="space-y-3 text-xs">
+                {apiServiceabilityLoading ? (
+                  <div
+                    role="status"
+                    className="p-3 rounded-lg border border-line bg-mist/40 text-xs text-muted"
+                  >
+                    Checking delivery serviceability for PIN {selectedApiAddr?.pincode ?? ''}...
+                  </div>
+                ) : apiServiceabilityError ? (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-lg border border-red/20 bg-red/10 text-red text-xs flex items-center justify-between gap-3"
+                  >
+                    <span>{apiServiceabilityError}</span>
+                    <button
+                      type="button"
+                      onClick={() => setServiceabilityTick((t) => t + 1)}
+                      className="font-semibold underline shrink-0"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : apiServiceability ? (
+                  <div
+                    role={apiServiceability.serviceable ? 'status' : 'alert'}
+                    className={`p-3 rounded-lg border text-xs space-y-0.5 ${
+                      apiServiceability.serviceable
+                        ? 'bg-mint/30 border-forest/20 text-forest'
+                        : 'bg-red/10 border-red/20 text-red'
+                    }`}
+                  >
+                    {apiServiceability.serviceable ? (
+                      <>
+                        <p className="font-semibold">
+                          Serviceable PIN {apiServiceability.pincode}
+                          {[apiServiceability.city, apiServiceability.state]
+                            .filter(Boolean)
+                            .length > 0
+                            ? ` (${[apiServiceability.city, apiServiceability.state]
+                                .filter(Boolean)
+                                .join(', ')})`
+                            : ''}
+                        </p>
+                        {(apiServiceability.min_order_minor != null ||
+                          apiServiceability.delivery_fee_minor != null) && (
+                          <p className="text-[11px] text-ink/80">
+                            {[
+                              apiServiceability.min_order_minor != null
+                                ? `Min order: ${formatCurrency(
+                                    apiServiceability.min_order_minor / 100
+                                  )}`
+                                : null,
+                              apiServiceability.delivery_fee_minor != null
+                                ? `PIN delivery fee: ${formatCurrency(
+                                    apiServiceability.delivery_fee_minor / 100
+                                  )}`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' • ')}
+                          </p>
+                        )}
+                        {apiServiceability.notes && (
+                          <p className="text-[11px] text-ink/80">{apiServiceability.notes}</p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="font-semibold">
+                        Delivery is not currently available for PIN {apiServiceability.pincode}.
+                        {apiServiceability.notes ? ` ${apiServiceability.notes}` : ''}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div
+                    role="status"
+                    className="p-3 rounded-lg border border-line bg-mist/40 text-xs text-muted"
+                  >
+                    Verify PIN serviceability before placing your order.
+                  </div>
+                )}
                 {apiQuote.issues.length > 0 && (
                   <div role="alert" className="p-3 rounded-lg bg-red/10 border border-red/20 text-red space-y-1">
                     {apiQuote.issues.map((issue, idx) => (

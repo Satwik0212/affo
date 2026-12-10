@@ -9,6 +9,7 @@ import { ToastProvider } from '../../components/ui/Toast';
 import { CheckoutPage } from './CheckoutPage';
 import { apiClient, ApiClientError } from '../../lib/api/client';
 import { ordersApi, type QuoteResponse } from '../../lib/api/orders';
+import { serviceabilityApi } from '../../lib/api/serviceability';
 import * as config from '../../lib/api/config';
 
 afterEach(() => {
@@ -68,6 +69,16 @@ describe('Checkout Order Creation (F15)', () => {
       },
     ]);
     vi.spyOn(ordersApi, 'getCheckoutQuote').mockResolvedValue(makeQuote('quote-1'));
+    vi.spyOn(serviceabilityApi, 'check').mockResolvedValue({
+      pincode: '122001',
+      serviceable: true,
+      city: 'Gurugram',
+      state: 'Haryana',
+      min_order_minor: 0,
+      delivery_fee_minor: 0,
+      notes: null,
+      available_slots: [],
+    });
     const createOrderSpy = vi.spyOn(ordersApi, 'createOrder').mockResolvedValue({
       id: 'order-99',
       number: 'ORD-0099',
@@ -80,6 +91,7 @@ describe('Checkout Order Creation (F15)', () => {
 
     renderCheckoutRoutes();
 
+    await screen.findByText(/Serviceable PIN 122001/i);
     const submitBtn = await screen.findByRole('button', { name: /Place COD Order/i });
     fireEvent.click(submitBtn);
 
@@ -114,6 +126,16 @@ describe('Checkout Order Creation (F15)', () => {
       .spyOn(ordersApi, 'getCheckoutQuote')
       .mockResolvedValueOnce(makeQuote('quote-stale'))
       .mockResolvedValueOnce(makeQuote('quote-fresh'));
+    vi.spyOn(serviceabilityApi, 'check').mockResolvedValue({
+      pincode: '122001',
+      serviceable: true,
+      city: 'Gurugram',
+      state: 'Haryana',
+      min_order_minor: 0,
+      delivery_fee_minor: 0,
+      notes: null,
+      available_slots: [],
+    });
 
     const createOrderSpy = vi
       .spyOn(ordersApi, 'createOrder')
@@ -126,6 +148,7 @@ describe('Checkout Order Creation (F15)', () => {
 
     renderCheckoutRoutes();
 
+    await screen.findByText(/Serviceable PIN 122001/i);
     const submitBtn = await screen.findByRole('button', { name: /Place COD Order/i });
     fireEvent.click(submitBtn);
 
