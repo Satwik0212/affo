@@ -13,7 +13,12 @@ from app.core.config import Settings
 from app.core.csrf import verify_csrf_origin
 from app.core.errors import DomainError
 from app.core.logging import PIIRedactionFilter
-from app.core.rate_limit import RateLimitPolicy, SlidingWindowRateLimiter, rate_limiter
+from app.core.rate_limit import (
+    RateLimitPolicy,
+    SlidingWindowRateLimiter,
+    extract_client_ip,
+    rate_limiter,
+)
 from app.main import create_app
 
 
@@ -181,3 +186,98 @@ def test_pii_redaction_filter_scrubs_secrets_and_pii() -> None:
     assert "asha@example.com" not in record.msg
     assert "9876543210" not in record.msg
     assert "secret123" not in record.msg
+
+
+def test_trusted_proxy_ips_settings_parsing_and_defaults(monkeypatch) -> None:
+    default_settings = Settings(app_env="development")
+    assert default_settings.trusted_proxy_ips == []
+    assert default_settings.safe_summary()["trusted_proxy_ips"] == []
+
+    monkeypatch.setenv("TRUSTED_PROXY_IPS", "10.0.0.1, 10.0.0.2 , ")
+    csv_settings = Settings(app_env="development")
+    assert csv_settings.trusted_proxy_ips == ["10.0.0.1", "10.0.0.2"]
+
+    monkeypatch.setenv("TRUSTED_PROXY_IPS", '["172.16.0.10", "172.16.0.11"]')
+    json_settings = Settings(app_env="development")
+    assert json_settings.trusted_proxy_ips == ["172.16.0.10", "172.16.0.11"]
+
+    monkeypatch.setenv("TRUSTED_PROXY_IPS", "   ")
+    blank_settings = Settings(app_env="development")
+    assert blank_settings.trusted_proxy_ips == []
+
+
+def test_extract_client_ip_ignores_spoofed_xff_from_untrusted_peers() -> None:
+    default_settings = Settings(app_env="development")
+    req_default = _make_request(
+        client_host="203.0.113.5",
+        headers={"X-Forwarded-For": "198.51.100.99"},
+    )
+    assert extract_client_ip(req_default, default_settings) == "203.0.113.5"
+
+    configured_settings = Settings(app_env="development", trusted_proxy_ips=["10.0.0.1"])
+    req_untrusted = _make_request(
+        client_host="203.0.113.8",
+        headers={"X-Forwarded-For": "198.51.100.99, 10.0.0.1"},
+    )
+    assert extract_client_ip(req_untrusted, configured_settings) == "203.0.113.8"
+
+    # Missing socket client must never trust X-Forwarded-For
+    no_client_req = Request(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/auth/login",
+            "headers": [(b"x-forwarded-for", b"198.51.100.77")],
+        }
+    )
+    assert extract_client_ip(no_client_req, configured_settings) == "unknown"
+
+
+def test_extract_client_ip_honors_xff_from_trusted_proxy_with_rightmost_untrusted_hop() -> None:
+    settings = Settings(
+        app_env="development",
+        trusted_proxy_ips=["10.0.0.1", "10.0.0.2"],
+    )
+
+    # Single hop from trusted proxy
+    single_hop = _make_request(
+        client_host="10.0.0.1",
+        headers={"X-Forwarded-For": "198.51.100.77"},
+    )
+    assert extract_client_ip(single_hop, settings) == "198.51.100.77"
+
+    # Multi-hop with spoofed leftmost IP and intermediate trusted proxy:
+    # rightmost untrusted hop is 198.51.100.77, not spoofed 1.2.3.4
+    multi_hop = _make_request(
+        client_host="10.0.0.2",
+        headers={"X-Forwarded-For": "1.2.3.4, 198.51.100.77, 10.0.0.1"},
+    )
+    assert extract_client_ip(multi_hop, settings) == "198.51.100.77"
+
+    # Trusted proxy without X-Forwarded-For falls back to peer IP
+    no_xff = _make_request(client_host="10.0.0.1", headers={"X-Forwarded-For": " , "})
+    assert extract_client_ip(no_xff, settings) == "10.0.0.1"
+
+
+def test_untrusted_peer_cannot_bypass_rate_limit_by_rotating_xff() -> None:
+    rate_limiter.clear()
+    app = create_app()
+    try:
+        with TestClient(app) as client:
+            for i in range(10):
+                res = client.post(
+                    "/api/v1/auth/login",
+                    json={"identifier": f"spoof{i}@example.com", "password": "wrong"},
+                    headers={"X-Forwarded-For": f"198.51.100.{i + 1}"},
+                )
+                assert res.status_code != 429
+
+            blocked = client.post(
+                "/api/v1/auth/login",
+                json={"identifier": "spoof11@example.com", "password": "wrong"},
+                headers={"X-Forwarded-For": "198.51.100.250"},
+            )
+            assert blocked.status_code == 429
+            assert blocked.json()["error"]["code"] == "rate_limit_exceeded"
+    finally:
+        rate_limiter.clear()

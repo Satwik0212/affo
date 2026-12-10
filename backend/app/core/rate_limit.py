@@ -12,6 +12,8 @@ from dataclasses import dataclass
 
 from fastapi import HTTPException, Request, status
 
+from app.core.config import Settings, get_settings
+
 logger = logging.getLogger(__name__)
 
 
@@ -80,19 +82,33 @@ class SlidingWindowRateLimiter:
             return True, 0
 
 
+# Single-process in-memory limiter for MVP deployment; replace with Redis-backed
+# shared storage before horizontal scaling across multiple workers or instances.
 rate_limiter = SlidingWindowRateLimiter()
 
 
-def extract_client_ip(request: Request) -> str:
-    """Extract client IP address from X-Forwarded-For or socket client."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        first_ip = forwarded.split(",", 1)[0].strip()
-        if first_ip:
-            return first_ip
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+def extract_client_ip(request: Request, settings: Settings | None = None) -> str:
+    """Extract client IP, honoring X-Forwarded-For only from configured trusted proxies."""
+    peer_ip = request.client.host.strip() if request.client and request.client.host else ""
+    if not peer_ip:
+        return "unknown"
+
+    active_settings = settings if settings is not None else get_settings()
+    trusted_proxies = {ip.strip() for ip in active_settings.trusted_proxy_ips if ip.strip()}
+
+    if peer_ip in trusted_proxies:
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            # Walk right-to-left skipping known trusted proxy hops so a client cannot
+            # spoof the leftmost entry; use the rightmost untrusted hop as client IP.
+            hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+            for hop in reversed(hops):
+                if hop not in trusted_proxies:
+                    return hop
+            if hops:
+                return hops[0]
+
+    return peer_ip
 
 
 def enforce_rate_limit(request: Request, scope: str) -> None:
