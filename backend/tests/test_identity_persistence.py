@@ -154,13 +154,13 @@ def test_orm_metadata_scope_includes_approved_tables_only() -> None:
         "audit_events",
         "contact_requests",
         "serviceable_pincodes",
+        "delivery_slots",
     }
     assert set(Base.metadata.tables.keys()) == expected_tables
 
     for deferred_table in (
         "otp_challenges",
         "delivery_zones",
-        "delivery_slots",
         "inventory",
         "payments",
         "refunds",

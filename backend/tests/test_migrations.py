@@ -82,7 +82,11 @@ def _make_alembic_config(db_url: str | None = None) -> Config:
 def test_alembic_has_single_engagement_ops_head() -> None:
     cfg = _make_alembic_config()
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0007_serviceability"]
+    assert script.get_heads() == ["0008_delivery_slots"]
+
+    delivery_slots_revision = script.get_revision("0008_delivery_slots")
+    assert delivery_slots_revision is not None
+    assert delivery_slots_revision.down_revision == "0007_serviceability"
 
     serviceability_revision = script.get_revision("0007_serviceability")
     assert serviceability_revision is not None
@@ -1160,7 +1164,7 @@ def test_alembic_upgrade_downgrade_and_schema_on_isolated_test_db() -> None:
                 reupgraded_version = conn.execute(
                     text("SELECT version_num FROM alembic_version")
                 ).scalar_one()
-            assert reupgraded_version == "0007_serviceability"
+            assert reupgraded_version == "0008_delivery_slots"
             final_tables = set(inspect(engine).get_table_names())
             assert (
                 CATALOGUE_TABLES | IDENTITY_TABLES | CART_INVENTORY_TABLES | S5_TABLES

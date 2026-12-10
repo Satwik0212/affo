@@ -9,6 +9,7 @@ from app.models.checkout_quote import CheckoutQuote, CheckoutQuoteItem
 from app.models.contact_request import ContactRequest
 from app.models.coupon import Coupon
 from app.models.deletion_request import DeletionRequest
+from app.models.delivery_slot import DeliverySlot
 from app.models.idempotency import IdempotencyRecord
 from app.models.inventory import InventoryBalance
 from app.models.inventory_movement import InventoryMovement
@@ -62,4 +63,5 @@ __all__ = [
     "AuditEvent",
     "ContactRequest",
     "ServiceablePincode",
+    "DeliverySlot",
 ]
