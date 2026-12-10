@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -24,6 +24,7 @@ from app.schemas.order import (
     OrderSummary,
 )
 from app.services import checkout as checkout_service
+from app.services import invoices as invoices_service
 from app.services import orders as orders_service
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -224,6 +225,34 @@ def get_order_by_id(
     if order is None:
         raise NotFoundError(f"Order {order_id} not found")
     return _to_order_detail(order)
+
+
+@router.get("/{order_id}/invoice")
+def download_order_invoice(
+    order_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    """Download an HTML Order Receipt rendered from immutable order snapshots."""
+    try:
+        parsed_order_id = uuid.UUID(order_id)
+    except ValueError as exc:
+        raise NotFoundError(f"Order {order_id} not found") from exc
+
+    order = orders_repo.get_user_order_by_id(db, current_user.id, parsed_order_id)
+    if order is None:
+        raise NotFoundError(f"Order {order_id} not found")
+
+    html_content = invoices_service.render_order_receipt_html(order)
+    filename = invoices_service.get_receipt_filename(order.order_number)
+    return Response(
+        content=html_content,
+        media_type="text/html; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.post(
