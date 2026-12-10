@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAppStore } from '../../store/AppStoreContext';
 import { addressesApi, type AddressDto } from '../../lib/api/addresses';
-import { authApi, type DeletionRequestResponse } from '../../lib/api/auth';
+import { profileApi, type DeletionRequestResponse } from '../../lib/api/profile';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { Address } from '../../types';
@@ -76,7 +76,10 @@ export const ProfilePage: React.FC = () => {
   const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
   const [deletionSubmitting, setDeletionSubmitting] = useState(false);
   const [deletionResult, setDeletionResult] = useState<DeletionRequestResponse | null>(null);
+  const [deletionRequests, setDeletionRequests] = useState<DeletionRequestResponse[]>([]);
+  const [selectedDeletionDetail, setSelectedDeletionDetail] = useState<DeletionRequestResponse | null>(null);
   const [deletionError, setDeletionError] = useState<string | null>(null);
+  const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
 
   // Profile Form
   const {
@@ -100,9 +103,10 @@ export const ProfilePage: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const [me, addrs] = await Promise.all([
-          authApi.getMe(),
+        const [me, addrs, delReqs] = await Promise.all([
+          profileApi.getMe(),
           addressesApi.list(),
+          profileApi.listDeletionRequests().catch(() => [] as DeletionRequestResponse[]),
         ]);
         if (!cancelled) {
           setApiProfile({ name: me.name, phone: me.phone });
@@ -112,6 +116,7 @@ export const ProfilePage: React.FC = () => {
             email: me.email || '',
           });
           setApiAddresses(addrs.map(mapAddressDto));
+          setDeletionRequests(Array.isArray(delReqs) ? delReqs : []);
         }
       } catch (err) {
         if (!cancelled) {
@@ -159,8 +164,9 @@ export const ProfilePage: React.FC = () => {
       return;
     }
 
+    setProfileSaveError(null);
     try {
-      const updated = await authApi.updateMe({
+      const updated = await profileApi.updateMe({
         name: data.name,
         phone: data.mobile,
         email: data.email || undefined,
@@ -173,7 +179,9 @@ export const ProfilePage: React.FC = () => {
       });
       toast.success('Profile Saved', 'Customer information updated successfully.');
     } catch (err) {
-      toast.error('Update Failed', err instanceof Error ? err.message : 'Unable to save profile.');
+      const msg = err instanceof Error ? err.message : 'Unable to save profile.';
+      setProfileSaveError(msg);
+      toast.error('Update Failed', msg);
     }
   };
 
@@ -373,6 +381,15 @@ export const ProfilePage: React.FC = () => {
             {...registerProfile('email')}
             error={profileErrors.email?.message}
           />
+
+          {profileSaveError && (
+            <div
+              role="alert"
+              className="text-xs text-red bg-red/5 border border-red/20 rounded-[8px] px-3 py-2"
+            >
+              {profileSaveError}
+            </div>
+          )}
 
           <div className="flex justify-end pt-2">
             <Button
@@ -574,7 +591,11 @@ export const ProfilePage: React.FC = () => {
               type="button"
               variant="outline"
               size="sm"
-              disabled={deletionSubmitting || Boolean(deletionResult)}
+              disabled={
+                deletionSubmitting ||
+                Boolean(deletionResult) ||
+                deletionRequests.some((r) => r.status === 'pending')
+              }
               isLoading={deletionSubmitting}
               className="border-red/40 text-red hover:bg-red/5 shrink-0"
               onClick={() => {
@@ -606,7 +627,67 @@ export const ProfilePage: React.FC = () => {
               <div className="text-[11px] text-muted">
                 Request ID: {deletionResult.request_id} • Submitted:{' '}
                 {new Date(deletionResult.submitted_at).toLocaleString()}
+                {deletionResult.resolved_at
+                  ? ` • Resolved: ${new Date(deletionResult.resolved_at).toLocaleString()}`
+                  : ''}
               </div>
+            </div>
+          )}
+
+          {deletionRequests.length > 0 && (
+            <div className="pt-2 border-t border-line space-y-2">
+              <p className="text-xs font-medium text-ink">Deletion Request History</p>
+              <div className="divide-y divide-line border border-line rounded-[8px]">
+                {deletionRequests.map((req) => (
+                  <div key={req.request_id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p className="font-medium text-ink capitalize">Status: {req.status}</p>
+                      <p className="text-[11px] text-muted">
+                        Submitted: {new Date(req.submitted_at).toLocaleString()}
+                        {req.resolved_at
+                          ? ` • Resolved: ${new Date(req.resolved_at).toLocaleString()}`
+                          : ''}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={async () => {
+                        try {
+                          const detail = await profileApi.getDeletionRequest(req.request_id);
+                          setSelectedDeletionDetail(detail);
+                        } catch (err) {
+                          setDeletionError(
+                            err instanceof Error ? err.message : 'Unable to load deletion request details.'
+                          );
+                        }
+                      }}
+                    >
+                      View details
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {selectedDeletionDetail && (
+            <div className="text-xs bg-cream/60 border border-line rounded-[8px] p-3 space-y-1">
+              <p className="font-medium text-ink">
+                Request <span className="font-mono">{selectedDeletionDetail.request_id}</span>
+              </p>
+              <p className="text-muted">
+                Status: <span className="font-medium text-ink capitalize">{selectedDeletionDetail.status}</span>
+              </p>
+              <p className="text-muted">
+                Submitted: {new Date(selectedDeletionDetail.submitted_at).toLocaleString()}
+              </p>
+              {selectedDeletionDetail.resolved_at && (
+                <p className="text-muted">
+                  Resolved: {new Date(selectedDeletionDetail.resolved_at).toLocaleString()}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -622,8 +703,11 @@ export const ProfilePage: React.FC = () => {
           setDeletionSubmitting(true);
           setDeletionError(null);
           try {
-            const res = await authApi.requestDeletion();
+            const res = await profileApi.requestDeletion();
             setDeletionResult(res);
+            setDeletionRequests((prev) =>
+              prev.some((r) => r.request_id === res.request_id) ? prev : [res, ...prev]
+            );
             setIsDeleteAccountModalOpen(false);
             toast.success(
               'Deletion Requested',

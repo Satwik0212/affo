@@ -26,6 +26,7 @@ export interface DeletionRequestResponse {
   request_id: string;
   status: string;
   submitted_at: string;
+  resolved_at?: string | null;
 }
 
 export const authApi = {
@@ -59,5 +60,17 @@ export const authApi = {
   requestDeletion(): Promise<DeletionRequestResponse> {
     if (isDemoMode()) return assertApiMode('authApi.requestDeletion');
     return apiClient.post<DeletionRequestResponse>('/me/deletion-requests');
+  },
+
+  listDeletionRequests(): Promise<DeletionRequestResponse[]> {
+    if (isDemoMode()) return assertApiMode('authApi.listDeletionRequests');
+    return apiClient.get<DeletionRequestResponse[]>('/me/deletion-requests');
+  },
+
+  getDeletionRequest(requestId: string): Promise<DeletionRequestResponse> {
+    if (isDemoMode()) return assertApiMode('authApi.getDeletionRequest');
+    return apiClient.get<DeletionRequestResponse>(
+      `/me/deletion-requests/${encodeURIComponent(requestId)}`
+    );
   },
 };
