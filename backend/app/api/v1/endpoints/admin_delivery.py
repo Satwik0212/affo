@@ -15,6 +15,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.common import ApiErrorResponse, PaginatedList
 from app.schemas.delivery import (
+    AdminDeliveryDispatchMessageResponse,
     AdminDeliverySlotCreate,
     AdminDeliverySlotResponse,
     AdminDeliverySlotUpdate,
@@ -145,3 +146,28 @@ def delete_admin_delivery_slot(
         slot_id=parsed_id,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/admin/delivery/orders/{order_id}/dispatch-message",
+    response_model=AdminDeliveryDispatchMessageResponse,
+    responses={
+        401: {"model": ApiErrorResponse},
+        403: {"model": ApiErrorResponse},
+        404: {"model": ApiErrorResponse},
+        409: {"model": ApiErrorResponse},
+        422: {"model": ApiErrorResponse},
+    },
+)
+def generate_admin_order_dispatch_message(
+    order_id: str,
+    admin_user: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AdminDeliveryDispatchMessageResponse:
+    """Generate a plain-text WhatsApp dispatch summary and share URL for an order."""
+    parsed_id = _parse_uuid(order_id, field="order_id")
+    return delivery_service.generate_order_dispatch_message(
+        db,
+        actor_user_id=admin_user.id,
+        order_id=parsed_id,
+    )

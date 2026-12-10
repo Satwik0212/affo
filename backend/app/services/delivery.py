@@ -4,15 +4,20 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, date, datetime
+from typing import Any
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError, ValidationDomainError
 from app.models.delivery_slot import DeliverySlot
+from app.models.order import Order
 from app.repositories import delivery as delivery_repo
+from app.repositories import orders as orders_repo
 from app.schemas.common import PaginatedList
 from app.schemas.delivery import (
+    AdminDeliveryDispatchMessageResponse,
     AdminDeliverySlotCreate,
     AdminDeliverySlotResponse,
     AdminDeliverySlotUpdate,
@@ -288,3 +293,128 @@ def release_delivery_slot(
         session.commit()
         session.refresh(slot)
     return slot
+
+
+_NON_DISPATCHABLE_ORDER_STATUSES = frozenset({"cancelled", "failed"})
+
+
+def _format_minor_amount(amount_minor: int, currency: str) -> str:
+    safe_currency = (currency or "INR").strip().upper() or "INR"
+    return f"{safe_currency} {amount_minor / 100:.2f}"
+
+
+def _format_address_lines(address_snapshot: dict[str, Any]) -> list[str]:
+    lines: list[str] = []
+    recipient = str(address_snapshot.get("recipient_name") or "").strip()
+    if recipient:
+        lines.append(f"Recipient: {recipient}")
+    phone = str(address_snapshot.get("phone") or "").strip()
+    if phone:
+        lines.append(f"Phone: {phone}")
+
+    line1 = str(address_snapshot.get("line1") or "").strip()
+    locality = str(address_snapshot.get("locality") or "").strip()
+    street = ", ".join(part for part in (line1, locality) if part)
+    if street:
+        lines.append(f"Address: {street}")
+
+    city = str(address_snapshot.get("city") or "").strip()
+    pincode = str(address_snapshot.get("pincode") or "").strip()
+    city_pin = " - ".join(part for part in (city, pincode) if part)
+    if city_pin:
+        lines.append(city_pin)
+
+    delivery_note = str(address_snapshot.get("delivery_note") or "").strip()
+    if delivery_note:
+        lines.append(f"Note: {delivery_note}")
+
+    return lines or ["No delivery address snapshot recorded."]
+
+
+def format_whatsapp_dispatch_summary(order: Order) -> str:
+    """Format a plain-text WhatsApp dispatch summary from an order and its snapshots."""
+    currency = order.currency or "INR"
+    lines = [
+        f"Annapurna Delivery Dispatch - {order.order_number}",
+        f"Order Status: {order.status.replace('_', ' ').title()}",
+        "",
+        "Delivery Details:",
+        *_format_address_lines(order.address_snapshot or {}),
+        "",
+        "Items:",
+    ]
+
+    if order.items:
+        for item in order.items:
+            item_currency = item.currency or currency
+            line_total_str = _format_minor_amount(item.line_total_minor, item_currency)
+            lines.append(
+                f"- {item.quantity}x {item.name_snapshot} ({item.unit_snapshot}) "
+                f"[{item.sku_snapshot}] - {line_total_str}"
+            )
+    else:
+        lines.append("- No items recorded.")
+
+    lines.extend(
+        [
+            "",
+            f"Payment: {order.payment_method.upper()} "
+            f"({order.payment_status.replace('_', ' ').title()})",
+            f"Order Total: {_format_minor_amount(order.total_minor, currency)}",
+            f"Amount Due: {_format_minor_amount(order.amount_due_minor, currency)}",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def generate_order_dispatch_message(
+    session: Session,
+    *,
+    actor_user_id: uuid.UUID,
+    order_id: uuid.UUID,
+) -> AdminDeliveryDispatchMessageResponse:
+    """Build a WhatsApp dispatch summary + wa.me share URL for an active order and audit it."""
+    order = orders_repo.get_admin_order_by_id(session, order_id)
+    if order is None:
+        raise NotFoundError("Order not found.")
+
+    if order.status in _NON_DISPATCHABLE_ORDER_STATUSES:
+        raise ConflictError(
+            f"Dispatch summary cannot be generated for {order.status} orders."
+        )
+
+    message_text = format_whatsapp_dispatch_summary(order)
+    whatsapp_share_url = f"https://wa.me/?text={quote(message_text, safe='')}"
+    generated_at = datetime.now(UTC)
+
+    audit_service.record_audit_event(
+        session,
+        actor_user_id=actor_user_id,
+        action="delivery.dispatch_message_generated",
+        entity_type="order",
+        entity_id=str(order.id),
+        payload={
+            "order_number": order.order_number,
+            "order_status": order.status,
+            "payment_method": order.payment_method,
+            "payment_status": order.payment_status,
+            "total_minor": order.total_minor,
+            "amount_due_minor": order.amount_due_minor,
+            "item_count": len(order.items),
+        },
+    )
+    session.commit()
+
+    return AdminDeliveryDispatchMessageResponse(
+        order_id=order.id,
+        order_number=order.order_number,
+        order_status=order.status,
+        payment_method=order.payment_method,
+        payment_status=order.payment_status,
+        currency=order.currency,
+        total_minor=order.total_minor,
+        amount_due_minor=order.amount_due_minor,
+        message_text=message_text,
+        whatsapp_share_url=whatsapp_share_url,
+        generated_at=generated_at,
+    )

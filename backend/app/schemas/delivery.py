@@ -118,3 +118,19 @@ class AdminDeliverySlotResponse(BaseModel):
     notes: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class AdminDeliveryDispatchMessageResponse(BaseModel):
+    """Admin WhatsApp dispatch summary and share URL generated from an order."""
+
+    order_id: uuid.UUID
+    order_number: str
+    order_status: str
+    payment_method: str
+    payment_status: str
+    currency: str
+    total_minor: int
+    amount_due_minor: int
+    message_text: str
+    whatsapp_share_url: str
+    generated_at: datetime
