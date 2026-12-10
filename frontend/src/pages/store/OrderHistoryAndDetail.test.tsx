@@ -165,4 +165,46 @@ describe('Customer Order History, Detail & Cancellation (F17)', () => {
     expect(await screen.findByText('Cancellation reason:')).toBeTruthy();
     expect(screen.getAllByText('Ordered wrong pack size').length).toBeGreaterThanOrEqual(1);
   });
+
+  it('OrderDetailPage downloads Order Receipt with session credentials (F35)', async () => {
+    vi.spyOn(config, 'isDemoMode').mockReturnValue(false);
+    vi.spyOn(ordersApi, 'getOrderById').mockResolvedValue({
+      id: 'ord-1',
+      number: 'ORD-1001',
+      status: 'delivered',
+      payment_status: 'captured',
+      payment_method: 'cod',
+      total: { amount_minor: 25000, currency: 'INR' },
+      created_at: '2026-12-08T10:00:00Z',
+      items: [],
+    });
+    const downloadSpy = vi.spyOn(ordersApi, 'downloadOrderReceipt').mockResolvedValue({
+      blob: new Blob(['<html><body>Order Receipt</body></html>'], { type: 'text/html' }),
+      filename: 'receipt-ORD-1001.html',
+    });
+    const createObjectUrlSpy = vi.fn(() => 'blob:receipt');
+    const revokeObjectUrlSpy = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectUrlSpy, configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectUrlSpy, configurable: true });
+
+    render(
+      <MemoryRouter initialEntries={['/orders/ord-1']}>
+        <ToastProvider>
+          <AppStoreProvider>
+            <Routes>
+              <Route path="/orders/:orderId" element={<OrderDetailPage />} />
+            </Routes>
+          </AppStoreProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Download Receipt/i }));
+
+    await waitFor(() => {
+      expect(downloadSpy).toHaveBeenCalledWith('ord-1');
+      expect(createObjectUrlSpy).toHaveBeenCalled();
+      expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:receipt');
+    });
+  });
 });
