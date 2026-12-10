@@ -51,7 +51,7 @@ def test_release_smoke_check_redacts_invalid_db_credentials(monkeypatch) -> None
     dispose_engine()
     try:
         with pytest.raises(RuntimeError) as exc_info:
-            release_smoke_check.verify_database_at_head("0006_engagement_ops_schema")
+            release_smoke_check.verify_database_at_head("0007_serviceability")
         msg = str(exc_info.value)
         assert "VerySecretPass99" not in msg
     finally:

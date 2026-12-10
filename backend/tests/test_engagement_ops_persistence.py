@@ -110,19 +110,22 @@ def test_0006_migration_upgrade_downgrade_reversible(pg_engine: Engine) -> None:
     assert "contact_requests" not in tables_after_downgrade
 
     command.upgrade(cfg, "0006_engagement_ops_schema")
-    inspector = inspect(pg_engine)
-    tables_after_upgrade = set(inspector.get_table_names())
-    assert {
-        "reviews",
-        "wallets",
-        "wallet_transactions",
-        "referral_codes",
-        "referrals",
-        "coupons",
-        "notifications",
-        "audit_events",
-        "contact_requests",
-    }.issubset(tables_after_upgrade)
+    try:
+        inspector = inspect(pg_engine)
+        tables_after_upgrade = set(inspector.get_table_names())
+        assert {
+            "reviews",
+            "wallets",
+            "wallet_transactions",
+            "referral_codes",
+            "referrals",
+            "coupons",
+            "notifications",
+            "audit_events",
+            "contact_requests",
+        }.issubset(tables_after_upgrade)
+    finally:
+        command.upgrade(cfg, "head")
 
 
 def test_review_persistence_and_constraints(db_session: Session) -> None:

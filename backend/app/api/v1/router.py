@@ -20,6 +20,7 @@ from app.api.v1.endpoints import (
     orders,
     products,
     profile,
+    serviceability,
 )
 
 api_v1_router = APIRouter()
@@ -40,3 +41,4 @@ api_v1_router.include_router(admin_reports.router)
 api_v1_router.include_router(admin_audit.router)
 api_v1_router.include_router(admin_notifications.router)
 api_v1_router.include_router(notifications.router)
+api_v1_router.include_router(serviceability.router)

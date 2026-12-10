@@ -24,6 +24,7 @@ from app.models.product_media import ProductMedia
 from app.models.product_variant import ProductVariant
 from app.models.referral import Referral, ReferralCode
 from app.models.review import Review
+from app.models.serviceability import ServiceablePincode
 from app.models.user import User
 from app.models.user_session import UserSession
 from app.models.wallet import Wallet, WalletTransaction
@@ -60,4 +61,5 @@ __all__ = [
     "Notification",
     "AuditEvent",
     "ContactRequest",
+    "ServiceablePincode",
 ]
