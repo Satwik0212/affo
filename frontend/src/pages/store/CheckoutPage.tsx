@@ -14,6 +14,7 @@ import {
   formatServiceabilityError,
   type ServiceabilityCheckResponse,
 } from '../../lib/api/serviceability';
+import { deliveryApi, type DeliverySlotPublic } from '../../lib/api/delivery';
 import { Address, PaymentMethod } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -126,6 +127,9 @@ interface CheckoutAddressItem {
   const [apiServiceabilityLoading, setApiServiceabilityLoading] = useState(false);
   const [apiServiceabilityError, setApiServiceabilityError] = useState<string | null>(null);
   const [serviceabilityTick, setServiceabilityTick] = useState(0);
+  const [apiSlots, setApiSlots] = useState<DeliverySlotPublic[]>([]);
+  const [apiSlotId, setApiSlotId] = useState<string>('');
+  const [apiSlotsTimezone, setApiSlotsTimezone] = useState<string>('Asia/Kolkata');
   const [apiAddrLoading, setApiAddrLoading] = useState(!demoMode);
   const [apiQuoteLoading, setApiQuoteLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -243,6 +247,32 @@ interface CheckoutAddressItem {
       cancelled = true;
     };
   }, [demoMode, apiAddressId, apiAddresses, serviceabilityTick]);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    deliveryApi
+      .getAvailableSlots()
+      .then((res) => {
+        if (!cancelled) {
+          const slots = Array.isArray(res?.slots) ? res.slots : [];
+          setApiSlots(slots);
+          setApiSlotsTimezone(res?.timezone || 'Asia/Kolkata');
+          setApiSlotId((prev) =>
+            prev && slots.some((s) => s.id === prev) ? prev : (slots[0]?.id ?? '')
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setApiSlots([]);
+          setApiSlotId('');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode]);
 
   if (!demoMode) {
     if (apiAddrLoading) {
@@ -386,6 +416,48 @@ interface CheckoutAddressItem {
                   <p className="text-xs text-muted mt-0.5">{addr.phone}</p>
                 </label>
               ))}
+            </div>
+
+            {/* Available Delivery Slots (F13) */}
+            <div className="pt-4 border-t border-line space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-heading text-base font-medium text-ink">
+                  Available Delivery Slots
+                </h3>
+                <span className="text-[11px] font-mono text-muted">{apiSlotsTimezone}</span>
+              </div>
+              {apiSlots.length === 0 ? (
+                <p className="text-xs text-muted">
+                  No open delivery slots configured right now.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {apiSlots.map((slot) => (
+                    <label
+                      key={slot.id}
+                      className={`block p-3 rounded-xl border cursor-pointer text-xs transition-colors ${
+                        apiSlotId === slot.id ? 'border-forest bg-mint/15' : 'border-line bg-white'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="apiDeliverySlot"
+                        value={slot.id}
+                        checked={apiSlotId === slot.id}
+                        onChange={() => setApiSlotId(slot.id)}
+                        className="sr-only"
+                      />
+                      <p className="font-semibold text-ink">{slot.label}</p>
+                      <p className="text-[11px] text-muted mt-0.5">
+                        {slot.slot_date} • {slot.start_time}–{slot.end_time}
+                      </p>
+                      <p className="text-[11px] text-forest mt-0.5">
+                        {slot.remaining_capacity} left
+                      </p>
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

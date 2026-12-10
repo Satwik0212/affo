@@ -4,6 +4,10 @@ import {
   formatServiceabilityError,
   type AdminServiceablePincode,
 } from '../../lib/api/serviceability';
+import {
+  deliveryApi,
+  type AdminDeliverySlot,
+} from '../../lib/api/delivery';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { Link } from 'react-router-dom';
@@ -12,11 +16,11 @@ import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { formatCurrency } from '../../lib/utils';
-import { MapPin, Pencil, Trash2 } from 'lucide-react';
+import { Clock, MapPin, Pencil, Trash2 } from 'lucide-react';
 
 const PAGE_SIZE = 20;
 
-export const AdminDeliveryPage: React.FC = () => {
+const PinServiceabilitySection: React.FC = () => {
   const demoMode = isDemoMode();
   const toast = useToast();
 
@@ -522,3 +526,268 @@ export const AdminDeliveryPage: React.FC = () => {
     </div>
   );
 };
+
+const DeliverySlotsSection: React.FC = () => {
+  const demoMode = isDemoMode();
+  const toast = useToast();
+
+  const [slots, setSlots] = useState<AdminDeliverySlot[]>([]);
+  const [loading, setLoading] = useState(!demoMode);
+  const [error, setError] = useState<string | null>(null);
+  const [dateFilter, setDateFilter] = useState('');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [retryTick, setRetryTick] = useState(0);
+
+  const [slotDate, setSlotDate] = useState('');
+  const [label, setLabel] = useState('');
+  const [startTime, setStartTime] = useState('06:00');
+  const [endTime, setEndTime] = useState('09:00');
+  const [cutoffTime, setCutoffTime] = useState('05:30');
+  const [capacity, setCapacity] = useState('20');
+  const [creating, setCreating] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await deliveryApi.listAdminSlots({
+          slot_date: dateFilter || undefined,
+          is_active:
+            activeFilter === 'all' ? undefined : activeFilter === 'active',
+          limit: 50,
+        });
+        if (!cancelled) setSlots(res.items);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to load delivery slots');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode, dateFilter, activeFilter, retryTick]);
+
+  const handleCreateSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setCreating(true);
+    try {
+      const created = await deliveryApi.createAdminSlot({
+        slot_date: slotDate,
+        label: label.trim(),
+        start_time: startTime,
+        end_time: endTime,
+        cutoff_time: cutoffTime,
+        capacity: Math.max(0, Number(capacity) || 0),
+        is_active: true,
+      });
+      setSlots((prev) => [created, ...prev]);
+      setLabel('');
+      toast.success('Delivery slot created', created.label);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to create delivery slot';
+      setFormError(msg);
+      toast.error('Create slot failed', msg);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleToggleSlot = async (slot: AdminDeliverySlot) => {
+    try {
+      const updated = await deliveryApi.updateAdminSlot(slot.id, {
+        is_active: !slot.is_active,
+      });
+      setSlots((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      toast.success('Slot updated', `${updated.label} is now ${updated.is_active ? 'active' : 'inactive'}.`);
+    } catch (err) {
+      toast.error('Update failed', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  const handleDeleteSlot = async (id: string) => {
+    try {
+      await deliveryApi.deleteAdminSlot(id);
+      setSlots((prev) => prev.filter((s) => s.id !== id));
+      toast.success('Slot deleted');
+    } catch (err) {
+      toast.error('Delete failed', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  if (demoMode) {
+    return (
+      <div className="bg-white rounded-card border border-line p-8 text-center space-y-2">
+        <Clock className="w-8 h-8 text-forest mx-auto" />
+        <h2 className="font-heading text-xl text-ink">Delivery Slots &amp; Capacity</h2>
+        <p className="text-xs text-muted">
+          Configurable delivery slots and capacities are managed in live API mode.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pb-20">
+      <div>
+        <h2 className="font-heading text-2xl font-normal text-ink">
+          Delivery Slots &amp; Capacity
+        </h2>
+        <p className="text-xs text-muted mt-0.5">
+          Configure Asia/Kolkata delivery windows, order cutoffs, and slot capacities.
+        </p>
+      </div>
+
+      {/* Create Slot Form */}
+      <form
+        onSubmit={handleCreateSlot}
+        className="bg-white rounded-card border border-line p-5 space-y-4 text-xs"
+      >
+        <h3 className="font-heading text-base text-ink">Create Delivery Slot</h3>
+        {formError && (
+          <p role="alert" className="text-xs text-red bg-red/10 border border-red/20 rounded-[8px] px-3 py-2">
+            {formError}
+          </p>
+        )}
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <input
+            type="date"
+            aria-label="Slot date"
+            value={slotDate}
+            onChange={(e) => setSlotDate(e.target.value)}
+            className="px-3 py-1.5 rounded-[8px] border border-line text-ink"
+          />
+          <input
+            type="text"
+            aria-label="Slot label"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder="Morning (6 AM - 9 AM)"
+            className="px-3 py-1.5 rounded-[8px] border border-line text-ink"
+          />
+          <input
+            type="time"
+            aria-label="Start time"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+            className="px-3 py-1.5 rounded-[8px] border border-line text-ink"
+          />
+          <input
+            type="time"
+            aria-label="End time"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+            className="px-3 py-1.5 rounded-[8px] border border-line text-ink"
+          />
+          <input
+            type="time"
+            aria-label="Cutoff time"
+            value={cutoffTime}
+            onChange={(e) => setCutoffTime(e.target.value)}
+            className="px-3 py-1.5 rounded-[8px] border border-line text-ink"
+          />
+          <input
+            type="number"
+            min="0"
+            aria-label="Capacity"
+            value={capacity}
+            onChange={(e) => setCapacity(e.target.value)}
+            placeholder="Capacity"
+            className="px-3 py-1.5 rounded-[8px] border border-line text-ink"
+          />
+        </div>
+        <Button type="submit" variant="primary" size="sm" isLoading={creating}>
+          Create Slot
+        </Button>
+      </form>
+
+      {/* Filters */}
+      <div className="bg-white rounded-card border border-line p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <input
+          type="date"
+          aria-label="Filter by slot date"
+          value={dateFilter}
+          onChange={(e) => setDateFilter(e.target.value)}
+          className="px-3 py-1.5 rounded-[8px] border border-line text-ink"
+        />
+        <select
+          aria-label="Filter slot status"
+          value={activeFilter}
+          onChange={(e) => setActiveFilter(e.target.value as 'all' | 'active' | 'inactive')}
+          className="px-3 py-1.5 rounded-[8px] border border-line text-ink bg-white"
+        >
+          <option value="all">All slots</option>
+          <option value="active">Active only</option>
+          <option value="inactive">Inactive only</option>
+        </select>
+      </div>
+
+      {/* Slots List */}
+      {loading ? (
+        <Skeleton className="h-48 w-full rounded-card" />
+      ) : error ? (
+        <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+      ) : slots.length === 0 ? (
+        <div className="bg-white rounded-card border border-line p-8 text-center text-xs text-muted">
+          No delivery slots configured yet.
+        </div>
+      ) : (
+        <div className="bg-white rounded-card border border-line divide-y divide-line">
+          {slots.map((slot) => (
+            <div key={slot.id} className="p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+              <div>
+                <p className="font-semibold text-sm text-ink">
+                  {slot.label}{' '}
+                  <span className="font-mono text-xs text-muted">({slot.slot_date})</span>
+                </p>
+                <p className="text-muted mt-0.5">
+                  {slot.start_time} – {slot.end_time} (Cutoff {slot.cutoff_time}) • Remaining:{' '}
+                  {slot.remaining_capacity}/{slot.capacity} •{' '}
+                  <span className={slot.is_active ? 'text-forest font-medium' : 'text-red'}>
+                    {slot.is_active ? 'Active' : 'Inactive'}
+                  </span>
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleToggleSlot(slot)}
+                >
+                  {slot.is_active ? 'Deactivate' : 'Activate'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Delete ${slot.label}`}
+                  onClick={() => handleDeleteSlot(slot.id)}
+                  icon={<Trash2 className="w-3.5 h-3.5 text-red" />}
+                >
+                  Delete
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const AdminDeliveryPage: React.FC = () => (
+  <div className='space-y-10'>
+    <PinServiceabilitySection />
+    <hr className='border-line' />
+    <DeliverySlotsSection />
+  </div>
+);
