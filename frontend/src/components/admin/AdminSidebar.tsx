@@ -10,6 +10,7 @@ import {
   Gift,
   BarChart3,
   ShieldCheck,
+  MapPin,
   X,
   ArrowUpRight,
 } from 'lucide-react';
@@ -44,6 +45,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ onCloseMobile }) => 
     { to: '/admin/wallet', label: 'Wallet Ledger', icon: Wallet },
     { to: '/admin/referrals', label: 'Referrals', icon: Gift },
     { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+    { to: '/admin/delivery', label: 'Delivery & PINs', icon: MapPin },
     { to: '/admin/audit', label: 'Audit & Alerts', icon: ShieldCheck },
   ];
 

@@ -4,6 +4,11 @@ import { authApi, type AuthCustomer } from '../../lib/api/auth';
 import { catalogueApi } from '../../lib/api/catalogue';
 import { isDemoMode } from '../../lib/api/config';
 import { ordersApi } from '../../lib/api/orders';
+import {
+  serviceabilityApi,
+  formatServiceabilityError,
+  type ServiceabilityCheckResponse,
+} from '../../lib/api/serviceability';
 import type { CatalogueCategory, CatalogueProduct } from '../../lib/api/types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { CartDrawer } from './CartDrawer';
@@ -51,6 +56,8 @@ export const StoreHeader: React.FC = () => {
   const [inputPincode, setInputPincode] = useState('');
   const [checkingPincode, setCheckingPincode] = useState(false);
   const [pincodeError, setPincodeError] = useState<string | null>(null);
+  const [pincodeResult, setPincodeResult] = useState<ServiceabilityCheckResponse | null>(null);
+  const [pincodeCanRetry, setPincodeCanRetry] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const searchRef = useRef<HTMLDivElement>(null);
@@ -180,10 +187,14 @@ export const StoreHeader: React.FC = () => {
     }
   };
 
-  const handlePincodeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = inputPincode.trim();
-    if (trimmed.length !== 6) return;
+  const runPincodeCheck = async (rawPin: string) => {
+    const trimmed = rawPin.trim();
+    if (!/^\d{6}$/.test(trimmed)) {
+      setPincodeResult(null);
+      setPincodeCanRetry(false);
+      setPincodeError('Please enter a valid 6-digit PIN code.');
+      return;
+    }
 
     if (demoMode) {
       setCurrentPincode(`${trimmed} (NCR Service Hub)`);
@@ -193,19 +204,32 @@ export const StoreHeader: React.FC = () => {
 
     setCheckingPincode(true);
     setPincodeError(null);
+    setPincodeCanRetry(false);
     try {
-      const res = await ordersApi.checkServiceability(trimmed);
+      const res = await serviceabilityApi.check(trimmed);
+      setPincodeResult(res);
       if (res.serviceable) {
-        setCurrentPincode(`${trimmed} (Serviceable)`);
-        setIsPincodeModalOpen(false);
+        const locationLabel = [res.city, res.state].filter(Boolean).join(', ');
+        setCurrentPincode(locationLabel ? `${res.pincode} (${locationLabel})` : res.pincode);
       } else {
-        setPincodeError(`Delivery is currently unavailable for ${trimmed}.`);
+        setPincodeError(
+          `Delivery is currently unavailable for PIN ${res.pincode}.${res.notes ? ` ${res.notes}` : ''}`
+        );
       }
     } catch (err) {
-      setPincodeError(err instanceof Error ? err.message : 'Unable to check pincode right now.');
+      setPincodeResult(null);
+      setPincodeError(
+        formatServiceabilityError(err, 'Unable to check PIN serviceability right now.')
+      );
+      setPincodeCanRetry(true);
     } finally {
       setCheckingPincode(false);
     }
+  };
+
+  const handlePincodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runPincodeCheck(inputPincode);
   };
 
   // Nav links per specification: Shop, categories (from API in API mode when available), Offers
@@ -519,30 +543,76 @@ export const StoreHeader: React.FC = () => {
       >
         <form onSubmit={handlePincodeSubmit} className="space-y-4">
           <p className="text-xs text-muted leading-relaxed">
-            Enter your 6-digit postal code to check early morning sunrise delivery slots across Delhi NCR.
+            {demoMode
+              ? 'Enter your 6-digit postal code to check early morning sunrise delivery slots across Delhi NCR.'
+              : 'Enter your 6-digit PIN code to check delivery serviceability.'}
           </p>
           <Input
             value={inputPincode}
             onChange={(e) => {
               setPincodeError(null);
+              setPincodeResult(null);
+              setPincodeCanRetry(false);
               setInputPincode(e.target.value.replace(/\D/g, '').slice(0, 6));
             }}
-            placeholder="e.g. 122002, 110001"
+            placeholder="e.g. 560038"
             maxLength={6}
             error={pincodeError ?? undefined}
             autoFocus
           />
+          {pincodeResult && pincodeResult.serviceable && (
+            <div
+              role="status"
+              className="p-3 rounded-lg border border-forest/20 bg-mint/30 text-forest text-xs space-y-1"
+            >
+              <p className="font-semibold">
+                Serviceable: {pincodeResult.pincode}
+                {[pincodeResult.city, pincodeResult.state].filter(Boolean).length > 0
+                  ? ` — ${[pincodeResult.city, pincodeResult.state].filter(Boolean).join(', ')}`
+                  : ''}
+              </p>
+              {(pincodeResult.min_order_minor != null ||
+                pincodeResult.delivery_fee_minor != null) && (
+                <p className="text-[11px] text-ink/80">
+                  {[
+                    pincodeResult.min_order_minor != null
+                      ? `Min order: ${formatCurrency(pincodeResult.min_order_minor / 100)}`
+                      : null,
+                    pincodeResult.delivery_fee_minor != null
+                      ? `Delivery fee: ${formatCurrency(pincodeResult.delivery_fee_minor / 100)}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </p>
+              )}
+              {pincodeResult.notes && (
+                <p className="text-[11px] text-ink/80">{pincodeResult.notes}</p>
+              )}
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
+            {pincodeCanRetry && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void runPincodeCheck(inputPincode)}
+                disabled={checkingPincode}
+              >
+                Retry
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setIsPincodeModalOpen(false)}
             >
-              Cancel
+              {pincodeResult?.serviceable ? 'Done' : 'Cancel'}
             </Button>
             <Button type="submit" variant="primary" size="sm" isLoading={checkingPincode}>
-              Confirm Area
+              Check PIN
             </Button>
           </div>
         </form>
