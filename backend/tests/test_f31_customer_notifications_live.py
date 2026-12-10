@@ -309,7 +309,9 @@ def test_f31_idempotent_mark_read_concurrent_and_read_all(
         assert second_read.status_code == 200
         second_data = second_read.json()
         assert second_data["is_read"] is True
-        assert second_data["read_at"] == first_data["read_at"]
+        assert datetime.fromisoformat(second_data["read_at"]) == datetime.fromisoformat(
+            first_data["read_at"]
+        )
 
     # Concurrent mark-read on n2 both succeed cleanly
     def _call_read() -> int:

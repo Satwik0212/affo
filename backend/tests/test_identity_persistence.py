@@ -153,6 +153,7 @@ def test_orm_metadata_scope_includes_approved_tables_only() -> None:
         "notifications",
         "audit_events",
         "contact_requests",
+        "serviceable_pincodes",
     }
     assert set(Base.metadata.tables.keys()) == expected_tables
 
