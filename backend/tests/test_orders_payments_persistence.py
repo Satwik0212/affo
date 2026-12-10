@@ -171,7 +171,6 @@ def test_s5_orm_metadata_scope_exclusions_and_naming_conventions() -> None:
     for excluded_table in (
         "refunds",
         "delivery_zones",
-        "delivery_slots",
         "wallet",
         "otp_challenges",
         "payments",

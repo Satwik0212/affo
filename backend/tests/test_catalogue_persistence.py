@@ -144,7 +144,6 @@ def test_orm_metadata_scope_and_no_deferred_columns() -> None:
     for deferred_table in (
         "otp_challenges",
         "delivery_zones",
-        "delivery_slots",
         "inventory",
         "payments",
         "refunds",
