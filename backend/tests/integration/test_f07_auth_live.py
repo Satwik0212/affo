@@ -151,7 +151,10 @@ def test_live_phone_normalization_duplicate_active_check_and_logout(
 
 def test_live_concurrent_duplicate_registration_returns_409_never_500(
     _f07_pg_engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("TRUSTED_PROXY_IPS", "testclient")
+    get_settings.cache_clear()
     rate_limiter.clear()
     raw_suffix = f"{uuid.uuid4().int % 100_000_000:08d}"
     phone = f"97{raw_suffix}"
@@ -190,6 +193,8 @@ def test_live_concurrent_duplicate_registration_returns_409_never_500(
         assert counts.get(500, 0) == 0
     finally:
         rate_limiter.clear()
+        monkeypatch.delenv("TRUSTED_PROXY_IPS", raising=False)
+        get_settings.cache_clear()
         with Session(_f07_pg_engine) as session:
             user = session.scalar(select(User).where(User.phone == canonical_phone))
             if user is not None:

@@ -1,13 +1,14 @@
 """Typed environment settings for the Annapurna backend."""
 
+import json
 from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from pydantic import Field, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.core.logging import redact_sensitive_text
 
@@ -38,6 +39,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    trusted_proxy_ips: Annotated[list[str], NoDecode] = []
     allow_api_docs_in_production: bool = False
     app_secret_key: str | None = None
 
@@ -105,6 +107,26 @@ class Settings(BaseSettings):
         if not self.api_docs_enabled:
             return {"docs_url": None, "redoc_url": None, "openapi_url": None}
         return {"docs_url": "/docs", "redoc_url": "/redoc", "openapi_url": "/openapi.json"}
+
+    @field_validator("trusted_proxy_ips", mode="before")
+    @classmethod
+    def parse_trusted_proxy_ips(cls, value: object) -> list[str]:
+        """Parse trusted proxy IPs from a JSON array string, comma-separated string, or sequence."""
+        if value is None:
+            return []
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
+                parsed = json.loads(raw)
+                if not isinstance(parsed, list):
+                    raise ValueError("TRUSTED_PROXY_IPS JSON value must be a list of strings.")
+                return [str(item).strip() for item in parsed if str(item).strip()]
+            return [item.strip() for item in raw.split(",") if item.strip()]
+        if isinstance(value, (list, tuple, set)):
+            return [str(item).strip() for item in value if str(item).strip()]
+        raise ValueError("TRUSTED_PROXY_IPS must be a list or comma-separated string.")
 
     @model_validator(mode="after")
     def validate_security_and_production_settings(self) -> "Settings":
@@ -200,6 +222,7 @@ class Settings(BaseSettings):
             "app_env": self.app_env,
             "log_level": self.log_level,
             "cors_origins": list(self.cors_origins),
+            "trusted_proxy_ips": list(self.trusted_proxy_ips),
             "api_docs_enabled": self.api_docs_enabled,
             "cookie_secure": self.effective_cookie_secure,
             "cookie_samesite": self.cookie_samesite,
