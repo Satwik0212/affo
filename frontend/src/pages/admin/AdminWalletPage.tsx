@@ -1,13 +1,30 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { isDemoMode } from '../../lib/api/config';
 import { WalletTransactionType } from '../../types';
 import { Button } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 import { formatCurrency, formatDateTime } from '../../lib/utils';
 import { Search, Plus } from 'lucide-react';
 
-export const AdminWalletPage: React.FC = () => {
+const ApiAdminWalletUnavailablePage: React.FC = () => {
+  const navigate = useNavigate();
+  return (
+    <div className="max-w-lg mx-auto py-16 text-center">
+      <EmptyState
+        title="Wallet ledger is currently unavailable"
+        description="Customer wallet balances and manual adjustments are deferred for a future release."
+        actionLabel="Back to Dashboard"
+        onAction={() => navigate('/admin')}
+      />
+    </div>
+  );
+};
+
+const DemoAdminWalletPage: React.FC = () => {
   const { walletTransactions, customers, dispatch } = useAppStore();
   const toast = useToast();
 
@@ -253,3 +270,6 @@ export const AdminWalletPage: React.FC = () => {
     </div>
   );
 };
+
+export const AdminWalletPage: React.FC = () =>
+  isDemoMode() ? <DemoAdminWalletPage /> : <ApiAdminWalletUnavailablePage />;
