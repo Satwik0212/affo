@@ -407,15 +407,35 @@ This document records backend feature contracts merged to `main` for frontend in
 - **Merged PR**: https://github.com/Satwik0212/affo/pull/78 (`6b8587bfba742ec8b222e82961c9a34e8696d061`)
 - **Merge / Wiring Commit SHAs**: `88916075d57bb65f12ada337b0e958a5c3d9f2f0` (PR merge), `ce3dc8993d05c43afd69b66c7a33c33a6bd112b4` (wiring), `ea72e904c0e7baac41ea6de40153a138a4c33051` (CI green)
 - **Alembic Migration**: `0007_serviceability` (`serviceable_pincodes`)
-- **API Contracts**:
-  - `POST /api/v1/serviceability/check` (`{ pincode }`) and `GET /api/v1/serviceability/check?pincode=XXXXXX` — returns `serviceable: boolean`, `pincode`, `city`, `state`, `min_order_minor`, `delivery_fee_minor`, `message`. **Fail-closed**: unconfigured or inactive PINs return `serviceable: false`; invalid formats return `422`.
-  - Admin CRUD (`require_admin`, `401`/`403` for non-admins, `AuditEvent` logged): `GET /api/v1/admin/serviceability/pincodes`, `POST /api/v1/admin/serviceability/pincodes` (`201`, `409` duplicate PIN), `PATCH /api/v1/admin/serviceability/pincodes/{pincode_id}`, `DELETE /api/v1/admin/serviceability/pincodes/{pincode_id}` (`204`).
+- **Public Endpoint**:
+  - `POST /api/v1/serviceability/check` (request `{ "pincode": "560038" }`; `GET /api/v1/serviceability/check?pincode=560038` also supported)
+  - **Actual `ServiceabilityCheckResponse` fields**:
+    - `pincode`: `string`
+    - `serviceable`: `boolean` (**fail-closed**: `false` for unconfigured or inactive PINs)
+    - `city`: `string | null`
+    - `state`: `string | null`
+    - `min_order_minor`: `number | null`
+    - `delivery_fee_minor`: `number | null`
+    - `notes`: `string | null`
+    - `available_slots`: `ServiceabilitySlot[]` (`{ id, label, start_utc?, end_utc? }`)
+- **Admin Endpoints** (`require_admin`, `AuditEvent` logged):
+  - `GET /api/v1/admin/serviceability/pincodes` (supports `is_active`, `query`, `limit=1..100`, `offset>=0`; returns `PaginatedList<AdminServiceablePincodeResponse>`)
+  - `POST /api/v1/admin/serviceability/pincodes` (`201 Created`)
+  - `PATCH /api/v1/admin/serviceability/pincodes/{id}` (`200 OK`)
+  - `DELETE /api/v1/admin/serviceability/pincodes/{id}` (`204 No Content`)
+  - **Admin create/update fields**: `pincode` (create only, 6-digit string), `city`, `state`, `is_active`, `min_order_minor` (`>= 0`), `delivery_fee_minor` (`>= 0`), `notes` (`<= 500` chars)
+- **Error Behavior**:
+  - `401` unauthenticated, `403` non-admin, `404` missing PIN ID, `409` duplicate PIN on create, `422` invalid 6-digit PIN format or blank `city`/`state` or negative minor amounts.
 - **Required Frontend Files**:
-  - `frontend/src/lib/api/serviceability.ts` (or checkout/address helper)
-  - `frontend/src/pages/admin/AdminDeliveryPage.tsx` (PIN configuration management)
-  - `frontend/src/pages/store/CheckoutPage.tsx` (live PIN serviceability check; never claim serviceable when `serviceable: false`)
-- **Frontend Acceptance Criteria**:
-  - Storefront disables delivery promise when `serviceable: false` and surfaces `min_order_minor` / `delivery_fee_minor` when configured; admin UI manages PINs via live API.
+  - `frontend/src/lib/api/serviceability.ts`
+  - `frontend/src/pages/admin/AdminDeliveryPage.tsx`
+  - `frontend/src/pages/store/CheckoutPage.tsx`
+- **UI States & Frontend Acceptance Criteria**:
+  - **Loading**: show pending indicator while checking PIN or loading admin PIN list.
+  - **Empty**: admin table shows empty state prompting initial PIN configuration.
+  - **Disabled / Unconfigured**: when `serviceable === false`, block/disable delivery promise in checkout and clearly inform the customer that delivery is unavailable for that PIN.
+  - **Error**: surface `401`, `403`, `404`, `409` (duplicate PIN), and `422` (invalid PIN/fields) inline.
+  - **Vitest Acceptance Tests**: verify unconfigured PIN (`serviceable: false`) disables checkout delivery, active PIN (`serviceable: true`) renders `min_order_minor`/`delivery_fee_minor`, and admin CRUD handles `409`/`422`/`403`.
 
 ---
 
@@ -424,28 +444,53 @@ This document records backend feature contracts merged to `main` for frontend in
 - **Merged PR**: https://github.com/Satwik0212/affo/pull/81 (`6994b07124e3075550a2f58577156be049516044`)
 - **Merge / Wiring Commit SHAs**: `7f8f4a1ff4a6c604c5a71f6b69ce8063f23a14cd` (PR merge + wiring), `34d6e5faf59f62ddc89982c26baa587b5739f0e8` (CI green)
 - **Alembic Migration**: `0008_delivery_slots` (`delivery_slots`)
-- **API Contracts**:
-  - `GET /api/v1/delivery/slots?slot_date=YYYY-MM-DD` — returns active open slots within `Asia/Kolkata` cutoff and remaining capacity (`items` empty until admin configures slots).
-  - Admin CRUD (`require_admin`, `401`/`403` for non-admins, `AuditEvent` logged): `GET /api/v1/admin/delivery/slots`, `POST /api/v1/admin/delivery/slots` (`201`), `PATCH /api/v1/admin/delivery/slots/{slot_id}`, `DELETE /api/v1/admin/delivery/slots/{slot_id}` (`204`).
+- **Public Endpoint**:
+  - `GET /api/v1/delivery/slots?slot_date=YYYY-MM-DD` (`slot_date` optional)
+  - **Actual `AvailableDeliverySlotsResponse`**:
+    ```json
+    {
+      "timezone": "Asia/Kolkata",
+      "slots": []
+    }
+    ```
+    Each slot item (`DeliverySlotPublicResponse`) has: `id`, `slot_date`, `label`, `start_time`, `end_time`, `cutoff_time`, `remaining_capacity`, `notes`.
+- **Admin Endpoints** (`require_admin`, `AuditEvent` logged):
+  - `GET /api/v1/admin/delivery/slots` (`slot_date`, `is_active`, `limit=1..100`, `offset>=0`)
+  - `POST /api/v1/admin/delivery/slots` (`201 Created`)
+  - `PATCH /api/v1/admin/delivery/slots/{slot_id}` (`200 OK`)
+  - `DELETE /api/v1/admin/delivery/slots/{slot_id}` (`204 No Content`)
+  - **Admin fields**: `slot_date` (`YYYY-MM-DD`), `label`, `start_time`, `end_time`, `cutoff_time`, `capacity` (`>= 0`), `is_active`, `notes`.
+- **Validation & Server Rules**:
+  - `start_time < end_time` and `cutoff_time <= end_time` (`422` otherwise).
+  - Inactive, full (`reserved_count >= capacity`), or cutoff-expired slots are excluded/unavailable.
+  - Capacity is enforced server-side (`FOR UPDATE`); all slot dates/times/cutoffs use `Asia/Kolkata`.
+  - No active slots exist until an admin creates them.
 - **Required Frontend Files**:
   - `frontend/src/lib/api/delivery.ts`
   - `frontend/src/pages/admin/AdminDeliveryPage.tsx`
-- **Frontend Acceptance Criteria**:
-  - Slot picker shows only API-returned open slots (never fabricated slots when empty); admin UI creates, updates, toggles, and deletes slots with `409`/`422` handling.
+- **UI States & Frontend Acceptance Criteria**:
+  - **Loading**: spinner/skeleton while fetching `slots`.
+  - **Empty / Disabled**: when `slots` is `[]`, render an explicit unconfigured/unavailable message — never fabricate or fall back to demo slots.
+  - **Error**: handle `401`, `403`, `404`, `409`, and `422` (invalid time window/cutoff).
+  - **Vitest Acceptance Tests**: verify empty `slots: []` renders unconfigured state without fallback slots, valid `slots` render `Asia/Kolkata` windows and `remaining_capacity`, and admin form surfaces `422`/`409`.
 
 ---
 
 ## F23 — WhatsApp Dispatch Sharing (MVP)
 
 - **Merged PR**: https://github.com/Satwik0212/affo/pull/82 (`cfd81cc861cf7bd836a7fe6001f3bc14082fbc03`)
-- **Merge Commit SHA**: `4aad0ae047037fcbb899535eb2e6017b0162da0c`
+- **Merge Commit SHA**: `4aad0ae047037fcbb899535eb2e6017b0162da0c` (CI green at `f372cc394922dca24a37d1f26a7f714c0d47a3ec`)
 - **API Contract** (`require_admin`, `401`/`403` for non-admins):
-  - `POST /api/v1/admin/delivery/orders/{order_id}/dispatch-message` — returns `AdminDeliveryDispatchMessageResponse` (`order_id`, `order_number`, `order_status`, `payment_method`, `payment_status`, `currency`, `total_minor`, `amount_due_minor`, `message_text`, `whatsapp_share_url`, `generated_at`) and records an `AuditEvent`; returns `409` for `cancelled`/`failed` orders and `404` if missing.
+  - `POST /api/v1/admin/delivery/orders/{order_id}/dispatch-message`
+  - **Response (`AdminDeliveryDispatchMessageResponse`)**: `order_id`, `order_number`, `order_status`, `payment_method`, `payment_status`, `currency`, `total_minor`, `amount_due_minor`, `message_text`, `whatsapp_share_url`, `generated_at`.
+  - **Error / Audit Behavior**: returns `409 Conflict` for `cancelled` or `failed` orders, `404` if order is missing, `422` for invalid UUID; persists `AuditEvent` (`delivery.dispatch_message_generated`).
+  - **Scope Guardrails**: manual WhatsApp share link (`https://wa.me/?text=...`) only — **no automatic WhatsApp sending** and **no driver management / driver accounts / live tracking**.
 - **Required Frontend Files**:
   - `frontend/src/lib/api/admin.ts`
   - `frontend/src/pages/admin/AdminOrderDetailPage.tsx`
-- **Frontend Acceptance Criteria**:
-  - Admin order detail exposes a "Share WhatsApp Dispatch" action for active orders using the server-generated `whatsapp_share_url` / `message_text` (no driver management or hardcoded driver phone numbers).
+- **UI States & Frontend Acceptance Criteria**:
+  - **Loading / Error**: disable button while generating, surface `409` (cancelled/failed order) and `404`/`403` errors inline.
+  - **Vitest Acceptance Tests**: verify cancelled/failed order rejection (`409` error shown) and successful dispatch-link generation rendering `message_text` / `whatsapp_share_url`.
 
 ---
 
@@ -453,15 +498,20 @@ This document records backend feature contracts merged to `main` for frontend in
 
 - **Merged PR**: https://github.com/Satwik0212/affo/pull/79 (`d981eeca3a45bc2653a9a29a5edcb15f2fcaa0f3`)
 - **Merge / Wiring Commit SHAs**: `c959f31432ccdfb95bda1aeb13021df50fd79505` (PR merge), `1e7b66a4bea9fc6703c063ff553ad18a78979c82` (wiring, CI green)
-- **API Contracts** (authenticated customer, `401` if unauthenticated):
-  - `GET /api/v1/me/notifications?is_read=...&cursor=...&limit=1..100` — returns `items`, `unread_count`, `next_cursor`, `has_more` within the 90-day retention window.
-  - `POST /api/v1/me/notifications/{notification_id}/read` — idempotent mark-as-read (`404` if missing or owned by another user).
-  - `POST /api/v1/me/notifications/read-all` — marks all unread customer notifications within retention as read.
+- **Canonical Routes** (authenticated customer, `401` if unauthenticated):
+  - `GET /api/v1/me/notifications?is_read=<bool>&cursor=<str>&limit=1..100` -> `{ items, unread_count, next_cursor, has_more }`
+  - `POST /api/v1/me/notifications/{notification_id}/read` -> `CustomerNotificationItem` (idempotent; `404` if missing or owned by another user)
+  - `POST /api/v1/me/notifications/read-all` -> `{ marked_count, unread_count }`
+- **Exact `CustomerNotificationItem` Fields**:
+  - `id`, `channel`, `title`, `body`, `is_read`, `read_at`, `created_at`
+- **Retention & Ownership**:
+  - Strictly scoped to `current_user.id` (`404` for other users' IDs); 90-day default retention window enforced server-side.
 - **Required Frontend Files**:
   - `frontend/src/lib/api/notifications.ts`
   - `frontend/src/components/storefront/StoreHeader.tsx` / customer notifications view
-- **Frontend Acceptance Criteria**:
-  - Customer bell/list renders live `unread_count` and paginated notifications, supports mark-read & read-all, and never fabricates demo notifications in API mode.
+- **UI States & Frontend Acceptance Criteria**:
+  - **Loading / Empty / Error**: show loading state, clean empty state when `items` is `[]`, and handle `401`/`404`/`422` without fabricating demo notifications.
+  - **Vitest Acceptance Tests**: verify live notification rendering, `unread_count`, cursor pagination (`next_cursor` / `has_more`), `read`, and `read-all`.
 
 ---
 
@@ -469,10 +519,40 @@ This document records backend feature contracts merged to `main` for frontend in
 
 - **Merged PR**: https://github.com/Satwik0212/affo/pull/77 (`3d0c57f99e366d61390e3e2efe81da92eb403262`)
 - **Merge Commit SHA**: `e4419798011436d9c41f28431457d73b388a29b1`
-- **API Contract** (authenticated customer, `401` if unauthenticated, `404` if missing or owned by another user):
-  - `GET /api/v1/orders/{order_id}/invoice` — returns `text/html; charset=utf-8` with `Content-Disposition: attachment; filename="receipt-<order_number>.html"` and `Cache-Control: no-store`, rendered strictly from immutable `Order`, `address_snapshot`, and `OrderItem` snapshots and labeled **Order Receipt** (not a GST Tax Invoice).
+- **API Contract** (authenticated customer ownership enforced):
+  - `GET /api/v1/orders/{order_id}/invoice` -> returns `text/html; charset=utf-8` with `Content-Disposition: attachment; filename="receipt-<order_number>.html"` and `Cache-Control: no-store`.
+  - Rendered strictly from immutable `Order`, `address_snapshot`, and `OrderItem` snapshots.
+  - Clearly labeled **"Order Receipt"** and explicitly states **"not a GST Tax Invoice"** (no fabricated GSTIN/tax-invoice claims).
+  - Returns `401` when unauthenticated and `404` when missing, invalid UUID, or owned by another customer.
 - **Required Frontend Files**:
   - `frontend/src/lib/api/orders.ts`
   - `frontend/src/pages/store/OrderDetailPage.tsx`
-- **Frontend Acceptance Criteria**:
-  - Order detail provides a "Download Receipt" action targeting `/api/v1/orders/{order_id}/invoice` with session credentials and labels the document as Order Receipt.
+- **UI States & Frontend Acceptance Criteria**:
+  - **Loading / Error**: disable download button while fetching or surface `401`/`404` errors cleanly.
+  - **Vitest Acceptance Tests**: verify authenticated download/link action targets `/api/v1/orders/{order_id}/invoice` with credentials, labels the action/document as **Order Receipt** (not GST Tax Invoice), and handles `404`.
+
+---
+
+## Storefront Cleanup Handoff (`WS-FE-Storefront`)
+
+Santosh must open a dedicated cleanup PR removing or gating all remaining demo/unapproved storefront behavior in API mode:
+- Remove fake dish ratings and fabricated testimonials.
+- Gate or remove `approved: false` entries in `brandClaims.ts`.
+- Remove placeholder FSSAI, `.demo` email, phone, and legal details in `business.ts` (keep PR #42 on hold until owner-approved values arrive).
+- Remove API-mode `AppStoreContext` demo leakage in `StoreHeader.tsx`, `HarvestBeltSection.tsx`, `SeasonalRecipesSection.tsx`, `HomePage.tsx`, `WalletPage.tsx`, and `ReferralsPage.tsx`.
+- Disable/hide fake wallet and referral balances/actions in API mode.
+- Fix broken category link `/category/juices` -> `/category/juices-beverages` in `CategorySpotlightSection.tsx`.
+- Remove any active API call targeting an unimplemented backend endpoint.
+
+---
+
+## Execution Rules for Santosh
+
+- Create **one PR per feature number** (do not bundle F12, F13, F23, F31, F35, or storefront cleanup together).
+- Use the **live backend contracts** above exactly.
+- **No backend file edits** (`backend/**` and `migrations/**` untouched).
+- **No mock, demo, or `localStorage` data** in API mode.
+- Handle **loading, empty, disabled, error (`401`/`403`/`404`/`409`/`422`), and auth states** cleanly.
+- Add **Vitest acceptance tests** for every feature PR.
+- Rebase each branch from the latest `main` before opening/updating the PR.
+- Run `npm run build` and `npm test` in `frontend/` and report exact changed files and verified API contracts.
