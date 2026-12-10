@@ -174,7 +174,7 @@ def _seed_order_fixture(
         session.flush()
 
         order = Order(
-            order_number=f"ANN-2026-{suffix.upper()}",
+            order_number=f"ANN-2026-F23{suffix.upper()}",
             user_id=customer.id,
             status=order_status,
             payment_method=payment_method,
