@@ -12,6 +12,20 @@ export interface AdminCodActionPayload {
   reason?: string;
 }
 
+export interface AdminDeliveryDispatchMessageResponse {
+  order_id: string;
+  order_number: string;
+  order_status: string;
+  payment_method: string;
+  payment_status: string;
+  currency: string;
+  total_minor: number;
+  amount_due_minor: number;
+  message_text: string;
+  whatsapp_share_url: string;
+  generated_at: string;
+}
+
 export interface AdminInventoryAdjustmentPayload {
   variant_id: string;
   delta: number;
@@ -336,6 +350,16 @@ export const adminApi = {
       `/admin/orders/${encodeURIComponent(orderId)}/cod-refusal`,
       payload ?? {},
       cleanKey ? { headers: { 'Idempotency-Key': cleanKey } } : undefined
+    );
+  },
+
+  generateDispatchMessage(
+    orderId: string
+  ): Promise<AdminDeliveryDispatchMessageResponse> {
+    if (isDemoMode()) return assertApiMode('adminApi.generateDispatchMessage');
+    return apiClient.post<AdminDeliveryDispatchMessageResponse>(
+      `/admin/delivery/orders/${encodeURIComponent(orderId)}/dispatch-message`,
+      {}
     );
   },
 

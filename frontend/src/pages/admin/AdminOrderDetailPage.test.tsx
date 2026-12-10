@@ -120,4 +120,42 @@ describe('AdminOrderDetailPage COD handling (F26)', () => {
     });
     expect(await screen.findByText(/failed • failed/)).toBeTruthy();
   });
+
+  it('generates server WhatsApp dispatch summary and share URL for active orders (F23)', async () => {
+    vi.spyOn(config, 'isDemoMode').mockReturnValue(false);
+    vi.spyOn(adminApi, 'getOrderById').mockResolvedValue({
+      id: 'ord-cod-1',
+      number: 'ORD-5001',
+      status: 'confirmed',
+      payment_status: 'cod_pending',
+      payment_method: 'cod',
+      total: { amount_minor: 35000, currency: 'INR' },
+      created_at: '2026-12-09T10:00:00Z',
+      items: [],
+    });
+    const dispatchSpy = vi.spyOn(adminApi, 'generateDispatchMessage').mockResolvedValue({
+      order_id: 'ord-cod-1',
+      order_number: 'ORD-5001',
+      order_status: 'confirmed',
+      payment_method: 'cod',
+      payment_status: 'cod_pending',
+      currency: 'INR',
+      total_minor: 35000,
+      amount_due_minor: 35000,
+      message_text: 'Order ORD-5001\nCollect INR 350.00',
+      whatsapp_share_url: 'https://wa.me/?text=Order%20ORD-5001',
+      generated_at: '2026-12-10T18:00:00Z',
+    });
+
+    renderOrderDetail();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Share WhatsApp Dispatch/i }));
+
+    await waitFor(() => {
+      expect(dispatchSpy).toHaveBeenCalledWith('ord-cod-1');
+    });
+    expect(await screen.findByText(/Order ORD-5001/)).toBeTruthy();
+    const waLink = screen.getByRole('link', { name: /Open WhatsApp/i }) as HTMLAnchorElement;
+    expect(waLink.getAttribute('href')).toBe('https://wa.me/?text=Order%20ORD-5001');
+  });
 });
