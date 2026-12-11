@@ -25,6 +25,7 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.address import Address
+    from app.models.delivery_slot import DeliverySlot
     from app.models.product_variant import ProductVariant
     from app.models.user import User
 
@@ -49,6 +50,7 @@ class CheckoutQuote(Base):
         Index("ix_checkout_quotes_user_id_created_at", "user_id", "created_at"),
         Index("ix_checkout_quotes_expires_at", "expires_at"),
         Index("ix_checkout_quotes_address_id", "address_id"),
+        Index("ix_checkout_quotes_slot_id", "slot_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -61,6 +63,17 @@ class CheckoutQuote(Base):
         Uuid(as_uuid=True),
         ForeignKey("addresses.id", ondelete="RESTRICT"),
         nullable=False,
+    )
+    slot_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("delivery_slots.id", ondelete="RESTRICT"),
+        nullable=True,
+        default=None,
+    )
+    slot_snapshot: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB,
+        nullable=True,
+        default=None,
     )
     currency: Mapped[str] = mapped_column(
         String(3),
@@ -110,6 +123,7 @@ class CheckoutQuote(Base):
 
     user: Mapped[User] = relationship("User")
     address: Mapped[Address] = relationship("Address")
+    slot: Mapped[DeliverySlot | None] = relationship("DeliverySlot")
     items: Mapped[list[CheckoutQuoteItem]] = relationship(
         "CheckoutQuoteItem",
         back_populates="quote",
