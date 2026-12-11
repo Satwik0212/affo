@@ -21,7 +21,7 @@
    ```
 
 ## Backend Acceptance Criteria
-- `alembic heads` reports a single head (`0006_engagement_ops_schema`).
+- `alembic heads` reports a single head (`0010_order_slot_snapshot`).
 - `/api/v1/health` returns `200` with `{"status": "ok", "mode": "api"}`, `X-Request-Id`, and security response headers; `/api/v1/health/ready` verifies database connectivity.
 - Live PostgreSQL HTTP tests pass end-to-end without monkeypatched service substitutes for:
   - Customer registration, login, `/me`, and logout revocation;

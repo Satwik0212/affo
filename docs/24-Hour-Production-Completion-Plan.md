@@ -2,7 +2,8 @@
 
 **Verified Repository Baseline:**
 - **`origin/main` SHA:** `c0cb22666ffa588e69548c2cae8817e56b24317e` (includes PRs `#1`–`#74` + prior audit commit)
-- **Alembic Head:** `0006_engagement_ops_schema` (single linear chain `0001` → `0006`)
+- **Alembic Head:** `0010_order_slot_snapshot` (single linear chain `0001` → `0010`)
+- **F40 Note:** `infra/scripts/backup_restore.py` provides manual backup/restore/prune CLI tooling; automated off-host backup scheduling is not yet implemented and remains gated on `F41` hosting/infrastructure.
 - **Feature Authority:** `docs/features_implementation.md` (`F01`–`F42`, exact 42 features)
 - **Local PostgreSQL Tooling:** Docker Compose (`postgres:16-alpine`, `annapurna_local_pgdata`, non-privileged `annapurna_app`, fail-closed `db-reset`, LF-enforced `infra/init/01-init-app-user.sh`)
 

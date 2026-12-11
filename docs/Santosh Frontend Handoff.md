@@ -10,10 +10,10 @@ This document records backend feature contracts merged to `main` for frontend in
 - **PR Head Commit**: `2058ab627bc1a944394dd272190e7eeedc593e5a`
 - **Merge Commit SHA**: `ac7a9139050e0a809ab5a765cdf89c5a5aef2551`
 - **Owner Provisioning Behavior**:
-  - `backend/scripts/create_owner.py` provisions or promotes an active `owner`/`admin` account in PostgreSQL with Argon2id password hashing.
+  - `backend/scripts/create_owner.py` provisions or promotes an active `admin` account in PostgreSQL with Argon2id password hashing.
 - **Admin Login & RBAC Behavior**:
   - Admin login uses `POST /api/v1/auth/login` with `identifier` (email or phone) and `password`, issuing an `HttpOnly` `affo_session` cookie.
-  - Admin endpoints enforce `require_admin` (`backend/app/api/dependencies.py`), allowing `admin` and `owner` roles.
+  - Admin endpoints enforce `require_admin` (`backend/app/api/dependencies.py`), allowing the `admin` role.
 - **401 / 403 Behavior**:
   - Unauthenticated requests (missing/expired/revoked `affo_session` cookie) return `401 Unauthorized` with standard error envelope (`{"error": {"code", "message", "request_id"}}`).
   - Authenticated non-admin (`customer`) requests to `/api/v1/admin/*` return `403 Forbidden` with `error.code == "forbidden"`.
@@ -25,7 +25,7 @@ This document records backend feature contracts merged to `main` for frontend in
   - `frontend/src/components/admin/AdminLayout.tsx`
   - `frontend/src/pages/admin/AdminLoginPage.tsx`
 - **Frontend Acceptance Criteria**:
-  - Admin login page authenticates via `POST /api/v1/auth/login` and redirects to admin routes only when `role` is `admin` or `owner`.
+  - Admin login page authenticates via `POST /api/v1/auth/login` and redirects to admin routes only when `role` is `admin`.
   - `AdminLayout` / `AdminTopbar` guard admin routes against `401`/`403` and wire logout to `POST /api/v1/auth/logout`.
 - **Required Frontend Build / Tests**:
   - `npm run build` and `npm test` in `frontend/`
@@ -162,7 +162,7 @@ This document records backend feature contracts merged to `main` for frontend in
 - **Merged PR**: https://github.com/Satwik0212/affo/pull/47 (`8be1bcc312b5d5f9a3dcf6b24e28805231d26055`)
 - **Merge Commit SHA**: `6a5d6915fb98960a5bc13f0b53f5fce88a668c6e`
 - **Inventory List Query Parameters**:
-  - `GET /api/v1/admin/inventory` supports `cursor`, `limit`, and server-side `low_stock_only` filtering.
+  - `GET /api/v1/admin/inventory` supports `cursor`, `limit`, and server-side `low_stock` filtering.
 - **Low-Stock Filtering Contract**:
   - Filtering is executed server-side in PostgreSQL (`on_hand - reserved <= threshold`) with deterministic pagination.
 - **Movement-History Endpoint**:
@@ -244,43 +244,43 @@ This document records backend feature contracts merged to `main` for frontend in
 
 ## F14 — Cart Totals, Coupon Validation, and Checkout Quote
 
-- **Merged PR**: https://github.com/Satwik0212/affo/pull/55 (`a99a44adb45f762bc2210e857e449da526d9f0ad`)
-- **Merge Commit SHA**: `5709d0ea60819d9c74575bd1ae272336feaaa1c7`
+- **Merged PRs**: https://github.com/Satwik0212/affo/pull/55 (`a99a44adb45f762bc2210e857e449da526d9f0ad`) + F12/F13 Integration https://github.com/Satwik0212/affo/pull/89 (`25db9e044256adddcdedeeedb86503cd39fc6d62`, `0009_checkout_quote_slot`)
+- **Latest Integration Commit SHA**: `31a99968021e628a8163e19c4a5a3eb47df8c5b8`
 - **Quote Endpoint Contract (`POST /api/v1/checkout/quote`)**:
   - Request body: `{ address_id, slot_id?, coupon_code?, wallet_amount_minor? }`
-  - Response (`QuoteResponse`): `quote_id`, `expires_at`, `items` (`variant_id`, `quantity`, `unit_price`, `line_total`, `available`, `issue`), `subtotal`, `discount`, `delivery_fee`, `tax`, `wallet_applied`, `amount_due`, `issues`.
-  - Totals are computed server-side from persisted PostgreSQL catalogue/inventory rows in integer minor units (`INR`), with `Cart` row locked via `FOR UPDATE`.
-- **Idempotency Behavior**:
+  - Response (`QuoteResponse`): `quote_id`, `expires_at`, `slot_id`, `slot_snapshot`, `items` (`variant_id`, `name`, `quantity`, `unit_price`, `line_total`), `subtotal`, `discount`, `delivery_fee`, `tax`, `total`, `wallet_applied`, `amount_due`, `issues`.
+  - **F12 PIN Serviceability Enforcement**: Looks up `ServiceablePincode` for `address.pincode` (rejects unconfigured/inactive PINs with `422`), enforces `subtotal_minor >= min_order_minor` (`422`), and computes authoritative `delivery_fee` from `ServiceablePincode.delivery_fee_minor` in integer minor units (`INR`).
+  - **F13 Slot Validation**: Non-empty `slot_id` is validated (`422` invalid UUID, `404` missing, `409` inactive/full/expired `Asia/Kolkata` cutoff) with `FOR UPDATE` locking and persisted on `CheckoutQuote` (`slot_id` + `slot_snapshot`) without incrementing `reserved_count`.
+- **Idempotency & Unsupported-Field Behavior**:
   - Optional `Idempotency-Key` header (`scope="checkout:quote"`): replays cached response for identical payload, returns `409` on payload mismatch, and rejects blank header with `422`.
-- **Unsupported-Field `422` Behavior**:
-  - Non-empty `slot_id`, non-empty `coupon_code`, and positive `wallet_amount_minor` return explicit `422` (`ValidationDomainError`) and are never silently ignored.
-- **Policy-Gated Note**:
-  - Zero `delivery_fee` and `tax` are intentional pending-policy states (not mock pricing). Coupons, wallet deductions, delivery fees/tax, and delivery slots remain policy-gated and are not yet enabled.
+  - Non-empty `coupon_code` and positive `wallet_amount_minor` return explicit `422` (`ValidationDomainError`) and are never silently ignored.
 - **Required Frontend Files**:
   - `frontend/src/lib/api/checkout.ts`
   - `frontend/src/pages/store/CheckoutPage.tsx`
 - **Frontend Acceptance Criteria**:
-  - Checkout page sends `Idempotency-Key` on quote requests, renders server-computed totals and `issues` (blocking checkout when items are unavailable/stale), and surfaces `422` errors cleanly without client-side coupon/wallet/delivery-fee fabrication.
+  - Checkout page sends `Idempotency-Key` and selected `slot_id` on quote requests, displays only server-authoritative `delivery_fee` / `total` / `slot_snapshot`, and surfaces `404`/`409`/`422` errors cleanly without client-side fee/coupon/wallet fabrication.
 - **Required Frontend Tests**:
-  - `npm run build` and `npm test` in `frontend/`
+  - `npm run lint`, `npm test`, and `npm run build` in `frontend/`
 
 ---
 
 ## F15 — Checkout and Order Creation
 
-- **Merged PR**: https://github.com/Satwik0212/affo/pull/57 (`ee46127f3cc01156f6e8fb3a971921959f6dac93`)
-- **Merge Commit SHA**: `42429150aec9e36362e8ec9ad3c65ac548df4e56`
+- **Merged PRs**: https://github.com/Satwik0212/affo/pull/57 (`ee46127f3cc01156f6e8fb3a971921959f6dac93`) + F12/F13 Integration https://github.com/Satwik0212/affo/pull/90 (`ef6b86956da0c3ffecf38d911ab3c2f2bee39a00`, `0010_order_slot_snapshot`)
+- **Latest Integration Commit SHA**: `a1672ad2219832a4c5a71f6b69ce8063f23a14cd` (check `a1672ad` on `main`)
 - **API Contract (`POST /api/v1/orders`)**:
-  - Requires `Idempotency-Key` header (`422` if missing/blank; `409` on payload mismatch for reused key; idempotent replay returns original order).
-  - Request body: `{ quote_id, address_id, payment_method: "cod", slot_id?, coupon_code?, wallet_amount_minor? }`
-  - Enforces quote ownership (`403`), quote-to-address match (`422`), quote expiry (`409`), and unresolved quote `issues` (`409`).
-  - Rejects non-empty `slot_id`, non-empty `coupon_code`, and positive `wallet_amount_minor` with `422`.
-  - Atomically locks inventory (`FOR UPDATE`), creates order + immutable snapshots (`address_snapshot`, `order_items`), creates reservation, and clears cart (`201 Created`).
+  - Requires `Idempotency-Key` header (`422` if missing/blank; `409` on payload mismatch for reused key; idempotent replay returns original order without double-reserving inventory or slot capacity).
+  - Request body: `{ quote_id?, address_id, payment_method: "cod", slot_id?, coupon_code?, wallet_amount_minor? }`
+  - Enforces quote ownership (`403`), quote-to-address match (`422`), quote-to-slot match (`422`), quote expiry (`409`), and unresolved quote `issues` (`409`).
+  - Revalidates F12 `ServiceablePincode` (`is_active`, `min_order_minor`, authoritative `delivery_fee_minor`) and atomically locks & reserves `delivery_slots` (`FOR UPDATE`, `Asia/Kolkata` cutoff, capacity check -> `409` if full/inactive/expired) alongside inventory reservations (`201 Created`).
+  - Persists `slot_id` and immutable `slot_snapshot` on `Order` (returned in `OrderDetail`), and releases slot capacity automatically on order failure, cancellation (`POST /api/v1/orders/{order_id}/cancel`), or stale reservation expiry.
+  - Rejects non-empty `coupon_code` and positive `wallet_amount_minor` with `422`.
 - **Required Frontend Files**:
   - `frontend/src/lib/api/orders.ts`
   - `frontend/src/pages/store/CheckoutPage.tsx`
+  - `frontend/src/pages/store/OrderCreation.test.tsx`
 - **Frontend Acceptance Criteria**:
-  - Checkout submits `POST /api/v1/orders` with `Idempotency-Key` and `quote_id` matching the selected `address_id`, handles `409` expired/stale-quote errors by refreshing quote, and navigates to order confirmation on `201`.
+  - Checkout submits `POST /api/v1/orders` with `Idempotency-Key`, `quote_id`, and selected `slot_id`, handles `404`/`409`/`422` errors (clearing/refreshing stale slots or quotes), and navigates to order confirmation on `201`.
 
 ---
 
