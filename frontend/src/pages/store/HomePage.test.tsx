@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 describe('HomePage API mode (F01)', () => {
-  it('hides Special offers tab, fake testimonials, and local newsletter signup in API mode', () => {
+  it('hides Special offers tab, fake testimonials, Harvest Belt, Seasonal Recipes, Wallet/Referrals cards, and local newsletter signup in API mode', () => {
     render(
       <MemoryRouter>
         <HomePage />
@@ -95,6 +95,10 @@ describe('HomePage API mode (F01)', () => {
     expect(screen.getByRole('button', { name: 'Best sellers' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New arrivals' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Special offers' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Fresh Harvest Belt/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Seasonal Recipes/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/View wallet balance/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Get referral link/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Community feedback/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Newsletter signups are currently unavailable/i)).toBeInTheDocument();
   });

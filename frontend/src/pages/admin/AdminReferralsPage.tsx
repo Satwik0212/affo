@@ -1,14 +1,31 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
+import { isDemoMode } from '../../lib/api/config';
 import { Referral } from '../../types';
 import { pricingConfig } from '../../config/pricing';
 import { formatCurrency, formatDate } from '../../lib/utils';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Drawer } from '../../components/ui/Drawer';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 import { Search } from 'lucide-react';
 
-export const AdminReferralsPage: React.FC = () => {
+const ApiAdminReferralsUnavailablePage: React.FC = () => {
+  const navigate = useNavigate();
+  return (
+    <div className="max-w-lg mx-auto py-16 text-center">
+      <EmptyState
+        title="Referrals management is currently unavailable"
+        description="Referral tracking and reward dispatches are deferred for a future release."
+        actionLabel="Back to Dashboard"
+        onAction={() => navigate('/admin')}
+      />
+    </div>
+  );
+};
+
+const DemoAdminReferralsPage: React.FC = () => {
   const { referrals } = useAppStore();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -204,3 +221,6 @@ export const AdminReferralsPage: React.FC = () => {
     </div>
   );
 };
+
+export const AdminReferralsPage: React.FC = () =>
+  isDemoMode() ? <DemoAdminReferralsPage /> : <ApiAdminReferralsUnavailablePage />;

@@ -22,24 +22,38 @@ export interface AdminSidebarProps {
   onCloseMobile?: () => void;
 }
 
-export const AdminSidebar: React.FC<AdminSidebarProps> = ({ onCloseMobile }) => {
-  const demoMode = isDemoMode();
+interface AdminNavItem {
+  to: string;
+  label: string;
+  icon: React.ElementType;
+  exact?: boolean;
+  badge?: number;
+}
+
+export const AdminSidebar: React.FC<AdminSidebarProps> = ({ onCloseMobile }) =>
+  isDemoMode() ? (
+    <DemoAdminSidebar onCloseMobile={onCloseMobile} />
+  ) : (
+    <ApiAdminSidebar onCloseMobile={onCloseMobile} />
+  );
+
+const DemoAdminSidebar: React.FC<AdminSidebarProps> = ({ onCloseMobile }) => {
   const { lowStockProducts, pendingOrdersCount } = useAppStore();
 
-  const navItems = [
+  const navItems: AdminNavItem[] = [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
     { to: '/admin/products', label: 'Produce Catalog', icon: Package },
     {
       to: '/admin/orders',
       label: 'Orders',
       icon: ShoppingBag,
-      badge: demoMode && pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
+      badge: pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
     },
     {
       to: '/admin/inventory',
       label: 'Inventory',
       icon: Boxes,
-      badge: demoMode && lowStockProducts.length > 0 ? lowStockProducts.length : undefined,
+      badge: lowStockProducts.length > 0 ? lowStockProducts.length : undefined,
     },
     { to: '/admin/customers', label: 'Customers', icon: Users },
     { to: '/admin/wallet', label: 'Wallet Ledger', icon: Wallet },
@@ -48,6 +62,29 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ onCloseMobile }) => 
     { to: '/admin/delivery', label: 'Delivery & PINs', icon: MapPin },
     { to: '/admin/audit', label: 'Audit & Alerts', icon: ShieldCheck },
   ];
+
+  return <AdminSidebarView navItems={navItems} onCloseMobile={onCloseMobile} />;
+};
+
+const ApiAdminSidebar: React.FC<AdminSidebarProps> = ({ onCloseMobile }) => {
+  const navItems: AdminNavItem[] = [
+    { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+    { to: '/admin/products', label: 'Produce Catalog', icon: Package },
+    { to: '/admin/orders', label: 'Orders', icon: ShoppingBag },
+    { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
+    { to: '/admin/customers', label: 'Customers', icon: Users },
+    { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+    { to: '/admin/delivery', label: 'Delivery & PINs', icon: MapPin },
+    { to: '/admin/audit', label: 'Audit & Alerts', icon: ShieldCheck },
+  ];
+
+  return <AdminSidebarView navItems={navItems} onCloseMobile={onCloseMobile} />;
+};
+
+const AdminSidebarView: React.FC<{
+  navItems: AdminNavItem[];
+  onCloseMobile?: () => void;
+}> = ({ navItems, onCloseMobile }) => {
 
   return (
     <aside className="w-[240px] bg-forest-deep text-[#DDE6D6] h-full flex flex-col justify-between shrink-0 select-none border-r border-[#144723]">
