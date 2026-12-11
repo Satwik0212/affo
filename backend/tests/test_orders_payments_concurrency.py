@@ -108,6 +108,24 @@ class _CommittedScope:
                 )
             )
             session.flush()
+            from app.models.serviceability import ServiceablePincode
+
+            if (
+                session.scalar(
+                    select(ServiceablePincode).where(ServiceablePincode.pincode == "560038")
+                )
+                is None
+            ):
+                session.add(
+                    ServiceablePincode(
+                        pincode="560038",
+                        city="Bengaluru",
+                        state="Karnataka",
+                        is_active=True,
+                        min_order_minor=0,
+                        delivery_fee_minor=0,
+                    )
+                )
             session.add(
                 Address(
                     id=address_id,

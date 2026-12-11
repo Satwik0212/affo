@@ -20,7 +20,6 @@ def test_quote_request_rejects_blank_address_and_negative_wallet() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "expected_field"),
     [
-        ({"slot_id": "slot-morning"}, "slot_id"),
         ({"coupon_code": "ANNA10"}, "coupon_code"),
         ({"wallet_amount_minor": 500}, "wallet_amount_minor"),
     ],

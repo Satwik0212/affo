@@ -174,6 +174,21 @@ def test_live_f15_cod_order_idempotency_quote_guards_and_snapshots(
             pincode="411002",
             is_default=True,
         )
+        from app.models.serviceability import ServiceablePincode
+
+        session.add_all(
+            [
+                ServiceablePincode(
+                    pincode=pin,
+                    city="Pune",
+                    state="Maharashtra",
+                    is_active=True,
+                    min_order_minor=0,
+                    delivery_fee_minor=0,
+                )
+                for pin in ("411001", "411004", "411002")
+            ]
+        )
         session.add_all([addr_a1, addr_a2, addr_b])
         session.commit()
         user_a_id = user_a.id

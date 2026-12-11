@@ -145,6 +145,28 @@ def test_live_address_crud_ownership_quoted_delete_and_default_fallback(
             == 201
         )
 
+        from app.models.serviceability import ServiceablePincode
+
+        with Session(pg_engine) as session:
+            for pin in ("411001", "411038"):
+                if (
+                    session.scalar(
+                        select(ServiceablePincode).where(ServiceablePincode.pincode == pin)
+                    )
+                    is None
+                ):
+                    session.add(
+                        ServiceablePincode(
+                            pincode=pin,
+                            city="Pune",
+                            state="Maharashtra",
+                            is_active=True,
+                            min_order_minor=0,
+                            delivery_fee_minor=0,
+                        )
+                    )
+            session.commit()
+
         # Whitespace validation -> 422
         bad = client_a.post(
             "/api/v1/addresses",
@@ -256,7 +278,26 @@ def test_concurrent_default_address_creation_is_race_safe(
     pg_engine: Engine,
     clean_address_db: None,
 ) -> None:
+    from app.models.serviceability import ServiceablePincode
+
     with Session(pg_engine) as session:
+        for pin in ("411001", "411038"):
+            if (
+                session.scalar(
+                    select(ServiceablePincode).where(ServiceablePincode.pincode == pin)
+                )
+                is None
+            ):
+                session.add(
+                    ServiceablePincode(
+                        pincode=pin,
+                        city="Pune",
+                        state="Maharashtra",
+                        is_active=True,
+                        min_order_minor=0,
+                        delivery_fee_minor=0,
+                    )
+                )
         user = _create_user(session, phone="9800000099", email="addr_conc@example.com")
         user_id = user.id
 

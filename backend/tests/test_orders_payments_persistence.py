@@ -179,7 +179,6 @@ def test_s5_orm_metadata_scope_exclusions_and_naming_conventions() -> None:
         assert excluded_table not in Base.metadata.tables
 
     assert "slot_snapshot" not in Order.__table__.columns
-    assert "slot_snapshot" not in CheckoutQuote.__table__.columns
     for append_only_model in (
         CheckoutQuote,
         CheckoutQuoteItem,
@@ -206,6 +205,7 @@ def test_s5_orm_metadata_scope_exclusions_and_naming_conventions() -> None:
         "checkout_quotes": {
             "fk_checkout_quotes_user_id_users": "CASCADE",
             "fk_checkout_quotes_address_id_addresses": "RESTRICT",
+            "fk_checkout_quotes_slot_id_delivery_slots": "RESTRICT",
         },
         "checkout_quote_items": {
             "fk_checkout_quote_items_quote_id_checkout_quotes": "CASCADE",
@@ -326,6 +326,7 @@ def test_s5_orm_metadata_scope_exclusions_and_naming_conventions() -> None:
             "ix_checkout_quotes_user_id_created_at",
             "ix_checkout_quotes_expires_at",
             "ix_checkout_quotes_address_id",
+            "ix_checkout_quotes_slot_id",
         },
         "checkout_quote_items": {"ix_checkout_quote_items_variant_id"},
         "orders": {

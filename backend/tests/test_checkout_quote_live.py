@@ -123,6 +123,25 @@ def _seed_quote_scenario(pg_engine: Engine) -> dict[str, str]:
             is_default=True,
         )
         prod = Product(category_id=cat.id, name="Mango", slug="mango", status="active")
+        from app.models.serviceability import ServiceablePincode
+
+        for pin in ("411001", "411004"):
+            if (
+                session.scalar(
+                    select(ServiceablePincode).where(ServiceablePincode.pincode == pin)
+                )
+                is None
+            ):
+                session.add(
+                    ServiceablePincode(
+                        pincode=pin,
+                        city="Pune",
+                        state="Maharashtra",
+                        is_active=True,
+                        min_order_minor=0,
+                        delivery_fee_minor=0,
+                    )
+                )
         session.add_all([addr_a, addr_b, prod])
         session.flush()
 

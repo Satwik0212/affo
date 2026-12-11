@@ -9,14 +9,14 @@ from scripts import release_smoke_check
 
 def test_verify_single_alembic_head_returns_head() -> None:
     head = release_smoke_check.verify_single_alembic_head()
-    assert head == "0008_delivery_slots"
+    assert head == "0009_checkout_quote_slot"
 
 
 def test_release_smoke_cli_passes_alembic_only(monkeypatch, capsys) -> None:
     monkeypatch.setenv("APP_ENV", "development")
     rc = release_smoke_check.main([])
     assert rc == 0
-    assert "0008_delivery_slots" in capsys.readouterr().out
+    assert "0009_checkout_quote_slot" in capsys.readouterr().out
 
 
 def test_release_smoke_cli_require_production_fails_in_dev(monkeypatch, capsys) -> None:
@@ -52,4 +52,4 @@ def test_verify_database_at_head_raises_on_mismatch(monkeypatch) -> None:
 
     monkeypatch.setattr(release_smoke_check, "get_engine", lambda: _FakeEngine())
     with pytest.raises(RuntimeError, match="does not match head"):
-        release_smoke_check.verify_database_at_head("0008_delivery_slots")
+        release_smoke_check.verify_database_at_head("0009_checkout_quote_slot")

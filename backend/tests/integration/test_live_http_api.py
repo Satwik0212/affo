@@ -103,7 +103,30 @@ def _seed_catalogue_item(
     price_minor: int = 7500,
 ) -> tuple[str, str, str]:
     """Seed an active category, product, variant, and inventory level in PostgreSQL."""
+    from app.models.serviceability import ServiceablePincode
+
     with Session(pg_engine) as session:
+        for pin, city, state in (
+            ("560001", "Bengaluru", "Karnataka"),
+            ("700016", "Kolkata", "West Bengal"),
+            ("411001", "Pune", "Maharashtra"),
+        ):
+            if (
+                session.scalar(
+                    select(ServiceablePincode).where(ServiceablePincode.pincode == pin)
+                )
+                is None
+            ):
+                session.add(
+                    ServiceablePincode(
+                        pincode=pin,
+                        city=city,
+                        state=state,
+                        is_active=True,
+                        min_order_minor=0,
+                        delivery_fee_minor=0,
+                    )
+                )
         category = Category(
             name="Ghee & Oils",
             slug=f"ghee-oils-{uuid.uuid4().hex[:6]}",

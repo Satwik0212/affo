@@ -117,6 +117,24 @@ def _seed_user_and_address(
         pincode="560066",
         is_default=True,
     )
+    from app.models.serviceability import ServiceablePincode
+
+    if (
+        session.scalar(
+            select(ServiceablePincode).where(ServiceablePincode.pincode == "560066")
+        )
+        is None
+    ):
+        session.add(
+            ServiceablePincode(
+                pincode="560066",
+                city="Bengaluru",
+                state="Karnataka",
+                is_active=True,
+                min_order_minor=0,
+                delivery_fee_minor=0,
+            )
+        )
     session.add(address)
     session.flush()
     return user, address

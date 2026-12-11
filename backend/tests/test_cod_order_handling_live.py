@@ -151,6 +151,24 @@ def _seed_cod_order_fixture(
             pincode="560001",
             is_default=True,
         )
+        from app.models.serviceability import ServiceablePincode
+
+        if (
+            session.scalar(
+                select(ServiceablePincode).where(ServiceablePincode.pincode == "560001")
+            )
+            is None
+        ):
+            session.add(
+                ServiceablePincode(
+                    pincode="560001",
+                    city="Bengaluru",
+                    state="Karnataka",
+                    is_active=True,
+                    min_order_minor=0,
+                    delivery_fee_minor=0,
+                )
+            )
         session.add(address)
 
         category = Category(

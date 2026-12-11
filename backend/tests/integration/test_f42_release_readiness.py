@@ -97,7 +97,7 @@ def test_f42_live_release_acceptance_end_to_end(
     client, session_factory = f42_client
 
     # 1. Single Alembic head invariant
-    assert verify_single_alembic_head() == "0008_delivery_slots"
+    assert verify_single_alembic_head() == "0009_checkout_quote_slot"
 
     # 2. Health, readiness, security headers, and request_id
     health = client.get("/api/v1/health")
@@ -120,6 +120,24 @@ def test_f42_live_release_acceptance_end_to_end(
             email="f42-owner@example.com",
             password=owner_password,
         )
+        from sqlalchemy import select
+
+        from app.models.serviceability import ServiceablePincode
+
+        if (
+            db.scalar(select(ServiceablePincode).where(ServiceablePincode.pincode == "560034"))
+            is None
+        ):
+            db.add(
+                ServiceablePincode(
+                    pincode="560034",
+                    city="Bengaluru",
+                    state="Karnataka",
+                    is_active=True,
+                    min_order_minor=0,
+                    delivery_fee_minor=0,
+                )
+            )
         cat = Category(name="F42 Produce", slug="f42-produce", is_active=True)
         db.add(cat)
         db.flush()
