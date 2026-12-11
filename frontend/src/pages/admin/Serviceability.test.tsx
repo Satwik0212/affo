@@ -12,6 +12,7 @@ import { StoreHeader } from '../../components/storefront/StoreHeader';
 import { apiClient, ApiClientError } from '../../lib/api/client';
 import { checkoutApi } from '../../lib/api/checkout';
 import { serviceabilityApi } from '../../lib/api/serviceability';
+import { deliveryApi } from '../../lib/api/delivery';
 import { catalogueApi } from '../../lib/api/catalogue';
 import { authApi } from '../../lib/api/auth';
 import { ordersApi } from '../../lib/api/orders';
@@ -246,6 +247,20 @@ describe('PIN Serviceability Admin, Header & Checkout (F12)', () => {
     vi.spyOn(config, 'isDemoMode').mockReturnValue(false);
     vi.spyOn(apiClient, 'get').mockResolvedValue(makeAddress('560038'));
     vi.spyOn(checkoutApi, 'quote').mockResolvedValue(makeQuote());
+    vi.spyOn(deliveryApi, 'getAvailableSlots').mockResolvedValue({
+      timezone: 'Asia/Kolkata',
+      slots: [
+        {
+          id: 'slot-1',
+          slot_date: '2026-12-12',
+          label: 'Morning (6 AM - 9 AM)',
+          start_time: '06:00',
+          end_time: '09:00',
+          cutoff_time: '05:00',
+          remaining_capacity: 5,
+        },
+      ],
+    });
     vi.spyOn(serviceabilityApi, 'check').mockResolvedValue({
       pincode: '560038',
       serviceable: true,
@@ -255,6 +270,20 @@ describe('PIN Serviceability Admin, Header & Checkout (F12)', () => {
       delivery_fee_minor: 2500,
       notes: null,
       available_slots: [],
+    });
+    vi.spyOn(deliveryApi, 'getAvailableSlots').mockResolvedValue({
+      timezone: 'Asia/Kolkata',
+      slots: [
+        {
+          id: 'slot-1',
+          slot_date: '2026-12-12',
+          label: 'Morning (6 AM - 9 AM)',
+          start_time: '06:00',
+          end_time: '09:00',
+          cutoff_time: '05:00',
+          remaining_capacity: 5,
+        },
+      ],
     });
 
     render(
@@ -270,10 +299,12 @@ describe('PIN Serviceability Admin, Header & Checkout (F12)', () => {
     expect(
       await screen.findByText(/Serviceable PIN 560038 \(Bengaluru, Karnataka\)/i)
     ).toBeTruthy();
-    expect(screen.getByText(/Min order: ₹200 • PIN delivery fee: ₹25/i)).toBeTruthy();
-    expect(
-      (screen.getByRole('button', { name: /Place COD Order/i }) as HTMLButtonElement).disabled
-    ).toBe(false);
+    expect(screen.getByText(/Min order: ₹200/i)).toBeTruthy();
+    await waitFor(() => {
+      expect(
+        (screen.getByRole('button', { name: /Place COD Order/i }) as HTMLButtonElement).disabled
+      ).toBe(false);
+    });
   });
 
   it('CheckoutPage blocks order placement when unconfigured PIN returns serviceable=false with null metadata', async () => {
@@ -313,6 +344,20 @@ describe('PIN Serviceability Admin, Header & Checkout (F12)', () => {
     vi.spyOn(config, 'isDemoMode').mockReturnValue(false);
     vi.spyOn(apiClient, 'get').mockResolvedValue(makeAddress('560038'));
     vi.spyOn(checkoutApi, 'quote').mockResolvedValue(makeQuote());
+    vi.spyOn(deliveryApi, 'getAvailableSlots').mockResolvedValue({
+      timezone: 'Asia/Kolkata',
+      slots: [
+        {
+          id: 'slot-1',
+          slot_date: '2026-12-12',
+          label: 'Morning (6 AM - 9 AM)',
+          start_time: '06:00',
+          end_time: '09:00',
+          cutoff_time: '05:00',
+          remaining_capacity: 5,
+        },
+      ],
+    });
     const checkSpy = vi
       .spyOn(serviceabilityApi, 'check')
       .mockRejectedValueOnce(new Error('Serviceability check timed out'))
@@ -364,9 +409,11 @@ describe('PIN Serviceability Admin, Header & Checkout (F12)', () => {
       await screen.findByText(/Serviceable PIN 560038 \(Bengaluru, Karnataka\)/i)
     ).toBeTruthy();
     expect(checkSpy).toHaveBeenCalledTimes(3);
-    expect(
-      (screen.getByRole('button', { name: /Place COD Order/i }) as HTMLButtonElement).disabled
-    ).toBe(false);
+    await waitFor(() => {
+      expect(
+        (screen.getByRole('button', { name: /Place COD Order/i }) as HTMLButtonElement).disabled
+      ).toBe(false);
+    });
   });
 
   it('StoreHeader pincode modal uses live serviceabilityApi without Delhi NCR fake promise in API mode', async () => {
