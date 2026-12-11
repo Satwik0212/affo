@@ -57,6 +57,8 @@ def _run_quote_sync(
         wallet_applied=Money(amount_minor=quote.wallet_applied_minor, currency=quote.currency),
         amount_due=Money(amount_minor=quote.amount_due_minor, currency=quote.currency),
         issues=list(quote.issues or []),
+        slot_id=str(quote.slot_id) if quote.slot_id is not None else None,
+        slot_snapshot=dict(quote.slot_snapshot) if quote.slot_snapshot is not None else None,
     )
 
 

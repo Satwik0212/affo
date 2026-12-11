@@ -1,6 +1,7 @@
 """Checkout quote schemas matching frontend/src/lib/api/orders.ts."""
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -40,3 +41,5 @@ class QuoteResponse(BaseModel):
     wallet_applied: Money
     amount_due: Money
     issues: list[str]
+    slot_id: str | None = None
+    slot_snapshot: dict[str, Any] | None = None
