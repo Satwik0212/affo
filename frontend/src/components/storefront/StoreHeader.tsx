@@ -9,11 +9,16 @@ import {
   formatServiceabilityError,
   type ServiceabilityCheckResponse,
 } from '../../lib/api/serviceability';
+import {
+  notificationsApi,
+  type CustomerNotificationItem,
+} from '../../lib/api/notifications';
 import type { CatalogueCategory, CatalogueProduct } from '../../lib/api/types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { CartDrawer } from './CartDrawer';
 import { formatCurrency } from '../../lib/utils';
 import {
+  Bell,
   Search,
   ShoppingBag,
   Wallet,
@@ -51,6 +56,11 @@ export const StoreHeader: React.FC = () => {
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [apiNotifications, setApiNotifications] = useState<CustomerNotificationItem[]>([]);
+  const [apiUnreadCount, setApiUnreadCount] = useState(0);
+  const [notifNextCursor, setNotifNextCursor] = useState<string | null>(null);
+  const [notifLoadingMore, setNotifLoadingMore] = useState(false);
   const [isPincodeModalOpen, setIsPincodeModalOpen] = useState(false);
   const [currentPincode, setCurrentPincode] = useState(demoMode ? '122002 (Gurugram)' : 'Check Pincode');
   const [inputPincode, setInputPincode] = useState('');
@@ -62,6 +72,7 @@ export const StoreHeader: React.FC = () => {
 
   const searchRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -95,10 +106,32 @@ export const StoreHeader: React.FC = () => {
     authApi
       .getMe()
       .then((me) => {
-        if (!cancelled) setApiCustomer(me);
+        if (cancelled) return;
+        setApiCustomer(me);
+        notificationsApi
+          .list({ limit: 10 })
+          .then((res) => {
+            if (!cancelled) {
+              setApiNotifications(res.items);
+              setApiUnreadCount(res.unread_count);
+              setNotifNextCursor(res.next_cursor ?? null);
+            }
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setApiNotifications([]);
+              setApiUnreadCount(0);
+              setNotifNextCursor(null);
+            }
+          });
       })
       .catch(() => {
-        if (!cancelled) setApiCustomer(null);
+        if (!cancelled) {
+          setApiCustomer(null);
+          setApiNotifications([]);
+          setApiUnreadCount(0);
+          setNotifNextCursor(null);
+        }
       });
     return () => {
       cancelled = true;
@@ -406,6 +439,131 @@ export const StoreHeader: React.FC = () => {
               >
                 <Wallet className="w-5 h-5 stroke-[1.5]" />
               </Link>
+
+              {/* Customer Website Notifications (F31, API mode) */}
+              {!demoMode && (
+                <div ref={notifRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsNotifOpen((o) => !o)}
+                    className="relative p-2 text-ink hover:text-forest rounded-[10px] hover:bg-cream transition-colors"
+                    title="Notifications"
+                    aria-label="Customer notifications"
+                  >
+                    <Bell className="w-5 h-5 stroke-[1.5]" />
+                    {apiUnreadCount > 0 && (
+                      <span
+                        aria-label={`${apiUnreadCount} unread notifications`}
+                        className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-forest text-white text-[10px] font-mono flex items-center justify-center"
+                      >
+                        {apiUnreadCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {isNotifOpen && (
+                    <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-line rounded-[12px] shadow-soft p-2 z-50 text-xs space-y-2">
+                      <div className="flex items-center justify-between px-2 py-1 border-b border-line">
+                        <span className="font-semibold text-ink">
+                          Notifications ({apiUnreadCount})
+                        </span>
+                        <button
+                          type="button"
+                          disabled={apiUnreadCount === 0}
+                          onClick={async () => {
+                            try {
+                              const res = await notificationsApi.markAllRead();
+                              setApiNotifications((prev) =>
+                                prev.map((n) => ({ ...n, is_read: true }))
+                              );
+                              setApiUnreadCount(res.unread_count);
+                            } catch {
+                              // Keep UI stable on error
+                            }
+                          }}
+                          className="text-[11px] font-medium text-forest hover:underline disabled:opacity-40"
+                        >
+                          Mark all read
+                        </button>
+                      </div>
+
+                      {!apiCustomer ? (
+                        <div className="p-3 text-center text-muted space-y-2">
+                          <p>Sign in to view your order and account notifications.</p>
+                          <Link
+                            to="/login"
+                            onClick={() => setIsNotifOpen(false)}
+                            className="inline-block font-semibold text-forest hover:underline"
+                          >
+                            Sign in
+                          </Link>
+                        </div>
+                      ) : apiNotifications.length === 0 ? (
+                        <div className="p-3 text-center text-muted">No notifications yet.</div>
+                      ) : (
+                        <div className="max-h-72 overflow-y-auto divide-y divide-line/60">
+                          {apiNotifications.map((item) => (
+                            <div
+                              key={item.id}
+                              className={`py-2 px-2 space-y-1 ${item.is_read ? 'opacity-70' : 'bg-cream/40 rounded'}`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="font-semibold text-ink">{item.title}</p>
+                                {!item.is_read && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        const updated = await notificationsApi.markRead(item.id);
+                                        setApiNotifications((prev) =>
+                                          prev.map((n) => (n.id === item.id ? updated : n))
+                                        );
+                                        setApiUnreadCount((c) => Math.max(0, c - 1));
+                                      } catch {
+                                        // Keep UI stable on error
+                                      }
+                                    }}
+                                    className="text-[11px] text-forest hover:underline shrink-0"
+                                  >
+                                    Mark read
+                                  </button>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-muted">{item.body}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {notifNextCursor && (
+                        <div className="pt-1 border-t border-line text-center">
+                          <button
+                            type="button"
+                            disabled={notifLoadingMore}
+                            onClick={async () => {
+                              if (!notifNextCursor) return;
+                              setNotifLoadingMore(true);
+                              try {
+                                const res = await notificationsApi.list({
+                                  cursor: notifNextCursor,
+                                  limit: 10,
+                                });
+                                setApiNotifications((prev) => [...prev, ...res.items]);
+                                setNotifNextCursor(res.next_cursor ?? null);
+                              } finally {
+                                setNotifLoadingMore(false);
+                              }
+                            }}
+                            className="text-[11px] font-medium text-forest hover:underline disabled:opacity-50"
+                          >
+                            {notifLoadingMore ? 'Loading...' : 'Load more'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Account Dropdown */}
               <div ref={accountRef} className="relative">
