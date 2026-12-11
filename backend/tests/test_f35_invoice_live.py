@@ -124,6 +124,26 @@ def _seed_users_and_product(pg_engine: Engine) -> dict[str, str]:
             is_default=True,
         )
         prod = Product(category_id=cat.id, name="Basmati Rice", slug="f35-rice", status="active")
+        from sqlalchemy import select
+
+        from app.models.serviceability import ServiceablePincode
+
+        if (
+            session.scalar(
+                select(ServiceablePincode).where(ServiceablePincode.pincode == "411001")
+            )
+            is None
+        ):
+            session.add(
+                ServiceablePincode(
+                    pincode="411001",
+                    city="Pune",
+                    state="Maharashtra",
+                    is_active=True,
+                    min_order_minor=0,
+                    delivery_fee_minor=0,
+                )
+            )
         session.add_all([addr_a, prod])
         session.flush()
 

@@ -97,7 +97,7 @@ def test_f42_live_release_acceptance_end_to_end(
     client, session_factory = f42_client
 
     # 1. Single Alembic head invariant
-    assert verify_single_alembic_head() == "0009_checkout_quote_slot"
+    assert verify_single_alembic_head() == "0010_order_slot_snapshot"
 
     # 2. Health, readiness, security headers, and request_id
     health = client.get("/api/v1/health")

@@ -76,7 +76,7 @@ def test_clean_migration_idempotency_and_schema_integrity(_local_pg_engine: Engi
     cfg = _make_alembic_config(db_url=settings.test_database_url)
 
     head = verify_single_alembic_head()
-    assert head == "0009_checkout_quote_slot"
+    assert head == "0010_order_slot_snapshot"
 
     # Clean downgrade to base, upgrade to head, and idempotent second upgrade
     command.downgrade(cfg, "base")
@@ -85,7 +85,7 @@ def test_clean_migration_idempotency_and_schema_integrity(_local_pg_engine: Engi
 
     with _local_pg_engine.connect() as conn:
         current = MigrationContext.configure(conn).get_current_revision()
-    assert current == "0009_checkout_quote_slot"
+    assert current == "0010_order_slot_snapshot"
 
     inspector = inspect(_local_pg_engine)
     table_names = set(inspector.get_table_names())

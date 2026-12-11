@@ -178,7 +178,7 @@ def test_s5_orm_metadata_scope_exclusions_and_naming_conventions() -> None:
     ):
         assert excluded_table not in Base.metadata.tables
 
-    assert "slot_snapshot" not in Order.__table__.columns
+    assert "slot_snapshot" in Order.__table__.columns
     for append_only_model in (
         CheckoutQuote,
         CheckoutQuoteItem,
@@ -214,6 +214,7 @@ def test_s5_orm_metadata_scope_exclusions_and_naming_conventions() -> None:
         "orders": {
             "fk_orders_user_id_users": "RESTRICT",
             "fk_orders_quote_id_checkout_quotes": "SET NULL",
+            "fk_orders_slot_id_delivery_slots": "RESTRICT",
         },
         "order_items": {
             "fk_order_items_order_id_orders": "CASCADE",
@@ -333,6 +334,7 @@ def test_s5_orm_metadata_scope_exclusions_and_naming_conventions() -> None:
             "ix_orders_user_id_created_at_id",
             "ix_orders_status_created_at_id",
             "ix_orders_quote_id",
+            "ix_orders_slot_id",
         },
         "order_items": {"ix_order_items_order_id", "ix_order_items_variant_id"},
         "order_status_events": {
