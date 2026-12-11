@@ -10,6 +10,7 @@ import { CheckoutPage } from './CheckoutPage';
 import { apiClient, ApiClientError } from '../../lib/api/client';
 import { ordersApi, type QuoteResponse } from '../../lib/api/orders';
 import { serviceabilityApi } from '../../lib/api/serviceability';
+import { deliveryApi } from '../../lib/api/delivery';
 import * as config from '../../lib/api/config';
 
 afterEach(() => {
@@ -79,6 +80,20 @@ describe('Checkout Order Creation (F15)', () => {
       notes: null,
       available_slots: [],
     });
+    vi.spyOn(deliveryApi, 'getAvailableSlots').mockResolvedValue({
+      timezone: 'Asia/Kolkata',
+      slots: [
+        {
+          id: 'slot-1',
+          slot_date: '2026-12-12',
+          label: 'Morning (6 AM - 9 AM)',
+          start_time: '06:00',
+          end_time: '09:00',
+          cutoff_time: '05:00',
+          remaining_capacity: 5,
+        },
+      ],
+    });
     const createOrderSpy = vi.spyOn(ordersApi, 'createOrder').mockResolvedValue({
       id: 'order-99',
       number: 'ORD-0099',
@@ -92,13 +107,16 @@ describe('Checkout Order Creation (F15)', () => {
     renderCheckoutRoutes();
 
     await screen.findByText(/Serviceable PIN 122001/i);
+    await screen.findByText('Morning (6 AM - 9 AM)');
     const submitBtn = await screen.findByRole('button', { name: /Place COD Order/i });
+    await waitFor(() => expect((submitBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
       expect(createOrderSpy).toHaveBeenCalledWith(
         {
           address_id: 'addr-1',
+          slot_id: 'slot-1',
           payment_method: 'cod',
           quote_id: 'quote-1',
         },
@@ -136,6 +154,20 @@ describe('Checkout Order Creation (F15)', () => {
       notes: null,
       available_slots: [],
     });
+    vi.spyOn(deliveryApi, 'getAvailableSlots').mockResolvedValue({
+      timezone: 'Asia/Kolkata',
+      slots: [
+        {
+          id: 'slot-1',
+          slot_date: '2026-12-12',
+          label: 'Morning (6 AM - 9 AM)',
+          start_time: '06:00',
+          end_time: '09:00',
+          cutoff_time: '05:00',
+          remaining_capacity: 5,
+        },
+      ],
+    });
 
     const createOrderSpy = vi
       .spyOn(ordersApi, 'createOrder')
@@ -149,7 +181,9 @@ describe('Checkout Order Creation (F15)', () => {
     renderCheckoutRoutes();
 
     await screen.findByText(/Serviceable PIN 122001/i);
+    await screen.findByText('Morning (6 AM - 9 AM)');
     const submitBtn = await screen.findByRole('button', { name: /Place COD Order/i });
+    await waitFor(() => expect((submitBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(submitBtn);
 
     expect(

@@ -43,6 +43,16 @@ export interface QuoteRequest {
   wallet_amount_minor?: number;
 }
 
+export interface SlotSnapshotDto {
+  id: string;
+  slot_date: string;
+  label: string;
+  start_time: string;
+  end_time: string;
+  cutoff_time: string;
+  timezone: string;
+}
+
 export interface QuoteResponse {
   quote_id: string;
   expires_at: string;
@@ -63,6 +73,8 @@ export interface QuoteResponse {
   wallet_applied: Money;
   amount_due: Money;
   issues: string[];
+  slot_id?: string | null;
+  slot_snapshot?: SlotSnapshotDto | null;
 }
 
 export interface CreateOrderRequest {
@@ -110,6 +122,8 @@ export interface OrderDetail extends OrderSummary {
   wallet_applied?: Money | null;
   amount_due?: Money | null;
   address_snapshot?: Record<string, unknown> | null;
+  slot_id?: string | null;
+  slot_snapshot?: SlotSnapshotDto | null;
   status_events?: OrderStatusEventDto[];
   payment_action?: Record<string, unknown>;
 }

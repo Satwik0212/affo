@@ -1,7 +1,7 @@
 import React from 'react';
 import type { OrderDetail } from '../../lib/api/orders';
 import { formatCurrency, formatDateTime } from '../../lib/utils';
-import { Clock, MapPin } from 'lucide-react';
+import { Calendar, Clock, MapPin } from 'lucide-react';
 
 interface OrderDetailSectionsProps {
   order: OrderDetail;
@@ -31,6 +31,13 @@ export const OrderDetailSections: React.FC<OrderDetailSectionsProps> = ({ order 
   const hasAddress = Boolean(recipientName || phone || line || locality || city || pinCode);
 
   const statusEvents = order.status_events ?? [];
+  const slot = order.slot_snapshot;
+  const slotLabel = slot ? asString(slot.label) : null;
+  const slotDate = slot ? asString(slot.slot_date) : null;
+  const slotStart = slot ? asString(slot.start_time) : null;
+  const slotEnd = slot ? asString(slot.end_time) : null;
+  const slotTimezone = slot ? asString(slot.timezone) : null;
+  const hasSlot = Boolean(slotLabel || slotDate || (slotStart && slotEnd));
 
   return (
     <div className="space-y-6">
@@ -106,6 +113,24 @@ export const OrderDetailSections: React.FC<OrderDetailSectionsProps> = ({ order 
           )}
           {deliveryNote && (
             <p className="text-[11px] text-muted italic">Note: {deliveryNote}</p>
+          )}
+        </div>
+      )}
+
+      {hasSlot && (
+        <div className="bg-white rounded-card border border-line p-6 space-y-1.5 text-xs">
+          <h2 className="font-heading text-base font-medium text-ink flex items-center gap-2 pb-2 border-b border-line">
+            <Calendar className="w-4 h-4 text-forest" />
+            <span>Delivery Slot</span>
+          </h2>
+          {slotLabel && <p className="font-medium text-ink">{slotLabel}</p>}
+          {(slotDate || (slotStart && slotEnd)) && (
+            <p className="text-muted">
+              {[slotDate, slotStart && slotEnd ? `${slotStart}–${slotEnd}` : null]
+                .filter(Boolean)
+                .join(' • ')}
+              {slotTimezone ? ` (${slotTimezone})` : ''}
+            </p>
           )}
         </div>
       )}

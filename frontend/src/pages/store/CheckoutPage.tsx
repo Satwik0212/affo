@@ -130,6 +130,9 @@ interface CheckoutAddressItem {
   const [apiSlots, setApiSlots] = useState<DeliverySlotPublic[]>([]);
   const [apiSlotId, setApiSlotId] = useState<string>('');
   const [apiSlotsTimezone, setApiSlotsTimezone] = useState<string>('Asia/Kolkata');
+  const [apiSlotsLoading, setApiSlotsLoading] = useState(!demoMode);
+  const [apiSlotsError, setApiSlotsError] = useState<string | null>(null);
+  const [slotsTick, setSlotsTick] = useState(0);
   const [apiAddrLoading, setApiAddrLoading] = useState(!demoMode);
   const [apiQuoteLoading, setApiQuoteLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -173,8 +176,28 @@ interface CheckoutAddressItem {
     };
   }, [demoMode, navigate, apiRetryTick]);
 
+  const isSlotRejectionError = (err: unknown): boolean => {
+    if (!(err instanceof ApiClientError)) return false;
+    const msg = `${err.code} ${err.message}`.toLowerCase();
+    const hasSlotField = (err.fields ?? []).some((f) => f.field === 'slot_id');
+    return hasSlotField || msg.includes('slot');
+  };
+
+  const formatCheckoutError = (err: unknown, fallback: string): string => {
+    if (err instanceof ApiClientError) {
+      if (err.status === 401) {
+        return 'Authentication required. Please sign in to continue.';
+      }
+      if (err.status === 503) {
+        return err.message || 'Service is temporarily unavailable. Please try again shortly.';
+      }
+      return err.message || fallback;
+    }
+    return err instanceof Error && err.message ? err.message : fallback;
+  };
+
   useEffect(() => {
-    if (demoMode || !apiAddressId) return;
+    if (demoMode || !apiAddressId || apiSlotsLoading) return;
     let cancelled = false;
     async function loadQuote() {
       setApiQuoteLoading(true);
@@ -184,7 +207,10 @@ interface CheckoutAddressItem {
           ? crypto.randomUUID()
           : `quote-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       try {
-        const quote = await checkoutApi.quote({ address_id: apiAddressId }, quoteKey);
+        const quotePayload = apiSlotId
+          ? { address_id: apiAddressId, slot_id: apiSlotId }
+          : { address_id: apiAddressId };
+        const quote = await checkoutApi.quote(quotePayload, quoteKey);
         if (!cancelled) {
           setApiQuote(quote);
         }
@@ -194,8 +220,12 @@ interface CheckoutAddressItem {
             navigate('/login', { replace: true });
             return;
           }
+          if (isSlotRejectionError(err)) {
+            setApiSlotId('');
+            setSlotsTick((t) => t + 1);
+          }
           setApiQuote(null);
-          setApiQuoteError(err instanceof Error ? err.message : 'Failed to compute checkout quote');
+          setApiQuoteError(formatCheckoutError(err, 'Failed to compute checkout quote'));
         }
       } finally {
         if (!cancelled) {
@@ -207,7 +237,7 @@ interface CheckoutAddressItem {
     return () => {
       cancelled = true;
     };
-  }, [demoMode, apiAddressId, navigate, quoteTick]);
+  }, [demoMode, apiAddressId, apiSlotId, apiSlotsLoading, navigate, quoteTick]);
 
   useEffect(() => {
     if (demoMode || !apiAddressId) {
@@ -251,6 +281,8 @@ interface CheckoutAddressItem {
   useEffect(() => {
     if (demoMode) return;
     let cancelled = false;
+    setApiSlotsLoading(true);
+    setApiSlotsError(null);
     deliveryApi
       .getAvailableSlots()
       .then((res) => {
@@ -258,21 +290,34 @@ interface CheckoutAddressItem {
           const slots = Array.isArray(res?.slots) ? res.slots : [];
           setApiSlots(slots);
           setApiSlotsTimezone(res?.timezone || 'Asia/Kolkata');
-          setApiSlotId((prev) =>
-            prev && slots.some((s) => s.id === prev) ? prev : (slots[0]?.id ?? '')
+          setApiSlotId((prev) => {
+            if (prev && slots.some((s) => s.id === prev && s.remaining_capacity > 0)) {
+              return prev;
+            }
+            return slots.find((s) => s.remaining_capacity > 0)?.id ?? '';
+          });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          if (err instanceof ApiClientError && err.status === 401) {
+            navigate('/login', { replace: true });
+            return;
+          }
+          setApiSlots([]);
+          setApiSlotId('');
+          setApiSlotsError(
+            formatCheckoutError(err, 'Unable to load available delivery slots right now.')
           );
         }
       })
-      .catch(() => {
-        if (!cancelled) {
-          setApiSlots([]);
-          setApiSlotId('');
-        }
+      .finally(() => {
+        if (!cancelled) setApiSlotsLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [demoMode]);
+  }, [demoMode, navigate, slotsTick]);
 
   if (!demoMode) {
     if (apiAddrLoading) {
@@ -319,6 +364,11 @@ interface CheckoutAddressItem {
       apiServiceability !== null &&
       apiServiceability.serviceable === true &&
       apiServiceability.pincode === selectedApiAddr?.pincode.trim();
+    const isSlotSelected =
+      !apiSlotsLoading &&
+      !apiSlotsError &&
+      Boolean(apiSlotId) &&
+      apiSlots.some((s) => s.id === apiSlotId && s.remaining_capacity > 0);
     const canPlaceApiOrder =
       Boolean(apiQuote) &&
       !apiQuoteLoading &&
@@ -326,17 +376,19 @@ interface CheckoutAddressItem {
       !isQuoteExpired &&
       !hasUnavailableItems &&
       isServiceabilityVerified &&
+      isSlotSelected &&
       (apiQuote?.issues.length ?? 0) === 0 &&
       !submittingOrder;
 
     const handlePlaceApiOrder = async () => {
-      if (!canPlaceApiOrder || !apiAddressId || !apiQuote?.quote_id) return;
+      if (!canPlaceApiOrder || !apiAddressId || !apiSlotId || !apiQuote?.quote_id) return;
       setSubmittingOrder(true);
       setSubmitError(null);
       try {
         const order = await ordersApi.createOrder(
           {
             address_id: apiAddressId,
+            slot_id: apiSlotId,
             payment_method: 'cod',
             quote_id: apiQuote.quote_id,
           },
@@ -346,6 +398,20 @@ interface CheckoutAddressItem {
       } catch (err) {
         if (err instanceof ApiClientError && err.status === 401) {
           navigate('/login');
+          return;
+        }
+        const slotRejected = isSlotRejectionError(err);
+        if (slotRejected) {
+          setApiSlotId('');
+          setSlotsTick((t) => t + 1);
+          setQuoteTick((t) => t + 1);
+          setIdempotencyKey(createIdempotencyKey());
+          setSubmitError(
+            formatCheckoutError(
+              err,
+              'Selected delivery slot is no longer available. Please choose another slot.'
+            )
+          );
           return;
         }
         const isConflict = err instanceof ApiClientError && err.status === 409;
@@ -358,7 +424,7 @@ interface CheckoutAddressItem {
           setIdempotencyKey(createIdempotencyKey());
           return;
         }
-        setSubmitError(err instanceof Error ? err.message : 'Unable to place order.');
+        setSubmitError(formatCheckoutError(err, 'Unable to place order.'));
         // Preserve idempotency key on network/timeout/5xx errors so safe retries do not duplicate orders.
         const isClientError = err instanceof ApiClientError && err.status >= 400 && err.status < 500;
         if (isClientError) {
@@ -426,37 +492,63 @@ interface CheckoutAddressItem {
                 </h3>
                 <span className="text-[11px] font-mono text-muted">{apiSlotsTimezone}</span>
               </div>
-              {apiSlots.length === 0 ? (
+              {apiSlotsLoading ? (
+                <Skeleton className="h-24 w-full rounded-xl" />
+              ) : apiSlotsError ? (
+                <div
+                  role="alert"
+                  className="p-3 rounded-lg border border-red/20 bg-red/10 text-red text-xs flex items-center justify-between gap-3"
+                >
+                  <span>{apiSlotsError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSlotsTick((t) => t + 1)}
+                    className="font-semibold underline shrink-0"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : apiSlots.length === 0 ? (
                 <p className="text-xs text-muted">
                   No open delivery slots configured right now.
                 </p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {apiSlots.map((slot) => (
-                    <label
-                      key={slot.id}
-                      className={`block p-3 rounded-xl border cursor-pointer text-xs transition-colors ${
-                        apiSlotId === slot.id ? 'border-forest bg-mint/15' : 'border-line bg-white'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="apiDeliverySlot"
-                        value={slot.id}
-                        checked={apiSlotId === slot.id}
-                        onChange={() => setApiSlotId(slot.id)}
-                        className="sr-only"
-                      />
-                      <p className="font-semibold text-ink">{slot.label}</p>
-                      <p className="text-[11px] text-muted mt-0.5">
-                        {slot.slot_date} • {slot.start_time}–{slot.end_time}
-                      </p>
-                      <p className="text-[11px] text-forest mt-0.5">
-                        {slot.remaining_capacity} left
-                      </p>
-                    </label>
-                  ))}
-                </div>
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {apiSlots.map((slot) => (
+                      <label
+                        key={slot.id}
+                        className={`block p-3 rounded-xl border cursor-pointer text-xs transition-colors ${
+                          apiSlotId === slot.id ? 'border-forest bg-mint/15' : 'border-line bg-white'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="apiDeliverySlot"
+                          value={slot.id}
+                          checked={apiSlotId === slot.id}
+                          onChange={() => {
+                            setApiSlotId(slot.id);
+                            setSubmitError(null);
+                          }}
+                          className="sr-only"
+                        />
+                        <p className="font-semibold text-ink">{slot.label}</p>
+                        <p className="text-[11px] text-muted mt-0.5">
+                          {slot.slot_date} • {slot.start_time}–{slot.end_time}
+                        </p>
+                        <p className="text-[11px] text-forest mt-0.5">
+                          {slot.remaining_capacity} left
+                        </p>
+                      </label>
+                    ))}
+                  </div>
+                  {!apiSlotId && (
+                    <p role="alert" className="text-xs text-red">
+                      Please select a delivery slot to continue.
+                    </p>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -530,23 +622,10 @@ interface CheckoutAddressItem {
                                 .join(', ')})`
                             : ''}
                         </p>
-                        {(apiServiceability.min_order_minor != null ||
-                          apiServiceability.delivery_fee_minor != null) && (
+                        {apiServiceability.min_order_minor != null && (
                           <p className="text-[11px] text-ink/80">
-                            {[
-                              apiServiceability.min_order_minor != null
-                                ? `Min order: ${formatCurrency(
-                                    apiServiceability.min_order_minor / 100
-                                  )}`
-                                : null,
-                              apiServiceability.delivery_fee_minor != null
-                                ? `PIN delivery fee: ${formatCurrency(
-                                    apiServiceability.delivery_fee_minor / 100
-                                  )}`
-                                : null,
-                            ]
-                              .filter(Boolean)
-                              .join(' • ')}
+                            Min order:{' '}
+                            {formatCurrency(apiServiceability.min_order_minor / 100)}
                           </p>
                         )}
                         {apiServiceability.notes && (
@@ -626,6 +705,17 @@ interface CheckoutAddressItem {
                 <p className="text-[11px] text-muted">
                   Coupons, wallet deductions, and delivery/tax fees are calculated server-side (₹0 when not enabled).
                 </p>
+                {apiQuote.slot_snapshot && (
+                  <div className="p-2.5 rounded-lg bg-cream border border-line text-[11px] text-ink space-y-0.5">
+                    <p className="font-semibold">
+                      Selected Slot: {apiQuote.slot_snapshot.label}
+                    </p>
+                    <p className="text-muted">
+                      {apiQuote.slot_snapshot.slot_date} • {apiQuote.slot_snapshot.start_time}–
+                      {apiQuote.slot_snapshot.end_time} ({apiQuote.slot_snapshot.timezone})
+                    </p>
+                  </div>
+                )}
                 <p className="text-[11px] text-muted">
                   Quote ID: <span className="font-mono">{apiQuote.quote_id}</span>
                 </p>
