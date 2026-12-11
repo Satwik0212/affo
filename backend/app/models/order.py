@@ -25,6 +25,7 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.checkout_quote import CheckoutQuote
+    from app.models.delivery_slot import DeliverySlot
     from app.models.inventory_reservation import InventoryReservation
     from app.models.order_event import OrderStatusEvent
     from app.models.order_item import OrderItem
@@ -72,6 +73,7 @@ class Order(Base):
         Index("ix_orders_user_id_created_at_id", "user_id", "created_at", "id"),
         Index("ix_orders_status_created_at_id", "status", "created_at", "id"),
         Index("ix_orders_quote_id", "quote_id"),
+        Index("ix_orders_slot_id", "slot_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -84,6 +86,17 @@ class Order(Base):
     quote_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("checkout_quotes.id", ondelete="SET NULL"),
+        nullable=True,
+        default=None,
+    )
+    slot_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("delivery_slots.id", ondelete="RESTRICT"),
+        nullable=True,
+        default=None,
+    )
+    slot_snapshot: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB,
         nullable=True,
         default=None,
     )
@@ -153,6 +166,7 @@ class Order(Base):
 
     user: Mapped[User] = relationship("User")
     quote: Mapped[CheckoutQuote | None] = relationship("CheckoutQuote")
+    slot: Mapped[DeliverySlot | None] = relationship("DeliverySlot")
     items: Mapped[list[OrderItem]] = relationship(
         "OrderItem",
         back_populates="order",

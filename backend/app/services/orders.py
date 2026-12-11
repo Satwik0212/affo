@@ -23,6 +23,7 @@ from app.models.inventory_reservation import InventoryReservation
 from app.models.order import Order
 from app.models.order_event import OrderStatusEvent
 from app.models.payment import PaymentAttempt
+from app.services import delivery as delivery_service
 
 ORDER_STATUSES = frozenset(
     {
@@ -395,6 +396,12 @@ def transition_order_status(
             reason=clean_reason,
             current_now=current_now,
         )
+        if order.slot_id is not None:
+            delivery_service.release_delivery_slot(
+                session,
+                slot_id=order.slot_id,
+                commit=False,
+            )
     elif to_status == "failed":
         fail_reason = f"Order failed: {clean_reason}" if clean_reason else "Order failed"
         release_order_reservations(
@@ -404,6 +411,12 @@ def transition_order_status(
             reason=fail_reason,
             now=current_now,
         )
+        if order.slot_id is not None:
+            delivery_service.release_delivery_slot(
+                session,
+                slot_id=order.slot_id,
+                commit=False,
+            )
 
     order.status = to_status
     order.updated_at = current_now
@@ -586,6 +599,12 @@ def expire_stale_reservations(
                 for attempt in attempts_by_order.get(order.id, []):
                     attempt.status = "failed"
                     attempt.updated_at = current_now
+                if order.slot_id is not None:
+                    delivery_service.release_delivery_slot(
+                        session,
+                        slot_id=order.slot_id,
+                        commit=False,
+                    )
                 session.add(
                     OrderStatusEvent(
                         order_id=order.id,

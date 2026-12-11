@@ -26,6 +26,7 @@ from app.core.errors import (
 from app.models.address import Address
 from app.models.cart import Cart, CartItem
 from app.models.checkout_quote import CheckoutQuote, CheckoutQuoteItem
+from app.models.delivery_slot import DeliverySlot
 from app.models.idempotency import IdempotencyRecord
 from app.models.inventory import InventoryBalance
 from app.models.inventory_movement import InventoryMovement
@@ -36,9 +37,11 @@ from app.models.order_item import OrderItem
 from app.models.payment import PaymentAttempt
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
+from app.models.serviceability import ServiceablePincode
 from app.models.user import User
 from app.repositories import delivery as delivery_repo
 from app.repositories import serviceability as serviceability_repo
+from app.services import delivery as delivery_service
 from app.services.delivery import is_slot_open_for_booking
 
 _IDEMPOTENCY_SCOPE_MAX_LEN = 64
@@ -200,6 +203,78 @@ def _validate_active_user_and_address(
     return user, address
 
 
+def _build_slot_snapshot(slot: DeliverySlot) -> dict[str, Any]:
+    """Build an immutable delivery-slot snapshot dictionary."""
+    return {
+        "id": str(slot.id),
+        "slot_date": slot.slot_date.isoformat(),
+        "label": slot.label,
+        "start_time": slot.start_time.isoformat(),
+        "end_time": slot.end_time.isoformat(),
+        "cutoff_time": slot.cutoff_time.isoformat(),
+        "timezone": "Asia/Kolkata",
+    }
+
+
+def _validate_serviceable_pincode(
+    session: Session,
+    *,
+    pincode: str,
+) -> ServiceablePincode:
+    """Validate that a PIN code exists and is active for delivery."""
+    serviceable_pincode = serviceability_repo.get_by_pincode(
+        session,
+        pincode=pincode,
+    )
+    if serviceable_pincode is None or not serviceable_pincode.is_active:
+        raise ValidationDomainError(
+            f"Delivery is not currently available for PIN code {pincode}.",
+            fields=[
+                {
+                    "field": "address_id",
+                    "message": f"Delivery is not currently available for PIN code {pincode}.",
+                }
+            ],
+        )
+    return serviceable_pincode
+
+
+def _validate_min_order_amount(
+    *,
+    subtotal_minor: int,
+    serviceable_pincode: ServiceablePincode,
+    pincode: str,
+) -> None:
+    """Enforce the minimum order subtotal configured for a serviceable PIN code."""
+    if subtotal_minor < serviceable_pincode.min_order_minor:
+        raise ValidationDomainError(
+            f"Minimum order amount for PIN code {pincode} is "
+            f"{serviceable_pincode.min_order_minor} minor units.",
+            fields=[
+                {
+                    "field": "address_id",
+                    "message": (
+                        f"Subtotal {subtotal_minor} is below the minimum order amount "
+                        f"({serviceable_pincode.min_order_minor}) for PIN code {pincode}."
+                    ),
+                }
+            ],
+        )
+
+
+def _parse_optional_slot_id(slot_id: str | None) -> uuid.UUID | None:
+    """Parse an optional slot_id string into a UUID, raising 422 on invalid input."""
+    if slot_id is None or not slot_id.strip():
+        return None
+    try:
+        return uuid.UUID(slot_id.strip())
+    except ValueError as exc:
+        raise ValidationDomainError(
+            "Invalid slot_id.",
+            fields=[{"field": "slot_id", "message": "Must be a valid UUID."}],
+        ) from exc
+
+
 def create_checkout_quote(
     session: Session,
     *,
@@ -239,34 +314,12 @@ def create_checkout_quote(
         address_id=address_id,
     )
 
-    serviceable_pincode = serviceability_repo.get_by_pincode(
-        session,
-        pincode=address.pincode,
-    )
-    if serviceable_pincode is None or not serviceable_pincode.is_active:
-        raise ValidationDomainError(
-            f"Delivery is not currently available for PIN code {address.pincode}.",
-            fields=[
-                {
-                    "field": "address_id",
-                    "message": (
-                        f"Delivery is not currently available for PIN code {address.pincode}."
-                    ),
-                }
-            ],
-        )
+    serviceable_pincode = _validate_serviceable_pincode(session, pincode=address.pincode)
 
     resolved_slot_id: uuid.UUID | None = None
     slot_snapshot: dict[str, Any] | None = None
-    if slot_id is not None and slot_id.strip():
-        try:
-            parsed_slot_id = uuid.UUID(slot_id.strip())
-        except ValueError as exc:
-            raise ValidationDomainError(
-                "Invalid slot_id.",
-                fields=[{"field": "slot_id", "message": "Must be a valid UUID."}],
-            ) from exc
-
+    parsed_slot_id = _parse_optional_slot_id(slot_id)
+    if parsed_slot_id is not None:
         slot = delivery_repo.get_slot_for_update(session, slot_id=parsed_slot_id)
         if slot is None:
             raise NotFoundError(f"Delivery slot {parsed_slot_id} was not found.")
@@ -291,15 +344,7 @@ def create_checkout_quote(
                 ],
             )
         resolved_slot_id = slot.id
-        slot_snapshot = {
-            "id": str(slot.id),
-            "slot_date": slot.slot_date.isoformat(),
-            "label": slot.label,
-            "start_time": slot.start_time.isoformat(),
-            "end_time": slot.end_time.isoformat(),
-            "cutoff_time": slot.cutoff_time.isoformat(),
-            "timezone": "Asia/Kolkata",
-        }
+        slot_snapshot = _build_slot_snapshot(slot)
 
     cart = session.scalar(select(Cart).where(Cart.user_id == user_id).with_for_update())
     if cart is None:
@@ -383,20 +428,11 @@ def create_checkout_quote(
             )
         )
 
-    if subtotal_minor < serviceable_pincode.min_order_minor:
-        raise ValidationDomainError(
-            f"Minimum order amount for PIN code {address.pincode} is "
-            f"{serviceable_pincode.min_order_minor} minor units.",
-            fields=[
-                {
-                    "field": "address_id",
-                    "message": (
-                        f"Subtotal {subtotal_minor} is below the minimum order amount "
-                        f"({serviceable_pincode.min_order_minor}) for PIN code {address.pincode}."
-                    ),
-                }
-            ],
-        )
+    _validate_min_order_amount(
+        subtotal_minor=subtotal_minor,
+        serviceable_pincode=serviceable_pincode,
+        pincode=address.pincode,
+    )
 
     delivery_fee_minor = serviceable_pincode.delivery_fee_minor
     total_minor = subtotal_minor + delivery_fee_minor
@@ -464,11 +500,9 @@ def create_order_from_cart(
             f"Idempotency key must be between 1 and {_IDEMPOTENCY_KEY_MAX_LEN} characters."
         )
 
+    requested_slot_id = _parse_optional_slot_id(slot_id)
+
     unsupported_fields: list[dict[str, str]] = []
-    if slot_id is not None and slot_id.strip():
-        unsupported_fields.append(
-            {"field": "slot_id", "message": "Delivery slot selection is not yet supported."}
-        )
     if coupon_code is not None and coupon_code.strip():
         unsupported_fields.append(
             {"field": "coupon_code", "message": "Coupons are not yet supported."}
@@ -492,7 +526,7 @@ def create_order_from_cart(
             "address_id": str(address_id),
             "payment_method": normalized_method,
             "quote_id": str(quote_id) if quote_id is not None else None,
-            "slot_id": slot_id,
+            "slot_id": str(requested_slot_id) if requested_slot_id is not None else None,
             "coupon_code": coupon_code,
             "wallet_amount_minor": wallet_amount_minor,
         }
@@ -504,7 +538,9 @@ def create_order_from_cart(
             user_id=user_id,
             address_id=address_id,
         )
+        serviceable_pincode = _validate_serviceable_pincode(session, pincode=address.pincode)
 
+        effective_slot_id = requested_slot_id
         if quote_id is not None:
             quote = session.get(CheckoutQuote, quote_id)
             if quote is None:
@@ -520,6 +556,22 @@ def create_order_from_cart(
                 raise ConflictError("Checkout quote has expired.")
             if quote.issues:
                 raise ConflictError("Checkout quote contains unresolved availability issues.")
+            if (
+                requested_slot_id is not None
+                and quote.slot_id is not None
+                and requested_slot_id != quote.slot_id
+            ):
+                raise ValidationDomainError(
+                    "Selected delivery slot does not match checkout quote.",
+                    fields=[
+                        {
+                            "field": "slot_id",
+                            "message": "Delivery slot does not match checkout quote.",
+                        }
+                    ],
+                )
+            if effective_slot_id is None and quote.slot_id is not None:
+                effective_slot_id = quote.slot_id
 
         cart = session.scalar(
             select(Cart).where(Cart.user_id == user_id).with_for_update()
@@ -601,6 +653,27 @@ def create_order_from_cart(
         subtotal_minor = sum(
             variants[item.variant_id].price_minor * item.quantity for item in cart_items
         )
+        _validate_min_order_amount(
+            subtotal_minor=subtotal_minor,
+            serviceable_pincode=serviceable_pincode,
+            pincode=address.pincode,
+        )
+
+        reserved_slot_id: uuid.UUID | None = None
+        slot_snapshot: dict[str, Any] | None = None
+        if effective_slot_id is not None:
+            reserved_slot = delivery_service.reserve_delivery_slot(
+                session,
+                slot_id=effective_slot_id,
+                now_utc=current_now,
+                commit=False,
+            )
+            reserved_slot_id = reserved_slot.id
+            slot_snapshot = _build_slot_snapshot(reserved_slot)
+
+        delivery_fee_minor = serviceable_pincode.delivery_fee_minor
+        total_minor = subtotal_minor + delivery_fee_minor
+        amount_due_minor = total_minor
         order_number = (
             f"ORD-{current_now.astimezone(UTC).strftime('%Y%m%d')}-"
             f"{uuid.uuid4().hex[:12].upper()}"
@@ -620,17 +693,19 @@ def create_order_from_cart(
             order_number=order_number,
             user_id=user_id,
             quote_id=quote_id,
+            slot_id=reserved_slot_id,
+            slot_snapshot=slot_snapshot,
             status=initial_status,
             payment_status=initial_payment_status,
             payment_method=normalized_method,
             currency="INR",
             subtotal_minor=subtotal_minor,
             discount_minor=0,
-            delivery_fee_minor=0,
+            delivery_fee_minor=delivery_fee_minor,
             tax_minor=0,
-            total_minor=subtotal_minor,
+            total_minor=total_minor,
             wallet_applied_minor=0,
-            amount_due_minor=subtotal_minor,
+            amount_due_minor=amount_due_minor,
             address_snapshot=address_snapshot,
             created_at=current_now,
             updated_at=current_now,
@@ -737,9 +812,12 @@ def create_order_from_cart(
             "status": order.status,
             "payment_status": order.payment_status,
             "payment_method": order.payment_method,
+            "delivery_fee_minor": order.delivery_fee_minor,
             "total_minor": order.total_minor,
             "amount_due_minor": order.amount_due_minor,
             "currency": order.currency,
+            "slot_id": str(order.slot_id) if order.slot_id is not None else None,
+            "slot_snapshot": order.slot_snapshot,
             "items": serialized_items,
             "created_at": current_now.isoformat(),
         }

@@ -68,6 +68,12 @@ def _to_order_detail(order: Order) -> OrderDetail:
         wallet_applied=_optional_money(order, "wallet_applied_minor"),
         amount_due=_optional_money(order, "amount_due_minor"),
         address_snapshot=getattr(order, "address_snapshot", None),
+        slot_id=(
+            str(order.slot_id)
+            if getattr(order, "slot_id", None) is not None
+            else None
+        ),
+        slot_snapshot=getattr(order, "slot_snapshot", None),
         cancellation_reason=getattr(order, "cancellation_reason", None),
         status_events=[
             OrderStatusEventDTO(
