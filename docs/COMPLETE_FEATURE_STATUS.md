@@ -1,5 +1,12 @@
 # Complete Feature Status Audit (`F01`–`F42`) — Annapurna (`Satwik0212/affo`)
 
+> **SUPERSEDED HISTORICAL SNAPSHOT (`a02a522`, `2026-12-06`):** This document is preserved as an historical point-in-time audit taken before PRs `#25`–`#91` landed. Do **not** rely on the `"0 COMPLETE"` totals below for current project state.
+>
+> **For current verified `F01`–`F42` feature status at `main` @ `2d4626e` (`20` Complete, `10` Partial, `11` Blocked, `1` Not Started; `87.7%` COD MVP code score / `66.9%` Full F01–F42 score), see:**
+> - [COMPLETE_PROJECT_AUDIT_REPORT.md](COMPLETE_PROJECT_AUDIT_REPORT.md)
+> - [PROJECT_COMPLETION_TRACKER.md](PROJECT_COMPLETION_TRACKER.md)
+> - [PRODUCTION_LAUNCH_CHECKLIST.md](PRODUCTION_LAUNCH_CHECKLIST.md)
+
 - **Repository & Branch:** `D:\annapurna` (`https://github.com/Satwik0212/affo`), `main` @ `a02a5225321f31491c51da3c7a32a3dcd6160db1` (**[CONFIRMED FACT]**)
 - **Audit Timestamp:** `2026-12-06T22:22Z` (`2026-12-07 03:52 IST`) (**[CONFIRMED FACT]**)
 - **Feature Count Note:** **[CONFIRMED FACT]** While the audit request referenced "40 features", direct inspection of `D:\annapurna\docs\features_implementation.md` (`### F01.` through `### F42.`) confirms **42 distinct features (`F01`–`F42`)**. All 42 features are audited exhaustively below.

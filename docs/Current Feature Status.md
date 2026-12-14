@@ -1,5 +1,8 @@
 # Annapurna Farm Fresh & Organics (`affo`) — Current Feature Status Audit
 
+> **SUPERSEDED HISTORICAL SNAPSHOT (`ef913ab`, `2026-12-08`):** Preserved as an historical point-in-time audit prior to PRs `#38`–`#91` and Alembic `0007`–`0010`.
+> **For the current verified status at `main` @ `2d4626e`**, see [COMPLETE_PROJECT_AUDIT_REPORT.md](COMPLETE_PROJECT_AUDIT_REPORT.md), [PROJECT_COMPLETION_TRACKER.md](PROJECT_COMPLETION_TRACKER.md), and [PRODUCTION_LAUNCH_CHECKLIST.md](PRODUCTION_LAUNCH_CHECKLIST.md).
+
 ## 1. Title and Audit Metadata
 
 - **Document:** `docs/Current Feature Status.md` (uncommitted documentation-only audit)

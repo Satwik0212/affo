@@ -4,7 +4,7 @@
 
 **Repository:** `Satwik0212/affo`, monorepo with `frontend/` and `backend/`.
 
-**Status:** React/Vite/Tailwind, Python/FastAPI, PostgreSQL, SQLAlchemy and Alembic are the selected/planned technology baseline. This describes a target architecture, not a claim all modules exist or work. Hosting purchase, payment/OTP/messaging provider, domain, production region, costs and final business rules remain decisions until approved.
+**Status:** React/Vite/Tailwind (`frontend/`) and Python/FastAPI/SQLAlchemy/Alembic/PostgreSQL (`backend/`) are implemented through **COD MVP code completion (`87.7%`)** as of `main` @ `2d4626e` (`19` mounted `/api/v1` routers, `10` linear Alembic migrations `0001`–`0010`, `32` tables). External hosting (`F41`), online payments (`F25`), refunds (`F27`), SMS/OTP (`F08`), external notifications (`F34`), loyalty (`F28`–`F30`), reviews (`F06`), contact endpoint (`F37`), and owner business/legal approvals remain unimplemented or blocked until approved. See Section 18 below for the verified runtime baseline vs. target architecture.
 
 **Architecture recommendation:** Responsive web application + modular monolith backend + PostgreSQL system of record. Start with one application deployment and one DB. Add worker processes or independent services only when a real requirement and cost/operations plan justify them. See `microservices.md` for decision criteria.
 
@@ -479,4 +479,14 @@ Record each final answer, approver/date, affected API/schema, cost and migration
 - `operations_runbook.md` (to create): actual hosting-specific deployment, backup/restore, incident and provider reconciliation instructions.
 
 When these docs disagree, verify current source code and approved client decisions, reconcile the API/data contract, then update all affected documents together. Do not let a roadmap or AI-generated proposal silently override working code or an approved business decision.
+
+---
+
+## 18. Verified Implementation Baseline (`main` @ `2d4626e`)
+
+- **Implemented (`backend/app/api/v1/router.py`):** `19` mounted v1 router modules (`health`, `categories`, `products`, `auth`, `profile`, `addresses`, `cart`, `checkout`, `orders`, `admin_products`, `admin_inventory`, `admin_orders`, `admin_customers`, `admin_reports`, `admin_audit`, `admin_notifications`, `notifications`, `serviceability`, `admin_delivery`) backed by `32` PostgreSQL tables (`0001`–`0010`).
+- **Unimplemented Stubs (`0` B):** `endpoints/{admin_promotions,payments}.py`, `integrations/{media,otp,payments}/base.py`, `workers/{exports,notifications,payment_reconciliation}.py`, and unused domain stubs for `wallet`, `referrals`, `reviews`, `promotions`, `pricing`, `refunds`.
+- **Single-Process MVP Constraint (`F39`):** `backend/app/core/rate_limit.py` uses an in-memory `SlidingWindowRateLimiter`, limiting safe MVP deployment to `1` uvicorn worker unless backed by Redis.
+- **Worker & Deployment Gaps (`F40`/`F41`):** `infra/scripts/deploy.sh` and `backup_postgres.sh` are `0` B; `infra/scripts/backup_restore.py` provides manual backup/restore CLI; `backend/workers/reservation_expiry.py` needs delegation to `app.services.orders.expire_stale_reservations` plus runtime cron/systemd scheduling before production launch.
+- **Authoritative Current Reports:** [COMPLETE_PROJECT_AUDIT_REPORT.md](COMPLETE_PROJECT_AUDIT_REPORT.md), [PROJECT_COMPLETION_TRACKER.md](PROJECT_COMPLETION_TRACKER.md), and [PRODUCTION_LAUNCH_CHECKLIST.md](PRODUCTION_LAUNCH_CHECKLIST.md).
 
