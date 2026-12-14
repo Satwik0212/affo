@@ -1,6 +1,9 @@
 # Annapurna (`Satwik0212/affo`) — Final Production-Readiness Audit & 24-Hour Completion Plan
 
-**Verified Repository Baseline:**
+> **Updated Status Notice (`main` @ `2d4626e`):** Since this `c0cb226` plan was written, **PRs `#75` (`F09`), `#61` (`F22`), `#83` (`F12`), `#87` (`F13`), `#89` (`F14`), `#90` (`F15`), `#91` (`F12`–`F15` checkout integration), `#84` (`F23`), `#86` (`F31`), `#85` (`F35`), and `#88` (`WS-FE-Storefront` demo-leakage cleanup)** have all been **merged into `main`**.
+> Only **PR `#42` (`F32` WhatsApp & phone contact — blocked on owner details)** and remaining code/infra/legal gates (`F41` hosting/TLS, `workers/reservation_expiry.py` fix & cron, live PG verification, `image_url`/`.ilike()`/legal pages) remain open. See [COMPLETE_PROJECT_AUDIT_REPORT.md](COMPLETE_PROJECT_AUDIT_REPORT.md), [PROJECT_COMPLETION_TRACKER.md](PROJECT_COMPLETION_TRACKER.md), and [PRODUCTION_LAUNCH_CHECKLIST.md](PRODUCTION_LAUNCH_CHECKLIST.md).
+
+**Verified Repository Baseline (at time of plan authoring):**
 - **`origin/main` SHA:** `c0cb22666ffa588e69548c2cae8817e56b24317e` (includes PRs `#1`–`#74` + prior audit commit)
 - **Alembic Head:** `0010_order_slot_snapshot` (single linear chain `0001` → `0010`)
 - **F40 Note:** `infra/scripts/backup_restore.py` provides manual backup/restore/prune CLI tooling; automated off-host backup scheduling is not yet implemented and remains gated on `F41` hosting/infrastructure.

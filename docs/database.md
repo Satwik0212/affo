@@ -1,8 +1,10 @@
-# Annapurna Farm Fresh & Organics — Database Reference (S2 Catalogue, S3 Identity, S4 Cart/Inventory & S5 Checkout/Orders/Payments)
+# Annapurna Farm Fresh & Organics — Database Reference (Baseline S1–S5 + S6/S7 Addendum)
 
-**Scope:** S2 PostgreSQL and SQLAlchemy Catalogue Persistence Foundation (`categories`, `products`, `product_variants`, `product_media`), S3 Identity & Customer Persistence Foundation (`users`, `addresses`, `user_sessions`, `deletion_requests`), S4 Cart & Inventory Persistence Foundation (`carts`, `cart_items`, `inventory_balances`, `inventory_movements`), and S5 Checkout, Orders, Reservations, Provider-Neutral Payments & Idempotency Persistence Foundation (`checkout_quotes`, `checkout_quote_items`, `orders`, `order_items`, `order_status_events`, `inventory_reservations`, `payment_attempts`, `payment_events`, `idempotency_records`).
+> **Updated for `main` @ `2d4626e`:** While Sections 1–9 below preserve the detailed S1–S5 baseline reference (`0001`–`0005`), migrations `0006`–`0010` are now merged to `main` (bringing total schema tables to **32** at single Alembic head `0010_order_slot_snapshot`). See **Section 10** below for verified `0006`–`0010` tables and columns.
 
-**Status:** Reflects delivered S2 ORM models and Alembic migration `0002_catalogue_schema`, S3 ORM models and Alembic migration `0003_identity_schema`, S4 ORM models and Alembic migration `0004_cart_inventory_schema`, and S5 ORM models and Alembic migration `0005_checkout_orders_payments_schema`. Deferred domains (`refunds`, `delivery_zones`, `delivery_slots`, `slot_snapshot`, `coupons`, `wallet`, `referrals`, `audit_events`, `otp_challenges`, `payments` table, provider-specific payment adapters/credentials, tax/GST, guest carts / guest-cart tokens, and backend API routes) are intentionally excluded and not yet created.
+**Scope:** S2 PostgreSQL and SQLAlchemy Catalogue Persistence Foundation (`categories`, `products`, `product_variants`, `product_media`), S3 Identity & Customer Persistence Foundation (`users`, `addresses`, `user_sessions`, `deletion_requests`), S4 Cart & Inventory Persistence Foundation (`carts`, `cart_items`, `inventory_balances`, `inventory_movements`), S5 Checkout, Orders, Reservations, Provider-Neutral Payments & Idempotency Persistence Foundation (`checkout_quotes`, `checkout_quote_items`, `orders`, `order_items`, `order_status_events`, `inventory_reservations`, `payment_attempts`, `payment_events`, `idempotency_records`), and S6/S7 Engagement, Serviceability & Delivery Slot Extensions (`0006`–`0010`).
+
+**Status:** Reflects delivered migrations `0001_baseline` through `0010_order_slot_snapshot` (`32` PostgreSQL tables total). Deferred/absent tables still excluded from the database schema include `refunds` (`F27`), `otp_challenges` (`F08`), address/order lat/lng coordinates (`F33`), and full driver/fleet tables (`delivery_person`, `delivery_assignment`, `delivery_zone` remain `0` B stubs).
 
 ---
 
@@ -837,4 +839,24 @@ User-scoped request replay and payload conflict store (no `updated_at`).
 7. **Category hierarchy depth & ancestor visibility rules:** DB enforces non-self-parenting (`parent_id IS NULL OR parent_id <> id`) and allows arbitrary nesting. Multi-hop cycle detection, maximum category depth (if any), and whether an inactive ancestor category hides descendant categories/products are deferred to the future service/query layer.
 8. **Currency, tax/GST, and rounding rules:** `INR` is the default ISO-4217 currency; multi-currency support, GST slabs, and rounding policies remain pending business confirmation.
 9. **Media hosting & YouTube allowlisting:** Storage provider (bundled assets vs. Cloudflare R2 or another object store) and YouTube URL/ID allowlisting/sanitization rules remain pending.
-10. **Database roles, hosting, backups, and RPO/RTO (S7):** Runtime least-privilege DB role vs. isolated migrator role grants, production PostgreSQL hosting, backup retention, and RPO/RTO targets remain pending S7 / infrastructure decisions.
+10. **Database roles, hosting, backups, and RPO/RTO (S7):** Runtime least-privilege DB role vs. isolated migrator role grants (`annapurna_app` local scripts added in `infra/`), production PostgreSQL hosting, off-host backup retention, and RPO/RTO targets remain pending `F40`/`F41` infrastructure decisions.
+
+---
+
+## 10. Addendum — Migrations `0006` through `0010` (`main` @ `2d4626e`)
+
+Subsequent milestones extended the linear Alembic chain from `0005_checkout_orders_payments_schema` to **`0010_order_slot_snapshot`** (**32 total PostgreSQL tables**):
+
+| Revision | `down_revision` | Migration File | Schema Changes & Tables Added |
+|---|---|---|---|
+| `0006_engagement_ops_schema` | `0005_checkout_orders_payments_schema` | `20261207_0006_engagement_ops_schema.py` | Creates **9 tables**: `reviews`, `wallets`, `wallet_transactions`, `referral_codes`, `referrals`, `coupons`, `notifications`, `audit_events`, `contact_requests` (note: HTTP endpoints exist for `audit_events` & `notifications` only; review/wallet/referral/coupon/contact routes remain unimplemented/`0` B) |
+| `0007_serviceability` | `0006_engagement_ops_schema` | `20261210_0007_serviceability.py` | Creates **1 table**: `serviceable_pincodes` (`pincode` `^[0-9]{6}$` unique, `city`, `state`, `is_active`, `min_order_minor >= 0`, `delivery_fee_minor >= 0`, `notes`) |
+| `0008_delivery_slots` | `0007_serviceability` | `20261210_0008_delivery_slots.py` | Creates **1 table**: `delivery_slots` (`slot_date`, `label ~ '\S'`, `start_time < end_time`, `cutoff_time`, `capacity >= 0`, `reserved_count >= 0`, `reserved_count <= capacity`, `is_active`, `notes`) |
+| `0009_checkout_quote_slot` | `0008_delivery_slots` | `20261211_0009_checkout_quote_slot.py` | Alters `checkout_quotes`: adds `slot_id` (`FK -> delivery_slots.id`, `ON DELETE RESTRICT`), `slot_snapshot` (`JSONB`), and `ix_checkout_quotes_slot_id` |
+| `0010_order_slot_snapshot` | `0009_checkout_quote_slot` | `20261211_0010_order_slot_snapshot.py` | Alters `orders`: adds `slot_id` (`FK -> delivery_slots.id`, `ON DELETE RESTRICT`), `slot_snapshot` (`JSONB`), and `ix_orders_slot_id` |
+
+### Verified Runtime & Client Transport Notes Superseding Earlier S1–S5 Notes
+- **Session transport & CORS/CSRF:** `frontend/src/lib/api/client.ts` now sends `credentials: 'include'`, `backend/app/main.py` enforces CSRF Origin checks on unsafe HTTP methods, and `backend/app/core/config.py` validates production CORS/secret/DB URL invariants fail-closed.
+- **Password hashing in runtime code:** `backend/app/core/security.py` uses stdlib `PBKDF2-HMAC-SHA256` (`600,000` iterations, 16-byte random salt) rather than Argon2id.
+- **Delivery slot & PIN serviceability status:** `delivery_slots`, `serviceable_pincodes`, `checkout_quotes.slot_snapshot`, and `orders.slot_snapshot` are now implemented in DB, backend services, and checkout/admin UIs.
+- **Address deletion constraint note:** `checkout_quotes.address_id` retains `ON DELETE RESTRICT`; attempting `DELETE /api/v1/addresses/{id}` on an address referenced by a historical quote raises SQLAlchemy `IntegrityError`, handled globally as HTTP `409 Conflict`.
