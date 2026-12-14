@@ -54,6 +54,7 @@ export const OrderDetailPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const [cancelling, setCancelling] = useState(false);
+  const [downloadingReceipt, setDownloadingReceipt] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelError, setCancelError] = useState<string | null>(null);
 
@@ -101,6 +102,30 @@ export const OrderDetailPage: React.FC = () => {
       cancelled = true;
     };
   }, [demoMode, orderId, navigate, retryTick]);
+
+  const handleDownloadReceipt = async () => {
+    if (!apiOrder || downloadingReceipt) return;
+    setDownloadingReceipt(true);
+    try {
+      const { blob, filename } = await ordersApi.downloadOrderReceipt(apiOrder.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename || `receipt-${apiOrder.number}.html`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success('Order Receipt downloaded', filename);
+    } catch (err) {
+      toast.error(
+        'Receipt download failed',
+        err instanceof Error ? err.message : 'Unable to download Order Receipt.'
+      );
+    } finally {
+      setDownloadingReceipt(false);
+    }
+  };
 
   const handleApiCancel = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -223,8 +248,18 @@ export const OrderDetailPage: React.FC = () => {
 
         <OrderDetailSections order={apiOrder} />
 
-        {apiCanCancel && (
-          <div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            isLoading={downloadingReceipt}
+            onClick={handleDownloadReceipt}
+            icon={<FileText className="w-4 h-4 text-forest" />}
+          >
+            Download Receipt
+          </Button>
+          {apiCanCancel && (
             <Button
               variant="outline"
               size="md"
@@ -236,8 +271,8 @@ export const OrderDetailPage: React.FC = () => {
             >
               Cancel Order
             </Button>
-          </div>
-        )}
+          )}
+        </div>
 
         <Modal
           isOpen={isCancelConfirmOpen}
