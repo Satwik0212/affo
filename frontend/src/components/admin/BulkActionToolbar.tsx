@@ -3,15 +3,7 @@ import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Category, Product } from '../../types';
-import {
-  Tag,
-  Boxes,
-  FolderSync,
-  Trash2,
-  X,
-  CheckCircle,
-  EyeOff,
-} from 'lucide-react';
+import { X } from 'lucide-react';
 
 export interface BulkActionToolbarProps {
   selectedIds: string[];

@@ -8,7 +8,7 @@ import type { CatalogueProduct } from '../../lib/api/types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { useToast } from '../ui/Toast';
 
-export const HARVEST_DISHES: Dish[] = [
+const HARVEST_DISHES: Dish[] = [
   {
     title: 'Kinnaur High-Altitude',
     subtitle: 'Royal Gala Apples',

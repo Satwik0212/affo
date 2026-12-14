@@ -8,7 +8,6 @@ import { formatCurrency, formatDate } from '../../lib/utils';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Drawer } from '../../components/ui/Drawer';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Button } from '../../components/ui/Button';
 import { Search } from 'lucide-react';
 
 const ApiAdminReferralsUnavailablePage: React.FC = () => {

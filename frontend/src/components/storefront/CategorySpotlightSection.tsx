@@ -18,7 +18,7 @@ export interface CategoryItem {
   href: string;
 }
 
-export const CATEGORIES_DATA: CategoryItem[] = [
+const CATEGORIES_DATA: CategoryItem[] = [
   {
     id: 'fruits',
     name: 'Fresh Fruits',

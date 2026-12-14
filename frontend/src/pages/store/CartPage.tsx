@@ -18,7 +18,6 @@ import { getProductImageUrl } from '../../lib/images';
 import {
   Trash2,
   ArrowRight,
-  ShieldCheck,
   ChevronRight,
   AlertCircle,
   Tag,

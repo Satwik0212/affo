@@ -74,7 +74,7 @@ export const AdminCustomersPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [demoMode, apiSearchQuery, apiStatusFilter, apiRetryTick]);
+  }, [demoMode, apiSearchQuery, apiStatusFilter, apiRetryTick, navigate]);
 
   const handleLoadMoreApiCustomers = async () => {
     if (!apiNextCursor || apiLoadingMore) return;

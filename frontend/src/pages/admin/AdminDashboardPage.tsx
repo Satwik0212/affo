@@ -14,7 +14,7 @@ import { adminApi, type AdminReportSummary } from '../../lib/api/admin';
 import { isDemoMode } from '../../lib/api/config';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { formatCurrency, formatDateTime } from '../../lib/utils';
+import { formatCurrency } from '../../lib/utils';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import {
@@ -28,8 +28,6 @@ export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     orders,
-    products,
-    customers,
     lowStockProducts,
     pendingOrdersCount,
     totalRevenue,

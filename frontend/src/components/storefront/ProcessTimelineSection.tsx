@@ -24,7 +24,7 @@ export interface ProcessStep {
   icon: React.ElementType;
 }
 
-export const PROCESS_STEPS: ProcessStep[] = [
+const PROCESS_STEPS: ProcessStep[] = [
   {
     step: '01',
     title: 'Responsible Sourcing',
