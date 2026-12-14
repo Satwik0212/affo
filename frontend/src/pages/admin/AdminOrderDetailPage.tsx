@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
-import { adminApi } from '../../lib/api/admin';
+import { adminApi, type AdminDeliveryDispatchMessageResponse } from '../../lib/api/admin';
 import { isDemoMode } from '../../lib/api/config';
 import type { OrderDetail } from '../../lib/api/orders';
 import { OrderDetailSections } from '../../components/orders/OrderDetailSections';
@@ -19,8 +19,10 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  Copy,
   MapPin,
   ExternalLink,
+  Share2,
 } from 'lucide-react';
 
 const ORDER_FLOW: OrderStatus[] = [
@@ -54,6 +56,8 @@ export const AdminOrderDetailPage: React.FC = () => {
   const [codActionError, setCodActionError] = useState<string | null>(null);
   const [isRefuseModalOpen, setIsRefuseModalOpen] = useState(false);
   const [refuseReason, setRefuseReason] = useState('');
+  const [dispatchLoading, setDispatchLoading] = useState(false);
+  const [dispatchData, setDispatchData] = useState<AdminDeliveryDispatchMessageResponse | null>(null);
 
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   const [internalNoteInput, setInternalNoteInput] = useState('');
@@ -94,6 +98,8 @@ export const AdminOrderDetailPage: React.FC = () => {
       apiOrder.payment_status !== 'failed' &&
       apiOrder.status !== 'cancelled' &&
       apiOrder.status !== 'failed';
+    const canShareDispatch =
+      apiOrder.status !== 'cancelled' && apiOrder.status !== 'failed';
     const codBlocksDelivered =
       isCodOrder && nextStatus === 'delivered' && apiOrder.payment_status !== 'captured';
     const createCodKey = (prefix: string) =>
@@ -178,6 +184,32 @@ export const AdminOrderDetailPage: React.FC = () => {
                 </Button>
               </>
             )}
+            {canShareDispatch && (
+              <Button
+                variant="outline"
+                size="sm"
+                isLoading={dispatchLoading}
+                icon={<Share2 className="w-3.5 h-3.5" />}
+                onClick={async () => {
+                  setDispatchLoading(true);
+                  setCodActionError(null);
+                  try {
+                    const res = await adminApi.generateDispatchMessage(apiOrder.id);
+                    setDispatchData(res);
+                    toast.success('Dispatch summary ready');
+                  } catch (err) {
+                    const msg =
+                      err instanceof Error ? err.message : 'Unable to generate WhatsApp dispatch';
+                    setCodActionError(msg);
+                    toast.error('Dispatch failed', msg);
+                  } finally {
+                    setDispatchLoading(false);
+                  }
+                }}
+              >
+                Share WhatsApp Dispatch
+              </Button>
+            )}
           </div>
         </div>
 
@@ -198,6 +230,51 @@ export const AdminOrderDetailPage: React.FC = () => {
           >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{codActionError}</span>
+          </div>
+        )}
+
+        {dispatchData && (
+          <div className="bg-white rounded-card border border-forest/30 p-5 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-heading text-base font-medium text-ink">
+                  WhatsApp Dispatch Summary ({dispatchData.order_number})
+                </h3>
+                <p className="text-[11px] text-muted">
+                  Generated from persisted order and address snapshot.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  icon={<Copy className="w-3.5 h-3.5" />}
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard?.writeText(dispatchData.message_text);
+                      toast.success('Copied dispatch message');
+                    } catch {
+                      toast.error('Copy failed');
+                    }
+                  }}
+                >
+                  Copy Message
+                </Button>
+                <a
+                  href={dispatchData.whatsapp_share_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-forest text-white text-xs font-medium hover:opacity-95"
+                >
+                  <span>Open WhatsApp</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+            <pre className="whitespace-pre-wrap rounded-[8px] bg-cream/60 border border-line p-3 text-xs text-ink font-sans">
+              {dispatchData.message_text}
+            </pre>
           </div>
         )}
 
