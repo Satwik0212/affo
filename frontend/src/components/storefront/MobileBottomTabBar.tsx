@@ -6,13 +6,25 @@ import { ordersApi } from '../../lib/api/orders';
 import { useAppStore } from '../../store/AppStoreContext';
 import { cn } from '../../lib/utils';
 
-export const MobileBottomTabBar: React.FC = () => {
-  const demoMode = isDemoMode();
-  const { cartCount: demoCartCount } = useAppStore();
+export const MobileBottomTabBar: React.FC = () =>
+  isDemoMode() ? <DemoMobileBottomTabBar /> : <ApiMobileBottomTabBar />;
+
+const DemoMobileBottomTabBar: React.FC = () => {
+  const { cartCount } = useAppStore();
+  const tabs = [
+    { to: '/', label: 'Home', icon: Home },
+    { to: '/shop', label: 'Shop', icon: Compass },
+    { to: '/cart', label: 'Cart', icon: ShoppingBag, badge: cartCount },
+    { to: '/wallet', label: 'Wallet', icon: Wallet },
+    { to: '/account', label: 'Account', icon: User },
+  ];
+  return <MobileTabBarView tabs={tabs} />;
+};
+
+const ApiMobileBottomTabBar: React.FC = () => {
   const [apiCartCount, setApiCartCount] = useState(0);
 
   useEffect(() => {
-    if (demoMode) return;
     let cancelled = false;
     ordersApi
       .getCart()
@@ -27,17 +39,25 @@ export const MobileBottomTabBar: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [demoMode]);
-
-  const cartCount = demoMode ? demoCartCount : apiCartCount;
+  }, []);
 
   const tabs = [
     { to: '/', label: 'Home', icon: Home },
     { to: '/shop', label: 'Shop', icon: Compass },
-    { to: '/cart', label: 'Cart', icon: ShoppingBag, badge: cartCount },
-    { to: '/wallet', label: 'Wallet', icon: Wallet },
+    { to: '/cart', label: 'Cart', icon: ShoppingBag, badge: apiCartCount },
     { to: '/account', label: 'Account', icon: User },
   ];
+  return <MobileTabBarView tabs={tabs} />;
+};
+
+interface TabItem {
+  to: string;
+  label: string;
+  icon: React.ElementType;
+  badge?: number;
+}
+
+const MobileTabBarView: React.FC<{ tabs: TabItem[] }> = ({ tabs }) => {
 
   return (
     <nav

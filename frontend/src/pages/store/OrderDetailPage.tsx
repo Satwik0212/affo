@@ -16,7 +16,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
 import { OrderStatus } from '../../types';
-import { businessInfo } from '../../config/business';
+import { getApprovedBusinessInfo, businessInfo } from '../../config/business';
 import {
   ChevronRight,
   Clock,
@@ -618,14 +618,22 @@ export const OrderDetailPage: React.FC = () => {
               If you need to change your morning delivery instructions or report an item issue, reach out to customer care.
             </p>
             <div className="pt-2 space-y-1.5">
-              <div className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5 text-forest" />
-                <span>{businessInfo.supportPhone}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-forest" />
-                <span>{businessInfo.supportEmail}</span>
-              </div>
+              {(demoMode ? businessInfo : getApprovedBusinessInfo()) ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <Phone className="w-3.5 h-3.5 text-forest" />
+                    <span>{(demoMode ? businessInfo : getApprovedBusinessInfo())!.supportPhone}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-3.5 h-3.5 text-forest" />
+                    <span>{(demoMode ? businessInfo : getApprovedBusinessInfo())!.supportEmail}</span>
+                  </div>
+                </>
+              ) : (
+                <p className="text-[11px] text-muted">
+                  Customer support contact details will be displayed once configured.
+                </p>
+              )}
             </div>
           </div>
 

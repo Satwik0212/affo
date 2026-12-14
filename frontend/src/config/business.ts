@@ -58,3 +58,18 @@ export const businessInfo: BusinessInfo = {
   },
 };
 
+/** Returns true only once all placeholder/demo business & legal fields are replaced with owner-approved values. */
+export function isBusinessInfoApproved(): boolean {
+  return (
+    !businessInfo.fssaiNumber.toLowerCase().includes('demo') &&
+    !businessInfo.supportEmail.toLowerCase().endsWith('.demo') &&
+    !businessInfo.supportPhone.toLowerCase().includes('demo') &&
+    !businessInfo.registeredAddress.toLowerCase().includes('demo')
+  );
+}
+
+/** Returns businessInfo only when approved, preventing placeholder FSSAI or .demo contacts from rendering in live API mode. */
+export function getApprovedBusinessInfo(): BusinessInfo | null {
+  return isBusinessInfoApproved() ? businessInfo : null;
+}
+

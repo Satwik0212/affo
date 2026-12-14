@@ -47,3 +47,8 @@ export const brandClaims: BrandClaim[] = [
   },
 ];
 
+/** Returns only owner-approved brand claims so unverified placeholder copy never renders in production. */
+export function getApprovedBrandClaims(): BrandClaim[] {
+  return brandClaims.filter((claim) => claim.approved);
+}
+

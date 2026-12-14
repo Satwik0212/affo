@@ -430,15 +430,17 @@ export const StoreHeader: React.FC = () => {
                 <ChevronDown className="w-3 h-3 text-muted" />
               </button>
 
-              {/* Wallet Link */}
-              <Link
-                to="/wallet"
-                className="p-2 text-ink hover:text-forest rounded-[10px] hover:bg-cream transition-colors"
-                title="Annapurna Wallet"
-                aria-label="Wallet"
-              >
-                <Wallet className="w-5 h-5 stroke-[1.5]" />
-              </Link>
+              {/* Wallet Link (demo mode only) */}
+              {demoMode && (
+                <Link
+                  to="/wallet"
+                  className="p-2 text-ink hover:text-forest rounded-[10px] hover:bg-cream transition-colors"
+                  title="Annapurna Wallet"
+                  aria-label="Wallet"
+                >
+                  <Wallet className="w-5 h-5 stroke-[1.5]" />
+                </Link>
+              )}
 
               {/* Customer Website Notifications (F31, API mode) */}
               {!demoMode && (
@@ -611,22 +613,24 @@ export const StoreHeader: React.FC = () => {
                     >
                       Orders &amp; Tracking
                     </Link>
-                    <Link
-                      to="/wallet"
-                      onClick={() => setIsAccountOpen(false)}
-                      className="block px-3 py-2 rounded-[8px] hover:bg-cream text-ink"
-                    >
-                      {demoMode
-                        ? `Wallet (${formatCurrency(demoCustomer.walletBalance)})`
-                        : 'Wallet'}
-                    </Link>
-                    <Link
-                      to="/referrals"
-                      onClick={() => setIsAccountOpen(false)}
-                      className="block px-3 py-2 rounded-[8px] hover:bg-cream text-ink"
-                    >
-                      Refer &amp; Earn
-                    </Link>
+                    {demoMode && (
+                      <>
+                        <Link
+                          to="/wallet"
+                          onClick={() => setIsAccountOpen(false)}
+                          className="block px-3 py-2 rounded-[8px] hover:bg-cream text-ink"
+                        >
+                          {`Wallet (${formatCurrency(demoCustomer.walletBalance)})`}
+                        </Link>
+                        <Link
+                          to="/referrals"
+                          onClick={() => setIsAccountOpen(false)}
+                          className="block px-3 py-2 rounded-[8px] hover:bg-cream text-ink"
+                        >
+                          Refer &amp; Earn
+                        </Link>
+                      </>
+                    )}
                     <Link
                       to="/profile"
                       onClick={() => setIsAccountOpen(false)}

@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { isDemoMode } from '../../lib/api/config';
-import { businessInfo } from '../../config/business';
+import { getApprovedBusinessInfo, businessInfo } from '../../config/business';
 import { Lock, Mail, Phone, MapPin } from 'lucide-react';
 
 export const StoreFooter: React.FC = () => {
   const demoMode = isDemoMode();
+  const approvedBusiness = demoMode ? businessInfo : getApprovedBusinessInfo();
   return (
     <footer className="bg-forest-deep text-white mt-auto border-t border-forest/40">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-16 lg:py-20">
@@ -78,24 +79,30 @@ export const StoreFooter: React.FC = () => {
                   Track Existing Order
                 </Link>
               </li>
-              <li>
-                <Link to="/wallet" className="hover:text-white transition-colors">
-                  Annapurna Wallet
-                </Link>
-              </li>
-              <li>
-                <Link to="/referrals" className="hover:text-white transition-colors">
-                  Refer Friends &amp; Earn
-                </Link>
-              </li>
+              {demoMode && (
+                <>
+                  <li>
+                    <Link to="/wallet" className="hover:text-white transition-colors">
+                      Annapurna Wallet
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/referrals" className="hover:text-white transition-colors">
+                      Refer Friends &amp; Earn
+                    </Link>
+                  </li>
+                </>
+              )}
               <li>
                 <Link to="/profile" className="hover:text-white transition-colors">
                   Delivery Addresses
                 </Link>
               </li>
-              <li>
-                <span className="text-white/40">Delivery Timings: 6:00 AM – 9:00 AM</span>
-              </li>
+              {demoMode && (
+                <li>
+                  <span className="text-white/40">Delivery Timings: 6:00 AM – 9:00 AM</span>
+                </li>
+              )}
             </ul>
           </div>
 
@@ -104,23 +111,29 @@ export const StoreFooter: React.FC = () => {
             <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
               Contact &amp; Hubs
             </h4>
-            <div className="space-y-2.5 text-xs text-white/70">
-              <div className="flex items-start gap-2">
-                <MapPin className="w-3.5 h-3.5 text-lime/80 shrink-0 mt-0.5" />
-                <span>Cold hubs in South Delhi, Gurugram Cyber-City &amp; Noida.</span>
+            {approvedBusiness ? (
+              <div className="space-y-2.5 text-xs text-white/70">
+                <div className="flex items-start gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-lime/80 shrink-0 mt-0.5" />
+                  <span>{approvedBusiness.registeredAddress}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Mail className="w-3.5 h-3.5 text-lime/80 shrink-0" />
+                  <span className="text-white/60">{approvedBusiness.supportEmail}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Phone className="w-3.5 h-3.5 text-lime/80 shrink-0" />
+                  <span className="text-white/60">{approvedBusiness.supportPhone}</span>
+                </div>
+                <div className="pt-1 text-[11px] text-white/40 font-mono">
+                  FSSAI Lic. {approvedBusiness.fssaiNumber.split(' ')[0]}
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-lime/80 shrink-0" />
-                <span className="text-white/60">{businessInfo.supportEmail}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5 text-lime/80 shrink-0" />
-                <span className="text-white/60">{businessInfo.supportPhone}</span>
-              </div>
-              <div className="pt-1 text-[11px] text-white/40 font-mono">
-                FSSAI Lic. {businessInfo.fssaiNumber.split(' ')[0]}
-              </div>
-            </div>
+            ) : (
+              <p className="text-xs text-white/60 leading-relaxed">
+                Support contact details and registered business credentials will appear once finalized.
+              </p>
+            )}
           </div>
         </div>
 

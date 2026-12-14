@@ -113,18 +113,22 @@ export const AccountPage: React.FC = () => {
       icon: ShoppingBag,
       to: '/orders',
     },
-    {
-      title: 'Annapurna Wallet',
-      subtitle: demoMode ? `Balance: ${formatCurrency(currentCustomer.walletBalance)}` : 'View wallet & ledger',
-      icon: Wallet,
-      to: '/wallet',
-    },
-    {
-      title: 'Refer & Earn',
-      subtitle: demoMode ? `Code: ${currentCustomer.referralCode}` : 'View referral program',
-      icon: Gift,
-      to: '/referrals',
-    },
+    ...(demoMode
+      ? [
+          {
+            title: 'Annapurna Wallet',
+            subtitle: `Balance: ${formatCurrency(currentCustomer.walletBalance)}`,
+            icon: Wallet,
+            to: '/wallet',
+          },
+          {
+            title: 'Refer & Earn',
+            subtitle: `Code: ${currentCustomer.referralCode}`,
+            icon: Gift,
+            to: '/referrals',
+          },
+        ]
+      : []),
     {
       title: 'Profile & Addresses',
       subtitle: demoMode
@@ -140,7 +144,9 @@ export const AccountPage: React.FC = () => {
       <div>
         <h1 className="font-heading text-3xl font-medium text-ink">My Account</h1>
         <p className="text-xs text-muted mt-1">
-          Personal details, orders, and wallet balance
+          {demoMode
+            ? 'Personal details, orders, and wallet balance'
+            : 'Personal details, orders, and saved addresses'}
         </p>
       </div>
 

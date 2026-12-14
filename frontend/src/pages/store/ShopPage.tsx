@@ -585,7 +585,7 @@ export const ShopPage: React.FC = () => {
 
             return (
               <React.Fragment key={p.id}>
-                {showPromo && (
+                {demoMode && showPromo && (
                   <div className="col-span-2 sm:col-span-2 md:col-span-3 xl:col-span-4 rounded-2xl bg-gradient-to-r from-mint/70 via-cream to-mint/40 border border-line p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 my-2">
                     <div className="space-y-1 text-left">
                       <div className="flex items-center gap-2">

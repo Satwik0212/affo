@@ -221,11 +221,13 @@ export const HomePage: React.FC = () => {
       </div>
 
       {/* ============================================================ */}
-      {/* 4. FRESH HARVEST BELT (Dish Orbit Carousel)                  */}
+      {/* 4. FRESH HARVEST BELT (Dish Orbit Carousel, demo mode only)  */}
       {/* ============================================================ */}
-      <motion.div {...sectionReveal} className="!mt-4 sm:!mt-6">
-        <HarvestBeltSection apiProducts={catalogueProducts} />
-      </motion.div>
+      {demoMode && (
+        <motion.div {...sectionReveal} className="!mt-4 sm:!mt-6">
+          <HarvestBeltSection apiProducts={catalogueProducts} />
+        </motion.div>
+      )}
 
       {/* ============================================================ */}
       {/* 4. FEATURED PRODUCTS (Clean 4-column grid with tabs, no carousel) */}
@@ -304,11 +306,13 @@ export const HomePage: React.FC = () => {
       </motion.section>
 
       {/* ============================================================ */}
-      {/* 5. FARM KITCHEN: SEASONAL RECIPES CONVEYOR BELT (+5% SCALE)  */}
+      {/* 5. FARM KITCHEN: SEASONAL RECIPES CONVEYOR BELT (demo only)  */}
       {/* ============================================================ */}
-      <motion.div {...sectionReveal}>
-        <SeasonalRecipesSection apiProducts={catalogueProducts} />
-      </motion.div>
+      {demoMode && (
+        <motion.div {...sectionReveal}>
+          <SeasonalRecipesSection apiProducts={catalogueProducts} />
+        </motion.div>
+      )}
 
       {/* ============================================================ */}
       {/* 6. FULL-BLEED PROMO BAND (21:9 ratio photo banner)           */}
@@ -420,68 +424,70 @@ export const HomePage: React.FC = () => {
       </motion.section>
 
       {/* ============================================================ */}
-      {/* 8. TWO-UP FEATURE CARDS: Wallet & Referrals                   */}
+      {/* 8. TWO-UP FEATURE CARDS: Wallet & Referrals (demo mode only) */}
       {/* ============================================================ */}
-      <motion.section
-        {...sectionReveal}
-        className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Card 1: Wallet */}
-          <div className="bg-white rounded-card border border-line p-6 sm:p-8 flex flex-col justify-between">
-            <div className="space-y-3">
-              <div className="w-10 h-10 rounded-[10px] bg-cream flex items-center justify-center text-forest border border-line">
-                <Wallet className="w-5 h-5 stroke-[1.5]" />
+      {demoMode && (
+        <motion.section
+          {...sectionReveal}
+          className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Card 1: Wallet */}
+            <div className="bg-white rounded-card border border-line p-6 sm:p-8 flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="w-10 h-10 rounded-[10px] bg-cream flex items-center justify-center text-forest border border-line">
+                  <Wallet className="w-5 h-5 stroke-[1.5]" />
+                </div>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-forest">
+                  Convenient checkout
+                </span>
+                <h3 className="font-heading text-xl font-medium text-ink">
+                  Your wallet, ready for checkout.
+                </h3>
+                <p className="text-xs text-muted leading-relaxed">
+                  Store balance for 1-click morning orders. Simple refunds and referral credits credited instantly.
+                </p>
               </div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-forest">
-                Convenient checkout
-              </span>
-              <h3 className="font-heading text-xl font-medium text-ink">
-                Your wallet, ready for checkout.
-              </h3>
-              <p className="text-xs text-muted leading-relaxed">
-                Store balance for 1-click morning orders. Simple refunds and referral credits credited instantly.
-              </p>
+              <div className="pt-6">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/wallet')}
+                >
+                  View wallet balance
+                </Button>
+              </div>
             </div>
-            <div className="pt-6">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate('/wallet')}
-              >
-                View wallet balance
-              </Button>
-            </div>
-          </div>
 
-          {/* Card 2: Refer & Earn */}
-          <div className="bg-white rounded-card border border-line p-6 sm:p-8 flex flex-col justify-between">
-            <div className="space-y-3">
-              <div className="w-10 h-10 rounded-[10px] bg-cream flex items-center justify-center text-forest border border-line">
-                <Gift className="w-5 h-5 stroke-[1.5]" />
+            {/* Card 2: Refer & Earn */}
+            <div className="bg-white rounded-card border border-line p-6 sm:p-8 flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="w-10 h-10 rounded-[10px] bg-cream flex items-center justify-center text-forest border border-line">
+                  <Gift className="w-5 h-5 stroke-[1.5]" />
+                </div>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-forest">
+                  Community programme
+                </span>
+                <h3 className="font-heading text-xl font-medium text-ink">
+                  Share Annapurna. Earn rewards.
+                </h3>
+                <p className="text-xs text-muted leading-relaxed">
+                  Invite neighbors with your personal code. Both receive ₹{pricingConfig.referralRewardAmount} in wallet credits after their first order.
+                </p>
               </div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-forest">
-                Community programme
-              </span>
-              <h3 className="font-heading text-xl font-medium text-ink">
-                Share Annapurna. Earn rewards.
-              </h3>
-              <p className="text-xs text-muted leading-relaxed">
-                Invite neighbors with your personal code. Both receive ₹{pricingConfig.referralRewardAmount} in wallet credits after their first order.
-              </p>
-            </div>
-            <div className="pt-6">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate('/referrals')}
-              >
-                Get referral link
-              </Button>
+              <div className="pt-6">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/referrals')}
+                >
+                  Get referral link
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
-      </motion.section>
+        </motion.section>
+      )}
 
       {/* ============================================================ */}
       {/* 9. TESTIMONIALS: DUAL-ROW MARQUEE (demo mode only)          */}
