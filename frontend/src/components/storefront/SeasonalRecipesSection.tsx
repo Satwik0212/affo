@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ShoppingBag, Sparkles } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import SushiConveyorMenu, { ConveyorDish } from '../ui/sushi-conveyor-menu';
 import { isDemoMode } from '../../lib/api/config';
 import { ApiClientError } from '../../lib/api/client';
@@ -9,7 +9,7 @@ import type { CatalogueProduct } from '../../lib/api/types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { useToast } from '../ui/Toast';
 
-export const SEASONAL_RECIPES: ConveyorDish[] = [
+const SEASONAL_RECIPES: ConveyorDish[] = [
   {
     id: 'recipe-sarson-saag',
     name: 'Slow-simmered Sarson Saag with Farm A2 Ghee',

@@ -12,7 +12,6 @@ import {
   PaymentMethod,
   PaymentStatus,
   Address,
-  LOW_STOCK_THRESHOLD,
   getStockStatus,
 } from '../types';
 import {
@@ -908,6 +907,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAppStore() {
   const context = useContext(AppStoreContext);
   if (!context) {

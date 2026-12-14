@@ -21,7 +21,6 @@ import {
   Trash2,
   Edit2,
   ChevronRight,
-  MapPin,
   Check,
 } from 'lucide-react';
 

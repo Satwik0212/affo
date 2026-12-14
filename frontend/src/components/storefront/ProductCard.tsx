@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Product } from '../../types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { isDemoMode } from '../../lib/api/config';
@@ -11,7 +10,7 @@ import { QuantityStepper } from '../ui/QuantityStepper';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
-import { Eye, Plus, Check, Sparkles, Sun, ShieldCheck } from 'lucide-react';
+import { Eye, Plus, Check, Sun, ShieldCheck } from 'lucide-react';
 import { getProductImageUrl } from '../../lib/images';
 
 export type StorefrontCardProduct = Omit<Product, 'stockQuantity' | 'price'> & {
@@ -125,7 +124,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     }
   };
 
-  const handleCardClick = (e: React.MouseEvent) => {
+  const handleCardClick = () => {
     if (onSelect) {
       onSelect(product);
     }

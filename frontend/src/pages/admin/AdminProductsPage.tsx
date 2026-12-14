@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/AppStoreContext';
 import { adminApi, type AdminProductDetail } from '../../lib/api/admin';
 import { isDemoMode } from '../../lib/api/config';

@@ -25,7 +25,6 @@ import { useToast } from '../../components/ui/Toast';
 import { formatCurrency } from '../../lib/utils';
 import { pricingConfig } from '../../config/pricing';
 import {
-  MapPin,
   Plus,
   CreditCard,
   Wallet,
@@ -39,7 +38,6 @@ import {
   Lock,
   ArrowRight,
   Edit2,
-  Sparkles,
   ShoppingBag,
 } from 'lucide-react';
 

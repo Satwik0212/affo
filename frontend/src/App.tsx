@@ -3,6 +3,8 @@ import { Routes, Route } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { StorefrontLayout } from './components/storefront/StorefrontLayout';
 import { AdminLayout } from './components/admin/AdminLayout';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { ScrollToTop } from './components/common/ScrollToTop';
 import { ToastProvider } from './components/ui/Toast';
 import { AppStoreProvider } from './store/AppStoreContext';
 import Preloader from './components/Preloader';
@@ -64,8 +66,10 @@ export const App: React.FC = () => {
 
       <AppStoreProvider>
         <ToastProvider>
-          <Suspense fallback={<SuspenseLoader />}>
-            <Routes>
+          <ErrorBoundary>
+            <ScrollToTop />
+            <Suspense fallback={<SuspenseLoader />}>
+              <Routes>
               {/* Customer Storefront Routes */}
               <Route path="/" element={<StorefrontLayout />}>
                 <Route index element={<HomePage />} />
@@ -104,9 +108,11 @@ export const App: React.FC = () => {
                 <Route path="analytics" element={<AdminAnalyticsPage />} />
                 <Route path="audit" element={<AdminAuditPage />} />
                 <Route path="delivery" element={<AdminDeliveryPage />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Routes>
-          </Suspense>
+            </Suspense>
+          </ErrorBoundary>
         </ToastProvider>
       </AppStoreProvider>
     </>

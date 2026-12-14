@@ -13,9 +13,6 @@ import {
   Share2,
   ChevronRight,
   UserPlus,
-  Users,
-  Wallet,
-  ArrowRight,
 } from 'lucide-react';
 
 const ApiReferralsUnavailablePage: React.FC = () => {
@@ -43,7 +40,6 @@ const DemoReferralsPage: React.FC = () => {
   );
 
   const completedCount = customerReferrals.filter((r) => r.status === 'Completed').length;
-  const pendingCount = customerReferrals.filter((r) => r.status === 'Pending').length;
   const totalEarned = customerReferrals
     .filter((r) => r.status === 'Completed')
     .reduce((sum, r) => sum + r.rewardAmount, 0);

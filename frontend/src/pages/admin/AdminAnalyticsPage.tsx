@@ -129,7 +129,7 @@ export const AdminAnalyticsPage: React.FC = () => {
       { name: 'Sat', revenue: Math.round(5400 * multiplier), orders: Math.round(14 * (multiplier * 0.7)) },
       { name: 'Sun', revenue: Math.round(totalRevenue * multiplier), orders: Math.round(orders.length * (multiplier * 0.8)) },
     ];
-  }, [dateRange, totalRevenue, orders.length, multiplier]);
+  }, [totalRevenue, orders.length, multiplier]);
 
   // Category sales breakdown
   const categoryChartData = useMemo(() => {

@@ -62,35 +62,35 @@ export type DishOrbitCarouselProps = {
 };
 
 // #region carousel
-export function wrapIndex(i: number, n: number): number {
+function wrapIndex(i: number, n: number): number {
   if (n <= 0) return 0;
   return ((Math.round(i) % n) + n) % n;
 }
 
-export function stepDirection(from: number, to: number, n: number): 1 | -1 {
+function stepDirection(from: number, to: number, n: number): 1 | -1 {
   if (n <= 0) return 1;
   const fwd = (((to - from) % n) + n) % n;
   return fwd <= n - fwd ? 1 : -1;
 }
 
-export function scrollSteps(n: number, loop: boolean): number {
+function scrollSteps(n: number, loop: boolean): number {
   return Math.max(0, loop ? n : n - 1);
 }
 
-export function segmentFor(i: number, current: number, n: number, loop: boolean): number {
+function segmentFor(i: number, current: number, n: number, loop: boolean): number {
   return loop && i === 0 && current > n / 2 ? n : i;
 }
 
-export function stripStart(index: number, n: number, visible: number): number {
+function stripStart(index: number, n: number, visible: number): number {
   if (n <= visible) return 0;
   return Math.max(0, Math.min(index - 1, n - visible));
 }
 
-export function fitSize(chars: number, max: number, width: number, em: number): number {
+function fitSize(chars: number, max: number, width: number, em: number): number {
   return Math.min(max, width / (Math.max(1, chars) * em));
 }
 
-export function arcPath(a0: number, a1: number, cx: number, cy: number, r: number, w: number, steps = 48): string {
+function arcPath(a0: number, a1: number, cx: number, cy: number, r: number, w: number, steps = 48): string {
   const outer: string[] = [];
   const inner: string[] = [];
   for (let i = 0; i <= steps; i++) {
@@ -105,17 +105,17 @@ export function arcPath(a0: number, a1: number, cx: number, cy: number, r: numbe
   return "M" + outer.join("L") + "L" + inner.reverse().join("L") + "Z";
 }
 
-export const ARC_REST = [
+const ARC_REST = [
   [50, 98],
   [46, 124],
   [60, 126],
   [40, 100],
 ];
-export function arcRest(index: number): number[] {
+function arcRest(index: number): number[] {
   return ARC_REST[((index % ARC_REST.length) + ARC_REST.length) % ARC_REST.length];
 }
 
-export const ARC_SWEEP = [38, 146];
+const ARC_SWEEP = [38, 146];
 // #endregion
 
 const ORBIT_X = 299;
@@ -388,12 +388,14 @@ export function DishOrbitCarousel({
     onChangeRef.current?.(next);
   };
 
+  const stepRef = useRef<(d: 1 | -1) => void>(() => {});
+
   // Autoplay rotation when not driven by page scroll
   useEffect(() => {
     if (scrollDriven || !autoplay || n <= 1) return;
     const timer = setInterval(() => {
       if (!isHovered.current) {
-        step(1);
+        stepRef.current(1);
       }
     }, interval);
     return () => clearInterval(timer);
@@ -461,6 +463,7 @@ export function DishOrbitCarousel({
     select(next, dir ?? stepDirection(index, next, n));
   };
   const step = (d: 1 | -1) => go(index + d, d);
+  stepRef.current = step;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowRight") {

@@ -27,7 +27,6 @@ import {
   ChevronDown,
   Menu,
   X,
-  ArrowRight,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';

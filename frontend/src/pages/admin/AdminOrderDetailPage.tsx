@@ -20,7 +20,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   Copy,
-  MapPin,
   ExternalLink,
   Share2,
 } from 'lucide-react';
