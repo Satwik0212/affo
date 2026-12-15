@@ -556,3 +556,106 @@ Santosh must open a dedicated cleanup PR removing or gating all remaining demo/u
 - Add **Vitest acceptance tests** for every feature PR.
 - Rebase each branch from the latest `main` before opening/updating the PR.
 - Run `npm run build` and `npm test` in `frontend/` and report exact changed files and verified API contracts.
+
+---
+
+## Santosh Tasks for Today — Local Docker PostgreSQL and Frontend Acceptance
+
+- **Source-of-Truth `origin/main` SHA**: `2d4626ea2809f03c515add1c5ca7aa46e55819a1`
+
+### Local environment
+
+The backend now connects to the persistent local Docker PostgreSQL environment:
+
+- **Backend PostgreSQL target**: `localhost:5433`
+- **Database**: `annapurna_dev`
+- **Application role**: `annapurna_app`
+- **Docker container**: `annapurna-local-postgres`
+- **Persistent volume**: `annapurna_local_pgdata`
+- **Alembic head**: `0010_order_slot_snapshot`
+
+Santosh must **not** change database ownership, run migrations, drop databases, reset the database, remove Docker volumes, or edit credentials. If the backend is unavailable, report the sanitized error to Nami instead of changing infrastructure.
+
+### Frontend verification tasks
+
+From `frontend/`, run and record:
+
+- `npm run lint`
+- `npm test`
+- `npm run build`
+- `git diff --check`
+
+Then run the application in API mode using the documented local API URL. Confirm that the frontend does **not** silently fall back to demo mode.
+
+### Live user flow acceptance
+
+Using the local Docker-backed API, verify through the actual frontend:
+
+1. Storefront loads successfully.
+2. Categories and products come from the backend.
+3. Customer registration works.
+4. Customer login works.
+5. Guest pages do not call authenticated notification endpoints.
+6. Authenticated customer notifications load correctly.
+7. Address creation works.
+8. PIN serviceability check works.
+9. Inactive or unavailable PIN codes fail closed.
+10. Minimum order and delivery fee shown in checkout match the backend quote.
+11. Delivery slots load using the backend `slots` contract.
+12. `Asia/Kolkata` slot cutoff and unavailable-slot states are displayed correctly.
+13. Checkout sends the selected `slot_id`.
+14. Quote totals are taken from the backend response.
+15. Order creation sends the selected `slot_id`, `quote_id`, and idempotency key.
+16. Unavailable, full, expired, or rejected slots clear from the UI and require a new selection.
+17. Order success displays the persisted slot snapshot.
+18. Order detail displays the persisted slot snapshot.
+19. Receipt download works and is labelled `Order Receipt`.
+20. Receipt text does not claim to be a GST Tax Invoice.
+21. Admin PIN serviceability screens work for authorized admins.
+22. Admin delivery-slot screens work for authorized admins.
+23. Admin dispatch sharing generates the WhatsApp share URL and message.
+24. Dispatch sharing does not automatically send a WhatsApp message.
+25. Cancelled and failed orders do not show an available dispatch action.
+26. Wallet and referral admin pages do not expose demo data in API mode.
+27. Unsupported wallet, referral, review, and contact endpoints are not called in API mode.
+28. Placeholder FSSAI, phone, email, WhatsApp, address, and legal data is not rendered in API mode.
+29. Fake ratings, testimonials, and unapproved brand claims are not presented as real customer proof.
+30. Demo mode remains available only where explicitly intended.
+
+### Error-state acceptance
+
+Verify the UI gives a clear result for:
+
+- `401` unauthenticated
+- `403` forbidden
+- `404` missing resource
+- `409` conflict, unavailable slot, idempotency conflict, or business rule conflict
+- `422` validation error
+- `503` backend/database unavailable
+
+Do not hide these errors silently and do not replace them with fabricated success data.
+
+### Test data rules
+
+- Use only developer or test data. Do not use real customer information, real payment credentials, production secrets, or real contact details.
+- Do not commit `.env` files, screenshots containing secrets, database dumps, generated credentials, or local test data.
+- If temporary customer records are created for UI verification, record the identifiers privately and remove only those temporary records through the supported application or development cleanup procedure. Do not reset the whole database.
+
+### Handoff report
+
+Append a dated completion record containing:
+
+- current `main` SHA;
+- frontend branch and commit SHA;
+- frontend lint result;
+- frontend test count;
+- frontend build result;
+- live flows passed;
+- live flows failed;
+- exact API or UI contract mismatch, if any;
+- screenshots only when they contain no secrets or personal data;
+- whether the issue belongs to Santosh, Satwik/Luffy/Zoro, Nami, or an owner decision.
+
+Mark each task as `PASS`, `FAIL`, or `BLOCKED`.
+
+Do not mark the project production-ready from frontend testing alone. The final release still requires hosted deployment, HTTPS, managed PostgreSQL, production secrets, off-host backups, and hosted smoke tests.
