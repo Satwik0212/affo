@@ -324,7 +324,7 @@ def update_admin_product(
 
     db.commit()
 
-    refreshed = db.scalar(stmt)
+    refreshed = db.scalar(stmt.execution_options(populate_existing=True))
     assert refreshed is not None
     variant_ids = [v.id for v in refreshed.variants if v.is_active]
     availability: dict[uuid.UUID, bool] = {}

@@ -332,3 +332,38 @@ def test_admin_crud_audit_events_and_public_serviceability_lifecycle(
         ]
         assert all(e.actor_user_id == admin_id for e in events)
         assert all(e.entity_id == pincode_id for e in events)
+
+
+def test_serviceability_admin_search_escapes_like_wildcards(
+    pg_engine: Engine,
+    clean_f12_db: None,
+) -> None:
+    _seed_user(
+        pg_engine,
+        name="Admin Wildcard",
+        phone="+919888877771",
+        email="admin_wildcard@example.com",
+        role="admin",
+    )
+    with _login_client(pg_engine, identifier="+919888877771") as admin:
+        create_resp = admin.post(
+            "/api/v1/admin/serviceability/pincodes",
+            json={
+                "pincode": "560099",
+                "city": "Bengaluru",
+                "state": "Karnataka",
+                "is_active": True,
+                "min_order_minor": 0,
+                "delivery_fee_minor": 0,
+            },
+            headers=CSRF_HEADERS,
+        )
+        assert create_resp.status_code == 201, create_resp.text
+
+        pct = admin.get("/api/v1/admin/serviceability/pincodes", params={"query": "%"})
+        assert pct.status_code == 200
+        assert pct.json()["items"] == []
+
+        underscore = admin.get("/api/v1/admin/serviceability/pincodes", params={"query": "_"})
+        assert underscore.status_code == 200
+        assert underscore.json()["items"] == []

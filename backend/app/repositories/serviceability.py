@@ -43,12 +43,13 @@ def list_pincodes(
     if is_active is not None:
         filters.append(ServiceablePincode.is_active.is_(is_active))
     if query is not None and query.strip():
-        pattern = f"%{query.strip()}%"
+        escaped_q = query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped_q}%"
         filters.append(
             or_(
-                ServiceablePincode.pincode.ilike(pattern),
-                ServiceablePincode.city.ilike(pattern),
-                ServiceablePincode.state.ilike(pattern),
+                ServiceablePincode.pincode.ilike(pattern, escape="\\"),
+                ServiceablePincode.city.ilike(pattern, escape="\\"),
+                ServiceablePincode.state.ilike(pattern, escape="\\"),
             )
         )
 

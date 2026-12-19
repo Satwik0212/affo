@@ -35,6 +35,7 @@ def get_cart_with_items(
     )
     if for_update:
         stmt = stmt.with_for_update()
+    stmt = stmt.execution_options(populate_existing=True)
     return session.scalar(stmt)
 
 

@@ -100,11 +100,12 @@ def list_products(
     )
 
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
+        escaped_q = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped_q}%"
         stmt = stmt.where(
             or_(
-                Product.name.ilike(pattern),
-                Product.description.ilike(pattern),
+                Product.name.ilike(pattern, escape="\\"),
+                Product.description.ilike(pattern, escape="\\"),
             )
         )
 

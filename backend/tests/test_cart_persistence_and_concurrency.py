@@ -282,3 +282,52 @@ def test_concurrent_cart_creation_and_upsert_is_race_safe(
         assert len(carts) == 1
         items = session.scalars(select(CartItem).where(CartItem.cart_id == carts[0].id)).all()
         assert len(items) == 6
+
+
+def test_put_cart_item_returns_fresh_items_with_expire_on_commit_false(
+    pg_engine: Engine,
+    clean_cart_db: None,
+) -> None:
+    """Regression test matching production sessionmaker(expire_on_commit=False)."""
+    with Session(pg_engine) as session:
+        user = User(
+            name="Fresh Cart User",
+            phone="9800033333",
+            email="cart_fresh@example.com",
+            password_hash=hash_password("strongpassword123"),
+            role="customer",
+            status="active",
+        )
+        cat = Category(name="Fruits", slug="fruits-fresh", is_active=True)
+        session.add_all([user, cat])
+        session.flush()
+        prod = Product(category_id=cat.id, name="Mango", slug="mango-fresh", status="active")
+        session.add(prod)
+        session.flush()
+        variant = ProductVariant(
+            product_id=prod.id,
+            sku="SKU-MAN-1",
+            label="1 kg",
+            unit="1 kg",
+            price_minor=12000,
+            currency="INR",
+            is_active=True,
+        )
+        session.add(variant)
+        session.flush()
+        session.add(InventoryBalance(variant_id=variant.id, on_hand=10, reserved=0))
+        session.commit()
+        user_id = user.id
+        variant_id = str(variant.id)
+
+    with Session(pg_engine, expire_on_commit=False) as session:
+        u = session.get(User, user_id)
+        assert u is not None
+        first = cart_service.upsert_cart_item(session, u, variant_id, 1)
+        assert len(first.items) == 1
+        assert first.items[0].variant_id == variant_id
+        assert first.items[0].quantity == 1
+
+        updated = cart_service.upsert_cart_item(session, u, variant_id, 3)
+        assert len(updated.items) == 1
+        assert updated.items[0].quantity == 3
