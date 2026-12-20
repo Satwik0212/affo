@@ -659,3 +659,130 @@ Append a dated completion record containing:
 Mark each task as `PASS`, `FAIL`, or `BLOCKED`.
 
 Do not mark the project production-ready from frontend testing alone. The final release still requires hosted deployment, HTTPS, managed PostgreSQL, production secrets, off-host backups, and hosted smoke tests.
+
+---
+
+## Frontend Acceptance Run Report — 2026-12-15
+
+- **Date & Time:** `2026-12-15 16:12 IST`
+- **`main` Commit SHA:** `d3498b420da6cbda174459f797225891baf99f44` (synced via `git pull --ff-only origin main`)
+- **Active Branch / Commit:** `main` @ `d3498b420da6cbda174459f797225891baf99f44` *(no new feature branch or PR created per acceptance rules)*
+- **Alembic Head Configured in Repo:** `0010_order_slot_snapshot`
+- **Production Readiness Note:** **NOT READY FOR PRODUCTION.** This local run does not establish production readiness; hosted deployment, HTTPS/TLS, managed PostgreSQL, production secrets, off-host backups, and hosted smoke tests remain required.
+
+### 1. Frontend & Environment Verification Results
+
+| Check | Command | Result | Details |
+|---|---|---|---|
+| **Frontend Lint** | `npm run lint` (`frontend/`) | **PASS** *(warnings)* | `exit 0` — `0` errors, `50` warnings (`@typescript-eslint/no-unused-vars`, `react-refresh/only-export-components`) |
+| **Frontend Tests** | `npm test` (`frontend/`) | **PASS** | `exit 0` — **`28` test files passed (`28/28`), `71` tests passed (`71/71`)** (`vitest run`, `29.68s`, mocked request boundary) |
+| **Frontend Build (default env)** | `npm run build` (`frontend/`) | **PASS** | `exit 0` — `tsc && vite build` succeeded in `12.00s` (with `frontend/.env` absent, `DATA_MODE` defaulted to `'demo'`) |
+| **Frontend Build (`VITE_DATA_MODE=api`)** | `$env:VITE_DATA_MODE='api'; $env:VITE_API_BASE_URL='http://localhost:8000/api/v1'; npm run build` | **PASS** | `exit 0` — `tsc && vite build` succeeded in `8.13s`; verified API mode strips demo HomePage/Wallet/Referral chunks (`HomePage` `151.12 kB` vs `222.09 kB`) |
+| **Git Diff Whitespace** | `git diff --check` | **PASS** | `exit 0` |
+| **Local DB Health** | `python infra/scripts/local_db.py db-health` | **BLOCKED (`exit 1`)** | Sanitized error: `Release smoke check failed: DATABASE_URL is not configured. Set DATABASE_URL in the environment or .env.` |
+| **Backend DB Smoke Check** | `python -m scripts.release_smoke_check --check-db` (`backend/`) | **BLOCKED (`exit 1`)** | Sanitized error: `Release smoke check failed: DATABASE_URL is not configured. Set DATABASE_URL in the environment or .env.` |
+
+- **API Mode vs Demo Fallback Verification (`PASS` with Frontend Config Caveat):**
+  - When `VITE_DATA_MODE=api` is explicitly supplied, `frontend/src/lib/api/config.ts` enters API mode (`isDemoMode() === false`) cleanly without demo leakage.
+  - However, `frontend/.env` does not exist on this workstation, and `frontend/src/lib/api/config.ts:12` (`rawMode === 'api' ? 'api' : 'demo'`) silently defaults to `'demo'` when `VITE_DATA_MODE` is unset (`''`).
+
+### 2. Environment Blocker Root Cause (Stopped Without Editing Infra / `.env` / Backend)
+
+1. `com.docker.service` on Windows is **Stopped**, and Docker Desktop named pipe `npipe:////./pipe/dockerDesktopLinuxEngine` does not exist (`docker ps -a` fails to connect).
+2. No PostgreSQL service is listening on `localhost:5433` (nor `8000` for FastAPI, nor `5173` for Vite).
+3. Local `.env` files (`backend/.env`, `infra/.env`, `frontend/.env`) are absent (`False`) and `DATABASE_URL` is unset in shell environment.
+4. Per run rules, Docker configuration, `.env` files, database ownership, and backend code were **not modified**.
+
+### 3. Live User Flow Acceptance (`1`–`49` vs Local Docker-Backed API)
+
+Because the local Docker PostgreSQL (`annapurna-local-postgres` on `localhost:5433` / `annapurna_dev`) and FastAPI API server are unavailable under the current read-only rules, **all `49` live end-to-end API flows are marked `BLOCKED`** *(isolated Vitest unit tests exist in `frontend/`, not counted as live API runs)*:
+
+| Flow # | Acceptance Item | Status | Endpoint / Details & Blocker | Issue Classification |
+|---:|---|---|---|---|
+| 1 | Storefront loads | **BLOCKED** | FastAPI offline / Docker PG stopped on `localhost:5433` | Environment / Infrastructure |
+| 2 | Categories loaded from backend | **BLOCKED** | `GET /api/v1/categories` unavailable (BE/PG down) | Environment / Infrastructure |
+| 3 | Products loaded from backend | **BLOCKED** | `GET /api/v1/products` unavailable (BE/PG down) | Environment / Infrastructure |
+| 4 | Product search and category navigation work | **BLOCKED** | `GET /api/v1/products?q=&category_id=` unavailable | Environment / Infrastructure |
+| 5 | No fabricated product data in API mode | **BLOCKED** | Runtime API verification blocked (BE/PG down; Vitest passes) | Environment / Infrastructure |
+| 6 | No fake testimonials or ratings as verified proof | **BLOCKED** | Runtime API verification blocked (BE/PG down; `StorefrontCleanup.test.tsx` passes) | Environment / Infrastructure |
+| 7 | Placeholder business/phone/email/WhatsApp/FSSAI/address/legal not rendered in API mode | **BLOCKED** | Runtime verification blocked (BE/PG down; `getApprovedBusinessInfo()` gated in unit tests; owner copy still pending) | Environment / Owner Decision |
+| 8 | Customer registration works | **BLOCKED** | `POST /api/v1/auth/register` unavailable (BE/PG down) | Environment / Infrastructure |
+| 9 | Customer login works | **BLOCKED** | `POST /api/v1/auth/login` unavailable (BE/PG down) | Environment / Infrastructure |
+| 10 | Guest pages do not make authenticated notification requests | **BLOCKED** | Runtime verification blocked (`CustomerNotifications.test.tsx` covers unit boundary) | Environment / Infrastructure |
+| 11 | Authenticated customer notifications load | **BLOCKED** | `GET /api/v1/me/notifications` unavailable (BE/PG down) | Environment / Infrastructure |
+| 12 | Notification pagination works | **BLOCKED** | `GET /api/v1/me/notifications?cursor=...` unavailable | Environment / Infrastructure |
+| 13 | Mark-one-read works | **BLOCKED** | `POST /api/v1/me/notifications/{id}/read` unavailable | Environment / Infrastructure |
+| 14 | Mark-all-read works | **BLOCKED** | `POST /api/v1/me/notifications/read-all` unavailable | Environment / Infrastructure |
+| 15 | Logout revokes customer session | **BLOCKED** | `POST /api/v1/auth/logout` unavailable (BE/PG down) | Environment / Infrastructure |
+| 16 | Address creation works | **BLOCKED** | `POST /api/v1/addresses` unavailable (BE/PG down) | Environment / Infrastructure |
+| 17 | Address editing works | **BLOCKED** | `PATCH /api/v1/addresses/{id}` unavailable (BE/PG down) | Environment / Infrastructure |
+| 18 | Address deletion works | **BLOCKED** | `DELETE /api/v1/addresses/{id}` unavailable (BE/PG down) | Environment / Infrastructure |
+| 19 | Default-address behavior reflected correctly | **BLOCKED** | `/api/v1/addresses` unavailable (BE/PG down) | Environment / Infrastructure |
+| 20 | PIN serviceability lookup works | **BLOCKED** | `POST /api/v1/serviceability/check` unavailable (BE/PG down) | Environment / Infrastructure |
+| 21 | Unavailable or unconfigured PIN fails closed | **BLOCKED** | `POST /api/v1/serviceability/check` unavailable (BE/PG down) | Environment / Infrastructure |
+| 22 | Minimum-order rules in checkout match backend | **BLOCKED** | `POST /api/v1/checkout/quote` unavailable (BE/PG down) | Environment / Infrastructure |
+| 23 | Delivery fee in checkout matches backend quote | **BLOCKED** | `POST /api/v1/checkout/quote` unavailable (BE/PG down) | Environment / Infrastructure |
+| 24 | Delivery slots load from backend `slots` response | **BLOCKED** | `GET /api/v1/delivery/slots` unavailable (BE/PG down) | Environment / Infrastructure |
+| 25 | Slot timezone & times display as `Asia/Kolkata` | **BLOCKED** | `GET /api/v1/delivery/slots` unavailable (BE/PG down) | Environment / Infrastructure |
+| 26 | Expired or unavailable slots not selectable | **BLOCKED** | `GET /api/v1/delivery/slots` unavailable (BE/PG down) | Environment / Infrastructure |
+| 27 | Selected `slot_id` sent in quote request | **BLOCKED** | `POST /api/v1/checkout/quote` unavailable (BE/PG down) | Environment / Infrastructure |
+| 28 | Same selected `slot_id` sent in order request | **BLOCKED** | `POST /api/v1/orders` unavailable (BE/PG down) | Environment / Infrastructure |
+| 29 | Quote totals come only from server response | **BLOCKED** | `POST /api/v1/checkout/quote` unavailable (BE/PG down) | Environment / Infrastructure |
+| 30 | Order creation uses server-authoritative quote | **BLOCKED** | `POST /api/v1/orders` unavailable (BE/PG down) | Environment / Infrastructure |
+| 31 | Slot snapshot appears on order success | **BLOCKED** | `GET /api/v1/orders/{id}` unavailable (BE/PG down) | Environment / Infrastructure |
+| 32 | Slot snapshot appears on order detail | **BLOCKED** | `GET /api/v1/orders/{id}` unavailable (BE/PG down) | Environment / Infrastructure |
+| 33 | Full, rejected, or expired slots cleared and refreshed | **BLOCKED** | `POST /api/v1/checkout/quote` & `/orders` unavailable (BE/PG down) | Environment / Infrastructure |
+| 34 | Idempotency retry does not create duplicate orders | **BLOCKED** | `POST /api/v1/orders` (`Idempotency-Key`) unavailable (BE/PG down) | Environment / Infrastructure |
+| 35 | Receipt download works | **BLOCKED** | `GET /api/v1/orders/{id}/invoice` unavailable (BE/PG down) | Environment / Infrastructure |
+| 36 | Receipt is labelled `Order Receipt` | **BLOCKED** | `GET /api/v1/orders/{id}/invoice` unavailable (BE/PG down) | Environment / Infrastructure |
+| 37 | Receipt does not claim to be a GST Tax Invoice | **BLOCKED** | `GET /api/v1/orders/{id}/invoice` unavailable (BE/PG down) | Environment / Infrastructure |
+| 38 | Admin login and authorization work | **BLOCKED** | `POST /api/v1/auth/login` & `GET /api/v1/me` unavailable | Environment / Infrastructure |
+| 39 | Admin PIN serviceability management works | **BLOCKED** | `/api/v1/admin/serviceability/pincodes*` unavailable | Environment / Infrastructure |
+| 40 | Admin delivery-slot management works | **BLOCKED** | `/api/v1/admin/delivery/slots*` unavailable | Environment / Infrastructure |
+| 41 | Admin inventory pages do not show fake API-mode data | **BLOCKED** | `/api/v1/admin/inventory*` unavailable (BE/PG down) | Environment / Infrastructure |
+| 42 | Admin customer management works | **BLOCKED** | `/api/v1/admin/customers*` unavailable (BE/PG down) | Environment / Infrastructure |
+| 43 | Admin audit events load | **BLOCKED** | `GET /api/v1/admin/audit-events` unavailable (BE/PG down) | Environment / Infrastructure |
+| 44 | Admin notifications load | **BLOCKED** | `GET /api/v1/admin/notifications` unavailable (BE/PG down) | Environment / Infrastructure |
+| 45 | WhatsApp dispatch sharing generates backend message and share URL | **BLOCKED** | `POST /api/v1/admin/delivery/orders/{id}/dispatch-message` unavailable | Environment / Infrastructure |
+| 46 | WhatsApp dispatch does not automatically send a message | **BLOCKED** | Runtime verification blocked (BE/PG down) | Environment / Infrastructure |
+| 47 | Cancelled or failed orders do not show available dispatch action | **BLOCKED** | Runtime verification blocked (BE/PG down) | Environment / Infrastructure |
+| 48 | Admin wallet & referral pages do not expose demo data in API mode | **BLOCKED** | Runtime verification blocked (BE/PG down; gated in `AdminWalletPage`/`AdminReferralsPage`) | Environment / Infrastructure |
+| 49 | Unsupported wallet, referral, review, contact endpoints not called in API mode | **BLOCKED** | Runtime verification blocked (`StorefrontCleanup.test.tsx` verifies static calls blocked) | Environment / Infrastructure |
+
+### 4. Error-State Checks (`401`, `403`, `404`, `409`, `422`, `503`)
+
+| HTTP Status | Intended Scenario / Endpoint | Status | Exact Observation / Blocker | Issue Classification |
+|---|---|---|---|---|
+| **401** | Unauthenticated access on `/orders`, `/checkout`, `/admin/*`, `/me` | **BLOCKED** | Live API unreachable (Docker Desktop stopped; `backend/.env` missing) | Environment / Infrastructure |
+| **403** | Customer session calling `/api/v1/admin/*` routes | **BLOCKED** | Live API unreachable | Environment / Infrastructure |
+| **404** | Missing product, order, receipt, PIN, or slot UUID | **BLOCKED** | Live API unreachable | Environment / Infrastructure |
+| **409** | Duplicate PIN, full/unavailable slot, idempotency conflict, COD capture conflict | **BLOCKED** | Live API unreachable | Environment / Infrastructure |
+| **422** | Invalid PIN, invalid address, invalid slot cutoff, unaccepted coupon/wallet fields | **BLOCKED** | Live API unreachable | Environment / Infrastructure |
+| **503** | Backend/database unavailable (`/api/v1/health/ready` or checkout/orders) | **BLOCKED** | FastAPI server not running; additionally note `backend/app/dependencies/health.py` injects `Depends(get_db)` before `require_database_readiness()`, so an unset `DATABASE_URL` raises `RuntimeError` inside `db/session.py:get_engine()` before the `503` handler in `require_database_readiness()` executes *(recorded per no-backend-edit rule)* | Environment + Backend (`health.py` dependency ordering) |
+
+### 5. Additional Observations & Issue Ownership
+
+- **Environment (`Blocking Today's Live Run` — Ops / Local Setup):** Docker Desktop service (`com.docker.service`) must be started (`annapurna-local-postgres` on port `5433`), and local `infra/.env`, `backend/.env`, `frontend/.env` (`VITE_DATA_MODE=api`) must be configured on the machine before live end-to-end UI acceptance can execute.
+- **Frontend (`P1` Config Caveat — Santosh):** `frontend/src/lib/api/config.ts:12` silently defaults to `'demo'` whenever `VITE_DATA_MODE` is unset instead of defaulting production/unconfigured builds safely or failing visibly.
+- **Backend (`503` Health Observation — Satwik):** `backend/app/dependencies/health.py` calls `Depends(get_db)` first; missing `DATABASE_URL` raises outside the `try ... except RuntimeError` block (`500` instead of `503`), whereas a failed `SELECT 1` on a configured URL triggers `503`.
+- **Owner Decision (`F32` / `F01`):** Real contact details, FSSAI license, legal address, and brand claims approval remain open before production launch.
+- **Test Data & Cleanup:** Zero temporary customer, address, or order records were created (`0` DB writes; local database untouched).
+
+---
+
+## Follow-Up Verification & Frontend Polish Update — 2026-12-20
+
+- **Date & Base Commit:** `2026-12-20 IST` on `origin/main` @ `d3498b420da6cbda174459f797225891baf99f44` (Alembic head `0010_order_slot_snapshot`).
+- **Local Live API & PostgreSQL Note:** Native local PostgreSQL 17 (`annapurna_dev` / `annapurna_test`, port `2007`) was configured locally (gitignored `.env` files only; zero secrets committed) and used for live verification of `69/69` OpenAPI endpoints. Four backend bugs uncovered during that sweep were fixed separately in PR `#95` (`fix/live-api-cart-media-ilike-csrf`).
+- **Frontend-Only Branches Created (zero backend/migration/infra edits, zero fake/demo data):**
+  1. `fix/storefront-footer-logo-and-owner-link` — removed `Owner Portal` / `Owner Demo` link from `StoreFooter.tsx` and rendered `logo-full.png` cleanly inside a white rounded badge.
+  2. `feat/password-visibility-toggle` — added accessible Show/Hide password eye toggle (`Eye`/`EyeOff`, `aria-label`, `aria-pressed`) in `Input.tsx` with unit tests in `accessibility.test.tsx` and updated selectors in `AdminAuth.test.tsx`.
+  3. `feat/admin-ui-polish` — added shared presentational primitives (`AdminPageUI.tsx`), white sidebar header logo (`AdminSidebar.tsx`), topbar breadcrumbs (`AdminTopbar.tsx`, `AdminLayout.tsx`), and consistent API-mode UI polish across `AdminDashboardPage`, `AdminOrdersPage`, `AdminOrderDetailPage`, `AdminProductsPage`, `AdminInventoryPage`, `AdminCustomersPage`, `AdminAnalyticsPage`, `AdminDeliveryPage`, and `AdminAuditPage` (serif headings, `DM Sans` body & `tabular-nums`, `font-mono` reserved for SKUs/IDs/order numbers/audit actions, responsive table + `<768px` stacked cards, loading skeletons, empty states with `Clear filters`, accessible switches & status pills).
+  4. `docs/acceptance-report-2026-12-15` — this handoff acceptance report and `2026-12-20` update.
+- **Combined Frontend Verification Results (`frontend/`):**
+  - `npx tsc --noEmit` — **PASS** (`0` errors)
+  - `npx eslint` (changed admin files) — **PASS** (`0` errors, `11` non-blocking warnings)
+  - `npm test` — **PASS** (`28/28` test files, `74/74` tests passed)
+  - `npm run build` — **PASS** (`vite build` completed in `7.40s`)
+  - `git diff --check` — **PASS** (`exit 0`)
+- **Production Readiness Note:** **NOT READY FOR PRODUCTION.** Hosted deployment, HTTPS/TLS, managed PostgreSQL, production secrets, off-host backups, owner-approved legal/contact copy, payment/SMS credentials, and hosted smoke tests remain open.
