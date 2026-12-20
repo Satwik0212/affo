@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Drawer } from './Drawer';
+import { Input } from './Input';
 import { Modal } from './Modal';
 import { Select } from './Select';
 
@@ -64,5 +65,25 @@ describe('UI accessibility', () => {
     expect(options[0]).toHaveTextContent('500 g');
     expect(options[1]).toHaveValue('1kg');
     expect(options[1]).toHaveTextContent('1 kg');
+  });
+
+  it('Input password field toggles visibility with accessible button', () => {
+    render(<Input label="Password" type="password" defaultValue="secret123" />);
+
+    const input = screen.getByLabelText('Password') as HTMLInputElement;
+    expect(input.type).toBe('password');
+
+    const toggle = screen.getByRole('button', { name: 'Show password' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(toggle);
+    expect(input.type).toBe('text');
+    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(input.type).toBe('password');
   });
 });
