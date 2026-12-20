@@ -65,7 +65,7 @@ describe('F18 Owner/Admin Authentication', () => {
     fireEvent.change(screen.getByLabelText(/Owner Email or Phone/i), {
       target: { value: 'owner@annapurna.farm' },
     });
-    fireEvent.change(screen.getByLabelText(/Password/i), {
+    fireEvent.change(screen.getByLabelText(/^Password/i), {
       target: { value: 'secret123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Enter Dashboard/i }));
@@ -96,7 +96,7 @@ describe('F18 Owner/Admin Authentication', () => {
     fireEvent.change(screen.getByLabelText(/Owner Email or Phone/i), {
       target: { value: '9888888888' },
     });
-    fireEvent.change(screen.getByLabelText(/Password/i), {
+    fireEvent.change(screen.getByLabelText(/^Password/i), {
       target: { value: 'secret123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Enter Dashboard/i }));
