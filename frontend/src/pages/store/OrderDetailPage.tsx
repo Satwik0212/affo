@@ -19,7 +19,6 @@ import { OrderStatus } from '../../types';
 import { getApprovedBusinessInfo, businessInfo } from '../../config/business';
 import {
   ChevronRight,
-  Clock,
   MapPin,
   CreditCard,
   Check,

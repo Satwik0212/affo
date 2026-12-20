@@ -2,16 +2,6 @@ import { apiClient, assertApiMode } from './client';
 import { API_BASE_URL, isDemoMode } from './config';
 import type { Money, PaginatedList } from './types';
 
-export interface ServiceabilityResponse {
-  serviceable: boolean;
-  available_slots: Array<{
-    id: string;
-    label: string;
-    start_utc?: string;
-    end_utc?: string;
-  }>;
-}
-
 export interface CartItemPayload {
   variant_id: string;
   quantity: number;
@@ -129,21 +119,6 @@ export interface OrderDetail extends OrderSummary {
 }
 
 export const ordersApi = {
-  checkServiceability(pincode: string): Promise<ServiceabilityResponse> {
-    if (isDemoMode()) {
-      return Promise.resolve({
-        serviceable: true,
-        available_slots: [
-          { id: 'morning', label: 'Morning (6 AM - 9 AM)' },
-          { id: 'evening', label: 'Evening (4 PM - 7 PM)' },
-        ],
-      });
-    }
-    return apiClient.post<ServiceabilityResponse>('/serviceability/check', {
-      pincode,
-    });
-  },
-
   getCart(): Promise<CartResponse> {
     if (isDemoMode()) {
       return Promise.resolve({ items: [] });

@@ -76,7 +76,6 @@ const LIFT_SCALE = 0.08;
 const BACK_SHADE = 0.15;
 const CHIP_ROOM = 34;
 const WIDE = 1024;
-const HOLD = 1400;
 const RUN = 0;
 const SEEK = 1;
 const DRAG = 2;
@@ -749,7 +748,9 @@ export function SushiConveyorMenu({
     setPlaying(autoplay);
   }, [autoplay]);
 
+  const hasConveyorItems = count > 0;
   React.useLayoutEffect(() => {
+    if (!hasConveyorItems) return;
     const section = sectionRef.current;
     const stage = stageRef.current;
     if (!section || !stage) return;
@@ -762,7 +763,7 @@ export function SushiConveyorMenu({
     observer.observe(section);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [count > 0]);
+  }, [hasConveyorItems]);
 
   React.useLayoutEffect(() => {
     const s = sim.current;
