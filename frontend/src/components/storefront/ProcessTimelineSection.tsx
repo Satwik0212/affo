@@ -93,20 +93,43 @@ const stepCardVariants = {
 export const ProcessTimelineSection: React.FC = () => {
   const [activeStep, setActiveStep] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [isInView, setIsInView] = useState(() =>
+    typeof IntersectionObserver === 'undefined'
+  );
   const totalSteps = PROCESS_STEPS.length;
+  const sectionRef = useRef<HTMLElement | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Auto-cycle through steps unless paused
+  // Start cycling only once the user scrolls to this section
   useEffect(() => {
-    if (isPaused) return;
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsInView(entry.isIntersecting);
+        }
+      },
+      { threshold: 0.2 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Auto-cycle through steps only while in view and not paused
+  useEffect(() => {
+    if (!isInView || isPaused) return;
     timerRef.current = setInterval(() => {
       setActiveStep((prev) => (prev + 1) % totalSteps);
-    }, 5500);
+    }, 1800);
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isPaused, totalSteps, activeStep]);
+  }, [isInView, isPaused, totalSteps, activeStep]);
 
   const handleNext = () => {
     setActiveStep((prev) => (prev + 1) % totalSteps);
@@ -118,10 +141,9 @@ export const ProcessTimelineSection: React.FC = () => {
 
   return (
     <section
+      ref={sectionRef}
       id="our-process"
       className="scroll-mt-24 max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-6"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
     >
       {/* Section Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 pb-6 border-b border-line">
@@ -150,7 +172,11 @@ export const ProcessTimelineSection: React.FC = () => {
           </Link>
 
           {/* Stepper controls */}
-          <div className="flex items-center gap-1.5 ml-4 pl-4 border-l border-line">
+          <div
+            className="flex items-center gap-1.5 ml-4 pl-4 border-l border-line"
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+          >
             <button
               onClick={handlePrev}
               aria-label="Previous process step"

@@ -12,6 +12,7 @@ import { CategorySpotlightSection } from '../../components/storefront/CategorySp
 import { SeasonalRecipesSection } from '../../components/storefront/SeasonalRecipesSection';
 import { HarvestBeltSection } from '../../components/storefront/HarvestBeltSection';
 import { ProcessTimelineSection } from '../../components/storefront/ProcessTimelineSection';
+import { UspShowcaseSection } from '../../components/storefront/UspShowcaseSection';
 import { Button } from '../../components/ui/Button';
 import { Marquee } from '../../components/ui/Marquee';
 import { pricingConfig } from '../../config/pricing';
@@ -199,13 +200,13 @@ export const HomePage: React.FC = () => {
           <section className="py-3.5 sm:py-4 border-t border-line overflow-hidden">
             <Marquee speed="slow" pauseOnHover={false} gap="gap-10" fadeColor="from-cream">
               <div className="flex items-center gap-10 font-heading text-xl sm:text-2xl text-forest font-medium whitespace-nowrap">
-                <span>Farm Fresh</span>
+                <span>Fresh Within 24 Hours</span>
                 <Leaf className="w-4 h-4 stroke-[1.5] text-leaf shrink-0" />
-                <span>Organic</span>
+                <span>Ozone Clean</span>
                 <Leaf className="w-4 h-4 stroke-[1.5] text-leaf shrink-0" />
-                <span>Hand-picked</span>
+                <span>Nitrate Tested</span>
                 <Leaf className="w-4 h-4 stroke-[1.5] text-leaf shrink-0" />
-                <span>Delivered with care</span>
+                <span>HACCP Hygiene</span>
                 <Leaf className="w-4 h-4 stroke-[1.5] text-leaf shrink-0" />
                 <span className="font-hindi text-xl sm:text-2xl">अन्नपूर्णा</span>
                 <Leaf className="w-4 h-4 stroke-[1.5] text-leaf shrink-0" />
@@ -219,6 +220,13 @@ export const HomePage: React.FC = () => {
           <CategorySpotlightSection categories={catalogueCategories} />
         </motion.div>
       </div>
+
+      {/* ============================================================ */}
+      {/* 3. USP SHOWCASE (24h Fresh, Ozone Clean, Nitrate, HACCP)    */}
+      {/* ============================================================ */}
+      <motion.div {...sectionReveal}>
+        <UspShowcaseSection />
+      </motion.div>
 
       {/* ============================================================ */}
       {/* 4. FRESH HARVEST BELT (Dish Orbit Carousel, demo mode only)  */}
