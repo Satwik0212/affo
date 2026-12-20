@@ -533,8 +533,14 @@ export const ProductDetailPage: React.FC = () => {
             <div className="flex items-start gap-3">
               <Truck className="w-4 h-4 stroke-[1.5] text-forest shrink-0 mt-0.5" />
               <div>
-                <span className="font-semibold text-ink">6:00 AM – 9:00 AM Sunrise Delivery</span>
-                <p className="text-muted text-[11px]">Free delivery on orders over ₹499 across Delhi NCR.</p>
+                <span className="font-semibold text-ink">
+                  {isDemoMode() ? '6:00 AM – 9:00 AM Sunrise Delivery' : 'Scheduled Slot Delivery'}
+                </span>
+                <p className="text-muted text-[11px]">
+                  {isDemoMode()
+                    ? 'Free delivery on orders over ₹499 across Delhi NCR.'
+                    : 'Delivery availability and charges are checked at checkout.'}
+                </p>
               </div>
             </div>
 

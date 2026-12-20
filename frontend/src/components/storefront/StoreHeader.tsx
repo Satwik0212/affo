@@ -290,8 +290,17 @@ export const StoreHeader: React.FC = () => {
         <div className="bg-forest-deep text-white text-[12px] h-9 flex items-center overflow-hidden">
           <Marquee speed="slow" pauseOnHover={true} gap="gap-12" fadeEdges={false}>
             <span className="flex items-center gap-12 font-medium tracking-wide">
-              <span>Free delivery above ₹{pricingConfig.freeDeliveryThreshold}</span>
-              <span className="text-white/30">•</span>
+              {demoMode ? (
+                <>
+                  <span>Free delivery above ₹{pricingConfig.freeDeliveryThreshold}</span>
+                  <span className="text-white/30">•</span>
+                </>
+              ) : (
+                <>
+                  <span>Delivery availability and charges are checked at checkout</span>
+                  <span className="text-white/30">•</span>
+                </>
+              )}
               <span>Fresh from regional partner farms</span>
               <span className="text-white/30">•</span>
               <span>Hand-sorted and packed daily</span>

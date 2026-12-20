@@ -5,6 +5,7 @@ import { StorefrontLayout } from './components/storefront/StorefrontLayout';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ScrollToTop } from './components/common/ScrollToTop';
+import { getConfigError } from './lib/api/config';
 import { ToastProvider } from './components/ui/Toast';
 import { AppStoreProvider } from './store/AppStoreContext';
 import Preloader from './components/Preloader';
@@ -49,8 +50,30 @@ const SuspenseLoader: React.FC = () => (
   </div>
 );
 
+export const ConfigurationErrorView: React.FC<{ message: string }> = ({ message }) => (
+  <main
+    role="alert"
+    className="min-h-screen bg-cream text-ink flex items-center justify-center p-6"
+  >
+    <div className="max-w-lg w-full bg-white rounded-card border border-line p-8 space-y-3 shadow-soft">
+      <h1 className="font-heading text-2xl font-normal text-ink">
+        Application Configuration Error
+      </h1>
+      <p className="font-sans text-sm text-muted leading-relaxed">{message}</p>
+      <p className="font-sans text-xs text-muted">
+        Please check your deployment build settings and try again.
+      </p>
+    </div>
+  </main>
+);
+
 export const App: React.FC = () => {
   const [loading, setLoading] = useState(true);
+  const configError = getConfigError();
+
+  if (configError) {
+    return <ConfigurationErrorView message={configError} />;
+  }
 
   return (
     <>
