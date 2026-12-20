@@ -110,6 +110,15 @@ def test_global_csrf_middleware_and_verify_csrf_origin() -> None:
         assert res.status_code == 403
         assert res.json()["error"]["code"] == "csrf_origin_invalid"
 
+        # Unauthenticated login with untrusted Origin is also blocked (login-CSRF defense)
+        login_res = client.post(
+            "/api/v1/auth/login",
+            json={"identifier": "x@example.com", "password": "wrong"},
+            headers={"Origin": "https://evil.example.com"},
+        )
+        assert login_res.status_code == 403
+        assert login_res.json()["error"]["code"] == "csrf_origin_invalid"
+
 
 def test_rate_limiter_window_reset_bounded_buckets_and_concurrency() -> None:
     fake_now = [100.0]

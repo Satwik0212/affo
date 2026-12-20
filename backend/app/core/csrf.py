@@ -35,10 +35,12 @@ def verify_csrf_origin(
     if request.method.upper() not in _MUTATING_METHODS:
         return
 
-    if active_settings.session_cookie_name not in request.cookies:
+    raw_origin = request.headers.get("origin") or request.headers.get("referer")
+    has_session_cookie = active_settings.session_cookie_name in request.cookies
+
+    if not has_session_cookie and not raw_origin:
         return
 
-    raw_origin = request.headers.get("origin") or request.headers.get("referer")
     if not raw_origin:
         is_testclient = (
             not active_settings.is_production
