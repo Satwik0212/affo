@@ -25,7 +25,9 @@ export const StoreFooter: React.FC = () => {
               />
             </Link>
             <p className="text-xs text-white/70 max-w-sm leading-relaxed">
-              Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers and delivered to your doorstep across Delhi NCR.
+              {demoMode
+                ? 'Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers and delivered to your doorstep across Delhi NCR.'
+                : 'Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers. Delivery availability and charges are checked at checkout.'}
             </p>
             <p className="font-hindi text-xs text-lime/80 font-medium pt-1">
               अन्नपूर्णा – सबके लिए स्वस्थ और शुद्ध भोजन

@@ -9,7 +9,10 @@ import {
   ArrowRight,
 } from 'lucide-react';
 
+import { isDemoMode } from '../../lib/api/config';
+
 export const HeroSection: React.FC = () => {
+  const demoMode = isDemoMode();
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -151,7 +154,9 @@ export const HeroSection: React.FC = () => {
 
             {/* E. Description */}
             <p className="text-sm sm:text-base text-white/90 max-w-lg leading-relaxed font-sans font-normal drop-shadow-xs">
-              Seasonal fruits and vegetables, hand-picked and delivered to your door across Delhi NCR.
+              {demoMode
+                ? 'Seasonal fruits and vegetables, hand-picked and delivered to your door across Delhi NCR.'
+                : 'Seasonal fruits and vegetables, hand-picked from partner farms. Delivery availability and charges are checked at checkout.'}
             </p>
 
             {/* F. Action Buttons */}
