@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { isDemoMode } from '../../lib/api/config';
 import { getApprovedBusinessInfo, businessInfo } from '../../config/business';
-import { Lock, Mail, Phone, MapPin } from 'lucide-react';
+import { Mail, Phone, MapPin } from 'lucide-react';
 
 export const StoreFooter: React.FC = () => {
   const demoMode = isDemoMode();
@@ -14,11 +14,14 @@ export const StoreFooter: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 pb-12 border-b border-white/10">
           {/* Column 1: Brand & Note (4 cols) */}
           <div className="lg:col-span-4 space-y-4">
-            <Link to="/" className="inline-block">
+            <Link
+              to="/"
+              className="inline-flex items-center rounded-[12px] bg-white px-3 py-1.5 shadow-sm"
+            >
               <img
                 src="/brand/logo-full.png"
                 alt="Annapurna Farm Fresh & Organics"
-                className="h-12 w-auto object-contain brightness-0 invert opacity-95"
+                className="h-11 w-auto object-contain"
               />
             </Link>
             <p className="text-xs text-white/70 max-w-sm leading-relaxed">
@@ -168,16 +171,6 @@ export const StoreFooter: React.FC = () => {
                 <span>Cash on Delivery</span>
               )}
             </div>
-
-            {/* Small discreet Owner link */}
-            <Link
-              to="/admin"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-white/5 hover:bg-white/10 text-white/80 hover:text-white transition-colors text-xs"
-              title="Access Owner Dashboard"
-            >
-              <Lock className="w-3 h-3 text-lime" />
-              <span>{demoMode ? 'Owner Demo' : 'Owner Portal'}</span>
-            </Link>
           </div>
         </div>
       </div>
