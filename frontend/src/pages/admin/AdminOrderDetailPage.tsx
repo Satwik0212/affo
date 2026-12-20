@@ -14,6 +14,12 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Modal } from '../../components/ui/Modal';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
+import {
+  AdminStatusPill,
+  PRIMARY_GREEN_BTN_CLASS,
+  formatAdminStatusLabel,
+  getOrderStatusTone,
+} from '../../components/admin/AdminPageUI';
 import { formatCurrency, formatDateTime } from '../../lib/utils';
 import {
   AlertCircle,
@@ -107,22 +113,32 @@ export const AdminOrderDetailPage: React.FC = () => {
         : `cod-${prefix}-${apiOrder.id}-${Date.now()}`;
 
     return (
-      <div className="space-y-6 pb-20 max-w-4xl">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="font-heading text-2xl font-mono text-ink">{apiOrder.number}</h2>
-            <p className="text-xs text-muted">
-              {apiOrder.status} • {apiOrder.payment_status}
-              {apiOrder.payment_method ? ` • ${apiOrder.payment_method.toUpperCase()}` : ''}
-            </p>
+      <div className="space-y-6 pb-16 max-w-4xl">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="font-mono text-2xl sm:text-3xl font-semibold text-ink">
+              {apiOrder.number}
+            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <AdminStatusPill
+                label={formatAdminStatusLabel(apiOrder.status)}
+                tone={getOrderStatusTone(apiOrder.status)}
+              />
+              <AdminStatusPill
+                label={formatAdminStatusLabel(apiOrder.payment_status)}
+                tone={getOrderStatusTone(apiOrder.payment_status)}
+              />
+              {apiOrder.payment_method ? (
+                <AdminStatusPill label={apiOrder.payment_method.toUpperCase()} tone="neutral" />
+              ) : null}
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             {nextStatus && (
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={codBlocksDelivered}
-                isLoading={apiMutating}
+              <button
+                type="button"
+                className={PRIMARY_GREEN_BTN_CLASS}
+                disabled={codBlocksDelivered || apiMutating}
                 onClick={async () => {
                   setApiMutating(true);
                   setCodActionError(null);
@@ -140,7 +156,7 @@ export const AdminOrderDetailPage: React.FC = () => {
                 }}
               >
                 Advance to {nextStatus}
-              </Button>
+              </button>
             )}
             {canShowCodActions && (
               <>

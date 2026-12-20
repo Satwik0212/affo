@@ -118,7 +118,8 @@ describe('AdminOrderDetailPage COD handling (F26)', () => {
         expect.stringMatching(/\S+/)
       );
     });
-    expect(await screen.findByText(/failed • failed/)).toBeTruthy();
+    expect(await screen.findAllByText('Failed')).toHaveLength(2);
+    expect(screen.getByText('COD')).toBeTruthy();
   });
 
   it('generates server WhatsApp dispatch summary and share URL for active orders (F23)', async () => {

@@ -4,14 +4,26 @@ import { useAppStore } from '../../store/AppStoreContext';
 import { adminApi, type AdminProductDetail } from '../../lib/api/admin';
 import { isDemoMode } from '../../lib/api/config';
 import { ErrorState } from '../../components/ui/ErrorState';
-import { Skeleton } from '../../components/ui/Skeleton';
 import { Product } from '../../types';
 import { BulkActionToolbar } from '../../components/admin/BulkActionToolbar';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';
-import { formatCurrency, formatDate } from '../../lib/utils';
+import {
+  AdminEmptyState,
+  AdminPageHeader,
+  AdminStatusPill,
+  AdminSummaryStrip,
+  AdminTableSkeleton,
+  ADMIN_FIELD_CLASS,
+  ADMIN_SELECT_CLASS,
+  PRIMARY_GREEN_BTN_CLASS,
+  formatAdminStatusLabel,
+  getOrderStatusTone,
+  useIsDesktop,
+} from '../../components/admin/AdminPageUI';
+import { cn, formatCurrency, formatDate } from '../../lib/utils';
 import { getProductImageUrl } from '../../lib/images';
 import {
   Plus,
@@ -21,10 +33,17 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowUpDown,
+  Package,
+  CheckCircle2,
+  FileEdit,
+  X,
 } from 'lucide-react';
+
+type ApiProductSort = 'name-asc' | 'name-desc' | 'stock-asc' | 'stock-desc';
 
 export const AdminProductsPage: React.FC = () => {
   const demoMode = isDemoMode();
+  const isDesktop = useIsDesktop();
   const navigate = useNavigate();
   const { products, categories, dispatch, getCategoryById } = useAppStore();
   const toast = useToast();
@@ -32,6 +51,8 @@ export const AdminProductsPage: React.FC = () => {
   const [apiProducts, setApiProducts] = useState<AdminProductDetail[]>([]);
   const [apiNextCursor, setApiNextCursor] = useState<string | null>(null);
   const [apiStatusFilter, setApiStatusFilter] = useState<'all' | 'active' | 'draft' | 'archived'>('all');
+  const [apiSearchQuery, setApiSearchQuery] = useState('');
+  const [apiSortBy, setApiSortBy] = useState<ApiProductSort>('name-asc');
   const [apiLoading, setApiLoading] = useState(!demoMode);
   const [apiLoadingMore, setApiLoadingMore] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -133,71 +154,300 @@ export const AdminProductsPage: React.FC = () => {
     return filteredProducts.slice(start, start + pageSize);
   }, [filteredProducts, currentPage]);
 
+  const apiSummaryItems = useMemo(() => {
+    const active = apiProducts.filter((p) => p.status === 'active').length;
+    const nonActive = apiProducts.length - active;
+    return [
+      {
+        label: 'Total products',
+        value: apiProducts.length,
+        hint: 'Across loaded catalog',
+        icon: Package,
+        tone: 'green' as const,
+      },
+      {
+        label: 'Active',
+        value: active,
+        hint: 'Visible on storefront',
+        icon: CheckCircle2,
+        tone: 'green' as const,
+      },
+      {
+        label: 'Draft / archived',
+        value: nonActive,
+        hint: 'Hidden from customers',
+        icon: FileEdit,
+        tone: nonActive > 0 ? ('amber' as const) : ('neutral' as const),
+      },
+    ];
+  }, [apiProducts]);
+
+  const filteredApiProducts = useMemo(() => {
+    const q = apiSearchQuery.trim().toLowerCase();
+    const list = apiProducts.filter((p) => {
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.category.name.toLowerCase().includes(q)
+      );
+    });
+    return [...list].sort((a, b) => {
+      switch (apiSortBy) {
+        case 'name-desc':
+          return b.name.localeCompare(a.name);
+        case 'stock-asc':
+          return a.total_on_hand - b.total_on_hand || a.name.localeCompare(b.name);
+        case 'stock-desc':
+          return b.total_on_hand - a.total_on_hand || a.name.localeCompare(b.name);
+        case 'name-asc':
+        default:
+          return a.name.localeCompare(b.name);
+      }
+    });
+  }, [apiProducts, apiSearchQuery, apiSortBy]);
+
   if (!demoMode) {
-    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
-    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
+    const handleClearApiFilters = () => {
+      setApiSearchQuery('');
+      setApiStatusFilter('all');
+      setApiSortBy('name-asc');
+    };
+
     return (
-      <div className="space-y-6 pb-20">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="font-heading text-2xl font-normal text-ink">Produce Catalog</h2>
-            <p className="text-xs text-muted font-mono mt-0.5">{apiProducts.length} products</p>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {(['all', 'active', 'draft', 'archived'] as const).map((statusKey) => (
+      <div className="space-y-6 pb-16">
+        <AdminPageHeader
+          title="Produce Catalog"
+          subtitle={
+            apiLoading
+              ? 'Loading products…'
+              : `${filteredApiProducts.length} of ${apiProducts.length} ${
+                  apiProducts.length === 1 ? 'product' : 'products'
+                } shown`
+          }
+          actions={
+            <button
+              type="button"
+              onClick={() => navigate('/admin/products/new')}
+              className={PRIMARY_GREEN_BTN_CLASS}
+            >
+              <Plus aria-hidden="true" className="w-4 h-4" />
+              <span>Add Produce</span>
+            </button>
+          }
+        />
+
+        <AdminSummaryStrip
+          ariaLabel="Catalog summary"
+          items={apiSummaryItems}
+          loading={apiLoading}
+        />
+
+        <div className="bg-white rounded-card border border-line p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="relative flex-1 max-w-md">
+            <label htmlFor="api-products-search" className="sr-only">
+              Search products by name or category
+            </label>
+            <Search
+              aria-hidden="true"
+              className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            />
+            <input
+              id="api-products-search"
+              type="search"
+              value={apiSearchQuery}
+              onChange={(e) => setApiSearchQuery(e.target.value)}
+              placeholder="Search by product name or category..."
+              className={cn(ADMIN_FIELD_CLASS, 'pl-10 pr-9 h-10 py-0')}
+            />
+            {apiSearchQuery && (
               <button
-                key={statusKey}
                 type="button"
-                onClick={() => setApiStatusFilter(statusKey)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer capitalize ${
-                  apiStatusFilter === statusKey
-                    ? 'bg-forest text-white border-forest'
-                    : 'bg-white text-ink border-line hover:bg-cream'
-                }`}
+                onClick={() => setApiSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-muted hover:text-ink hover:bg-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-forest"
               >
-                {statusKey}
+                <X className="w-3.5 h-3.5" />
               </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <select
+              aria-label="Filter products by status"
+              value={apiStatusFilter}
+              onChange={(e) =>
+                setApiStatusFilter(e.target.value as 'all' | 'active' | 'draft' | 'archived')
+              }
+              className={ADMIN_SELECT_CLASS}
+            >
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="draft">Draft</option>
+              <option value="archived">Archived</option>
+            </select>
+
+            <select
+              aria-label="Sort products"
+              value={apiSortBy}
+              onChange={(e) => setApiSortBy(e.target.value as ApiProductSort)}
+              className={ADMIN_SELECT_CLASS}
+            >
+              <option value="name-asc">Sort: Name (A–Z)</option>
+              <option value="name-desc">Sort: Name (Z–A)</option>
+              <option value="stock-asc">Sort: On hand (Low to high)</option>
+              <option value="stock-desc">Sort: On hand (High to low)</option>
+            </select>
+          </div>
+        </div>
+
+        {apiLoading ? (
+          <AdminTableSkeleton
+            isDesktop={isDesktop}
+            headers={['Product', 'Category', 'Variants', 'On hand', 'Reserved', 'Status', 'Actions']}
+            label="Loading products"
+          />
+        ) : apiError ? (
+          <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />
+        ) : filteredApiProducts.length === 0 ? (
+          <AdminEmptyState
+            title="No products match your filters"
+            description="Try adjusting your search query or status filter."
+            actionLabel="Clear filters"
+            onAction={handleClearApiFilters}
+            icon={Package}
+          />
+        ) : isDesktop ? (
+          <div className="bg-white rounded-card border border-line overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left font-sans text-sm border-collapse">
+                <thead className="bg-cream border-b border-line">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Product
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Category
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80 text-right">
+                      Variants
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80 text-right">
+                      On hand
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80 text-right">
+                      Reserved
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80 text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filteredApiProducts.map((p) => (
+                    <tr key={p.id} className="hover:bg-cream/80 transition-colors">
+                      <td className="px-4 py-4">
+                        <p className="font-sans font-medium text-ink">{p.name}</p>
+                      </td>
+                      <td className="px-4 py-4 font-sans text-xs text-muted">
+                        {p.category.name}
+                      </td>
+                      <td className="px-4 py-4 text-right font-sans text-ink tabular-nums">
+                        {p.variants.length}
+                      </td>
+                      <td className="px-4 py-4 text-right font-sans font-semibold text-ink tabular-nums">
+                        {p.total_on_hand}
+                      </td>
+                      <td className="px-4 py-4 text-right font-sans text-muted tabular-nums">
+                        {p.total_reserved}
+                      </td>
+                      <td className="px-4 py-4">
+                        <AdminStatusPill
+                          label={formatAdminStatusLabel(p.status)}
+                          tone={getOrderStatusTone(p.status)}
+                        />
+                      </td>
+                      <td className="px-4 py-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/admin/products/${encodeURIComponent(p.id)}/edit`)}
+                          className={PRIMARY_GREEN_BTN_CLASS}
+                        >
+                          <Edit2 aria-hidden="true" className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredApiProducts.map((p) => (
+              <article
+                key={p.id}
+                className="bg-white rounded-card border border-line p-4 space-y-4"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="font-sans text-sm font-semibold text-ink">{p.name}</h2>
+                    <p className="font-sans text-xs text-muted mt-0.5">{p.category.name}</p>
+                  </div>
+                  <AdminStatusPill
+                    label={formatAdminStatusLabel(p.status)}
+                    tone={getOrderStatusTone(p.status)}
+                  />
+                </div>
+                <dl className="grid grid-cols-3 gap-2 pt-3 border-t border-line font-sans">
+                  <div className="text-right">
+                    <dt className="text-xs text-muted">Variants</dt>
+                    <dd className="text-sm font-medium text-ink tabular-nums mt-0.5">
+                      {p.variants.length}
+                    </dd>
+                  </div>
+                  <div className="text-right">
+                    <dt className="text-xs text-muted">On hand</dt>
+                    <dd className="text-sm font-semibold text-ink tabular-nums mt-0.5">
+                      {p.total_on_hand}
+                    </dd>
+                  </div>
+                  <div className="text-right">
+                    <dt className="text-xs text-muted">Reserved</dt>
+                    <dd className="text-sm font-medium text-muted tabular-nums mt-0.5">
+                      {p.total_reserved}
+                    </dd>
+                  </div>
+                </dl>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/admin/products/${encodeURIComponent(p.id)}/edit`)}
+                  className={cn(PRIMARY_GREEN_BTN_CLASS, 'w-full')}
+                >
+                  <Edit2 aria-hidden="true" className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </button>
+              </article>
             ))}
-            <Button variant="primary" size="sm" onClick={() => navigate('/admin/products/new')} icon={<Plus className="w-4 h-4" />}>
-              Add Produce
+          </div>
+        )}
+
+        {apiNextCursor && !apiLoading && (
+          <div className="flex justify-center sm:justify-start">
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              isLoading={apiLoadingMore}
+              onClick={handleLoadMoreApiProducts}
+              className="font-sans"
+            >
+              Load more
             </Button>
           </div>
-        </div>
-        <div className="bg-white rounded-card border border-line divide-y divide-line">
-          {apiProducts.length === 0 ? (
-            <div className="p-8 text-center text-xs text-muted">
-              No products found for status &ldquo;{apiStatusFilter}&rdquo;.
-            </div>
-          ) : (
-            apiProducts.map((p) => (
-              <div key={p.id} className="p-4 flex items-center justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium text-ink text-sm">{p.name}</p>
-                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-cream border border-line text-ink capitalize">
-                      {p.status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted mt-0.5">
-                    {p.category.name} • {p.variants.length} variant(s) • On hand: {p.total_on_hand} (Reserved: {p.total_reserved})
-                  </p>
-                </div>
-                <Button variant="outline" size="sm" onClick={() => navigate(`/admin/products/${encodeURIComponent(p.id)}/edit`)} icon={<Edit2 className="w-3.5 h-3.5" />}>
-                  Edit
-                </Button>
-              </div>
-            ))
-          )}
-        </div>
-        {apiNextCursor && (
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={apiLoadingMore}
-            onClick={handleLoadMoreApiProducts}
-          >
-            Load more
-          </Button>
         )}
       </div>
     );

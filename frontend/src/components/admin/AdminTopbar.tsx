@@ -22,15 +22,22 @@ import { isDemoMode } from '../../lib/api/config';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
 
+export interface AdminBreadcrumbItem {
+  label: string;
+  to?: string;
+}
+
 export interface AdminTopbarProps {
   onToggleMobileSidebar: () => void;
   title?: string;
+  breadcrumbs?: AdminBreadcrumbItem[];
   adminUser?: AuthCustomer | null;
 }
 
 export const AdminTopbar: React.FC<AdminTopbarProps> = ({
   onToggleMobileSidebar,
   title,
+  breadcrumbs,
   adminUser,
 }) => {
   const demoMode = isDemoMode();
@@ -176,9 +183,43 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
           <Menu className="w-5 h-5 stroke-[1.5]" />
         </button>
 
-        <h1 className="font-heading text-xl font-normal text-ink truncate">
-          {title || 'Dashboard'}
-        </h1>
+        {breadcrumbs && breadcrumbs.length > 0 ? (
+          <nav aria-label="Breadcrumb" className="min-w-0">
+            <ol className="flex items-center gap-2 font-sans text-sm">
+              {breadcrumbs.map((crumb, idx) => {
+                const isLast = idx === breadcrumbs.length - 1;
+                return (
+                  <li key={`${crumb.label}-${idx}`} className="flex items-center gap-2 min-w-0">
+                    {idx > 0 && (
+                      <span aria-hidden="true" className="text-muted select-none">
+                        /
+                      </span>
+                    )}
+                    {isLast || !crumb.to ? (
+                      <span
+                        aria-current={isLast ? 'page' : undefined}
+                        className="font-medium text-ink truncate"
+                      >
+                        {crumb.label}
+                      </span>
+                    ) : (
+                      <Link
+                        to={crumb.to}
+                        className="text-muted hover:text-forest transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
+                      >
+                        {crumb.label}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        ) : (
+          <h1 className="font-heading text-xl font-normal text-ink truncate">
+            {title || 'Dashboard'}
+          </h1>
+        )}
       </div>
 
       {/* Right Actions */}

@@ -117,6 +117,59 @@ export const AdminLayout: React.FC = () => {
     return 'Owner Portal';
   };
 
+  const getBreadcrumbs = (path: string) => {
+    if (path === '/admin') return [{ label: 'Admin', to: '/admin' }, { label: 'Dashboard' }];
+    if (path.startsWith('/admin/products/new')) {
+      return [
+        { label: 'Admin', to: '/admin' },
+        { label: 'Products', to: '/admin/products' },
+        { label: 'Add Produce' },
+      ];
+    }
+    if (path.includes('/edit') && path.startsWith('/admin/products/')) {
+      return [
+        { label: 'Admin', to: '/admin' },
+        { label: 'Products', to: '/admin/products' },
+        { label: 'Edit Produce' },
+      ];
+    }
+    if (path.startsWith('/admin/products')) {
+      return [{ label: 'Admin', to: '/admin' }, { label: 'Products' }];
+    }
+    if (path.startsWith('/admin/orders/')) {
+      return [
+        { label: 'Admin', to: '/admin' },
+        { label: 'Orders', to: '/admin/orders' },
+        { label: 'Order Detail' },
+      ];
+    }
+    if (path.startsWith('/admin/orders')) {
+      return [{ label: 'Admin', to: '/admin' }, { label: 'Orders' }];
+    }
+    if (path.startsWith('/admin/inventory')) {
+      return [{ label: 'Admin', to: '/admin' }, { label: 'Inventory' }];
+    }
+    if (path.startsWith('/admin/customers')) {
+      return [{ label: 'Admin', to: '/admin' }, { label: 'Customers' }];
+    }
+    if (path.startsWith('/admin/analytics')) {
+      return [{ label: 'Admin', to: '/admin' }, { label: 'Analytics' }];
+    }
+    if (path.startsWith('/admin/delivery')) {
+      return [{ label: 'Admin', to: '/admin' }, { label: 'Delivery & PINs' }];
+    }
+    if (path.startsWith('/admin/audit')) {
+      return [{ label: 'Admin', to: '/admin' }, { label: 'Audit & Alerts' }];
+    }
+    if (path.startsWith('/admin/wallet')) {
+      return [{ label: 'Admin', to: '/admin' }, { label: 'Wallet' }];
+    }
+    if (path.startsWith('/admin/referrals')) {
+      return [{ label: 'Admin', to: '/admin' }, { label: 'Referrals' }];
+    }
+    return undefined;
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F7F2] text-ink selection:bg-mint selection:text-forest">
       <TopProgressBar />
@@ -164,6 +217,7 @@ export const AdminLayout: React.FC = () => {
           <AdminTopbar
             onToggleMobileSidebar={() => setMobileSidebarOpen(!mobileSidebarOpen)}
             title={getPageTitle(location.pathname)}
+            breadcrumbs={getBreadcrumbs(location.pathname)}
             adminUser={apiAdminUser}
           />
 
