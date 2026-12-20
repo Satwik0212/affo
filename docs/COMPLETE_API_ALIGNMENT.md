@@ -1,5 +1,9 @@
 # Complete API Alignment Audit — Annapurna Farm Fresh & Organics (`Satwik0212/affo`)
 
+> **SUPERSEDED HISTORICAL SNAPSHOT (`a02a522`):** Subsequent merges through `main` @ `2d4626e` (PRs `#26`–`#91`) resolved most COD MVP alignment issues cited below (`POST /orders` returns `201` with `quote_id` & `slot_id`, `UpdateProfileRequest` enforces `extra="forbid"`, `get_or_create_cart` uses `ON CONFLICT`, `main.py` enforces redacted JSON error envelopes for `IntegrityError`/`StarletteHTTPException`/`Exception`, `reports.py` separates `collected_revenue` vs `gross_revenue` & escapes CSV formulas, `F12`/`F13`/`F23`/`F31`/`F35` endpoints & UIs are wired, and PR `#88` gated unmounted `/wallet`, `/referrals`, `/contact-requests` storefront calls).
+>
+> Remaining open API gaps at `2d4626e` (`.ilike()` wildcard escaping in `catalogue.py`/`serviceability.py`, `image_url` scheme validation in `schemas/admin.py`, `pending_payment -> confirmed` guard, dead `ordersApi.checkServiceability`, `StatusBadge` snake_case mapping, plus `0`-byte `payments.py`/`admin_promotions.py`) are tracked in [COMPLETE_PROJECT_AUDIT_REPORT.md](COMPLETE_PROJECT_AUDIT_REPORT.md).
+
 - **Audit Baseline (`HEAD`):** `main` @ `a02a5225321f31491c51da3c7a32a3dcd6160db1`
 - **Frontend API Surface Inspected:** `frontend/src/lib/api/{config,client,types,demoAdapter,index,useCatalogueData,catalogue,auth,addresses,orders,admin,engagement}.ts`, `frontend/src/types/index.ts`, and all consuming `pages/**` and `components/**`.
 - **Backend HTTP & Schema Surface Inspected:** `backend/app/main.py`, `backend/app/api/**`, `backend/app/schemas/**`, `backend/app/services/**`, `backend/app/repositories/**`, `backend/app/models/**`.

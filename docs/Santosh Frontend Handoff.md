@@ -2,6 +2,10 @@
 
 This document records backend feature contracts merged to `main` for frontend integration by Santosh.
 
+> **Integration Status on `main` @ `2d4626e`:**
+> - **Merged Frontend Handoffs:** `F01` (`#38` + `#88`), `F03` (`#39`), `F04` (`#40`), `F05` (`#41`), `F07`, `F09` (`#75`), `F10` (`#51`), `F11` (`#54`), `F12` (`#83`), `F13` (`#87`), `F14`/`F15` Checkout Serviceability & Slots (`#91`), `F16` (`#50`), `F17` (`#66`), `F18` (`#49`), `F19` partial (`#36`), `F20` (`#52`), `F21` (`#56`), `F22` (`#61`), `F23` (`#84`), `F24` (`#67`), `F26` (`#70`), `F31` (`#86`), `F35` (`#85`), and `WS-FE-Storefront` demo-leakage cleanup (`#88`).
+> - **Open / Remaining Frontend Work:** `F32` (PR `#42` open/conflicted & blocked on owner business/contact approval), plus resilience/hardening items (`StatusBadge` snake_case mapping, `AdminOrdersPage` API filters/empty state, `/admin/*` `NotFoundPage`, `ErrorBoundary`/`ScrollToTop`, legal routes `/privacy-policy` `/terms` `/refund-policy`, SEO meta/`robots.txt`, removing dead `ordersApi.checkServiceability`, `config.ts` production default). See [PROJECT_COMPLETION_TRACKER.md](PROJECT_COMPLETION_TRACKER.md).
+
 ---
 
 ## F18 — Owner/Admin Authentication
