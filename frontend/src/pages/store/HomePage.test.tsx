@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 describe('HomePage API mode (F01)', () => {
-  it('hides Special offers tab, fake testimonials, Harvest Belt, Seasonal Recipes, Wallet/Referrals cards, and local newsletter signup in API mode', () => {
+  it('hides Special offers tab, fake testimonials, Harvest Belt, Seasonal Recipes, Wallet/Referrals cards, and local newsletter signup in API mode', async () => {
     render(
       <MemoryRouter>
         <HomePage />
@@ -101,5 +101,22 @@ describe('HomePage API mode (F01)', () => {
     expect(screen.queryByText(/Get referral link/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Community feedback/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Newsletter signups are currently unavailable/i)).toBeInTheDocument();
+
+    // USP showcase cards
+    const uspRegion = screen.getByRole('region', { name: 'Our Quality Standards' });
+    expect(uspRegion).toBeInTheDocument();
+    expect(within(uspRegion).getByRole('heading', { name: 'Fresh' })).toBeInTheDocument();
+    expect(within(uspRegion).getByRole('heading', { name: 'Ozone Clean' })).toBeInTheDocument();
+    expect(within(uspRegion).getByRole('heading', { name: 'Nitrate Tested' })).toBeInTheDocument();
+    expect(within(uspRegion).getByRole('heading', { name: 'HACCP' })).toBeInTheDocument();
+
+    // Clicking a USP card opens its detail modal
+    fireEvent.click(within(uspRegion).getByRole('button', { name: /Ozone Clean/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Ozone Clean — Triple-Stage Wash')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });

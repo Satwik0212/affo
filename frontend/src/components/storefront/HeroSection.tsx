@@ -2,9 +2,10 @@ import React, { useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ShoppingBag,
-  Leaf,
+  Clock,
+  FlaskConical,
+  Sparkles,
   Sprout,
-  Truck,
   ShieldCheck,
   ArrowRight,
 } from 'lucide-react';
@@ -27,24 +28,24 @@ export const HeroSection: React.FC = () => {
 
   const trustIndicators = [
     {
-      title: 'Zero Synthetic Wax',
-      desc: 'Cold-water bubble rinse',
-      icon: Leaf,
+      title: 'Within 24 Hours',
+      desc: 'Farm-to-door morning harvest',
+      icon: Clock,
     },
     {
-      title: '6–9 AM Delivery',
-      desc: 'Direct morning dispatch',
-      icon: Truck,
+      title: 'Ozone Clean',
+      desc: 'Triple-stage bubble wash',
+      icon: Sparkles,
     },
     {
-      title: 'Tested Batches',
-      desc: 'Verified farm harvests',
+      title: 'Nitrate Tested',
+      desc: 'Batch residue screening',
+      icon: FlaskConical,
+    },
+    {
+      title: 'HACCP Hygiene',
+      desc: 'HACCP checks (in progress)',
       icon: ShieldCheck,
-    },
-    {
-      title: 'Farm Fresh',
-      desc: 'From our partner farms',
-      icon: Sprout,
     },
   ];
 
