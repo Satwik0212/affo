@@ -5,24 +5,51 @@ import { adminApi } from '../../lib/api/admin';
 import { isDemoMode } from '../../lib/api/config';
 import type { OrderSummary } from '../../lib/api/orders';
 import { ErrorState } from '../../components/ui/ErrorState';
-import { Skeleton } from '../../components/ui/Skeleton';
 import { OrderStatus } from '../../types';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
-import { formatCurrency, formatDateTime } from '../../lib/utils';
-import { Search } from 'lucide-react';
+import { useToast } from '../../components/ui/Toast';
+import {
+  AdminEmptyState,
+  AdminPageHeader,
+  AdminStatusPill,
+  AdminSummaryStrip,
+  AdminTableSkeleton,
+  ADMIN_FIELD_CLASS,
+  ADMIN_SELECT_CLASS,
+  PRIMARY_GREEN_BTN_CLASS,
+  formatAdminStatusLabel,
+  getOrderStatusTone,
+  useIsDesktop,
+} from '../../components/admin/AdminPageUI';
+import { cn, formatCurrency, formatDateTime } from '../../lib/utils';
+import {
+  CheckCircle2,
+  Clock,
+  Search,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
+
+type ApiOrderSort = 'newest' | 'oldest' | 'total-desc' | 'total-asc';
 
 export const AdminOrdersPage: React.FC = () => {
   const demoMode = isDemoMode();
+  const isDesktop = useIsDesktop();
   const navigate = useNavigate();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const { orders } = useAppStore();
 
   const [apiOrders, setApiOrders] = useState<OrderSummary[]>([]);
   const [apiNextCursor, setApiNextCursor] = useState<string | null>(null);
   const [apiLoading, setApiLoading] = useState(!demoMode);
+  const [apiLoadingMore, setApiLoadingMore] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [apiRetryTick, setApiRetryTick] = useState(0);
+  const [apiSearchQuery, setApiSearchQuery] = useState('');
+  const [apiStatusFilter, setApiStatusFilter] = useState('all');
+  const [apiSortBy, setApiSortBy] = useState<ApiOrderSort>('newest');
 
   useEffect(() => {
     if (demoMode) return;
@@ -78,43 +105,302 @@ export const AdminOrdersPage: React.FC = () => {
     });
   }, [orders, selectedStatus, searchQuery]);
 
+  const apiSummaryItems = useMemo(() => {
+    const delivered = apiOrders.filter((o) => o.status === 'delivered').length;
+    const active = apiOrders.filter(
+      (o) => !['delivered', 'cancelled', 'failed'].includes(o.status)
+    ).length;
+    return [
+      {
+        label: 'Total orders',
+        value: apiOrders.length,
+        hint: 'Across loaded orders',
+        icon: ShoppingBag,
+        tone: 'green' as const,
+      },
+      {
+        label: 'In progress',
+        value: active,
+        hint: 'Pending or in fulfillment',
+        icon: Clock,
+        tone: active > 0 ? ('amber' as const) : ('neutral' as const),
+      },
+      {
+        label: 'Delivered',
+        value: delivered,
+        hint: 'Completed orders',
+        icon: CheckCircle2,
+        tone: 'green' as const,
+      },
+    ];
+  }, [apiOrders]);
+
+  const apiStatusOptions = useMemo(() => {
+    const unique = new Set(apiOrders.map((o) => o.status));
+    return Array.from(unique).sort();
+  }, [apiOrders]);
+
+  const filteredApiOrders = useMemo(() => {
+    const q = apiSearchQuery.trim().toLowerCase();
+    const list = apiOrders.filter((o) => {
+      if (apiStatusFilter !== 'all' && o.status !== apiStatusFilter) return false;
+      if (q && !o.number.toLowerCase().includes(q) && !o.id.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      switch (apiSortBy) {
+        case 'oldest':
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        case 'total-desc':
+          return b.total.amount_minor - a.total.amount_minor;
+        case 'total-asc':
+          return a.total.amount_minor - b.total.amount_minor;
+        case 'newest':
+        default:
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      }
+    });
+  }, [apiOrders, apiSearchQuery, apiStatusFilter, apiSortBy]);
+
   if (!demoMode) {
-    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
-    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
+    const handleClearApiFilters = () => {
+      setApiSearchQuery('');
+      setApiStatusFilter('all');
+      setApiSortBy('newest');
+    };
+
     return (
-      <div className="space-y-6 pb-20">
-        <div>
-          <h2 className="font-heading text-2xl font-normal text-ink">Orders Queue</h2>
-          <p className="text-xs text-muted font-mono mt-0.5">{apiOrders.length} orders loaded</p>
+      <div className="space-y-6 pb-16">
+        <AdminPageHeader
+          title="Orders Queue"
+          subtitle={
+            apiLoading
+              ? 'Loading orders…'
+              : `${filteredApiOrders.length} of ${apiOrders.length} ${
+                  apiOrders.length === 1 ? 'order' : 'orders'
+                } shown`
+          }
+        />
+
+        <AdminSummaryStrip
+          ariaLabel="Orders summary"
+          items={apiSummaryItems}
+          loading={apiLoading}
+        />
+
+        <div className="bg-white rounded-card border border-line p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="relative flex-1 max-w-md">
+            <label htmlFor="api-orders-search" className="sr-only">
+              Search orders by order number
+            </label>
+            <Search
+              aria-hidden="true"
+              className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            />
+            <input
+              id="api-orders-search"
+              type="search"
+              value={apiSearchQuery}
+              onChange={(e) => setApiSearchQuery(e.target.value)}
+              placeholder="Search by order number..."
+              className={cn(ADMIN_FIELD_CLASS, 'pl-10 pr-9 h-10 py-0')}
+            />
+            {apiSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setApiSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-muted hover:text-ink hover:bg-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-forest"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <select
+              aria-label="Filter orders by status"
+              value={apiStatusFilter}
+              onChange={(e) => setApiStatusFilter(e.target.value)}
+              className={ADMIN_SELECT_CLASS}
+            >
+              <option value="all">All statuses</option>
+              {apiStatusOptions.map((st) => (
+                <option key={st} value={st}>
+                  {formatAdminStatusLabel(st)}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort orders"
+              value={apiSortBy}
+              onChange={(e) => setApiSortBy(e.target.value as ApiOrderSort)}
+              className={ADMIN_SELECT_CLASS}
+            >
+              <option value="newest">Sort: Newest first</option>
+              <option value="oldest">Sort: Oldest first</option>
+              <option value="total-desc">Sort: Total (High to low)</option>
+              <option value="total-asc">Sort: Total (Low to high)</option>
+            </select>
+          </div>
         </div>
-        <div className="bg-white rounded-card border border-line divide-y divide-line">
-          {apiOrders.map((ord) => (
-            <div key={ord.id} className="p-4 flex items-center justify-between gap-4 text-xs">
-              <div>
-                <p className="font-mono font-semibold text-ink text-sm">{ord.number}</p>
-                <p className="text-muted">{ord.status} • {ord.payment_status} • {formatDateTime(ord.created_at)}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="font-semibold tabular-nums">{formatCurrency(ord.total.amount_minor / 100)}</span>
-                <Button variant="outline" size="sm" onClick={() => navigate(`/admin/orders/${encodeURIComponent(ord.id)}`)}>
-                  Manage
-                </Button>
-              </div>
+
+        {apiLoading ? (
+          <AdminTableSkeleton
+            isDesktop={isDesktop}
+            headers={['Order', 'Created', 'Payment', 'Status', 'Total', 'Actions']}
+            label="Loading orders"
+          />
+        ) : apiError ? (
+          <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />
+        ) : filteredApiOrders.length === 0 ? (
+          <AdminEmptyState
+            title="No orders match your filters"
+            description="Try adjusting your search query or status filter."
+            actionLabel="Clear filters"
+            onAction={handleClearApiFilters}
+            icon={ShoppingBag}
+          />
+        ) : isDesktop ? (
+          <div className="bg-white rounded-card border border-line overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left font-sans text-sm border-collapse">
+                <thead className="bg-cream border-b border-line">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Order
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Created
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Payment
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80 text-right">
+                      Total
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80 text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filteredApiOrders.map((ord) => (
+                    <tr key={ord.id} className="hover:bg-cream/80 transition-colors">
+                      <td className="px-4 py-4">
+                        <span className="font-mono text-xs font-semibold text-ink">
+                          {ord.number}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 font-sans text-xs text-muted tabular-nums whitespace-nowrap">
+                        {formatDateTime(ord.created_at)}
+                      </td>
+                      <td className="px-4 py-4">
+                        <AdminStatusPill
+                          label={formatAdminStatusLabel(ord.payment_status)}
+                          tone={getOrderStatusTone(ord.payment_status)}
+                        />
+                      </td>
+                      <td className="px-4 py-4">
+                        <AdminStatusPill
+                          label={formatAdminStatusLabel(ord.status)}
+                          tone={getOrderStatusTone(ord.status)}
+                        />
+                      </td>
+                      <td className="px-4 py-4 text-right font-sans font-semibold text-ink tabular-nums whitespace-nowrap">
+                        {formatCurrency(ord.total.amount_minor / 100)}
+                      </td>
+                      <td className="px-4 py-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/admin/orders/${encodeURIComponent(ord.id)}`)}
+                          className={PRIMARY_GREEN_BTN_CLASS}
+                        >
+                          Manage
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ))}
-        </div>
-        {apiNextCursor && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={async () => {
-              const more = await adminApi.getOrders({ cursor: apiNextCursor });
-              setApiOrders((prev) => [...prev, ...more.items]);
-              setApiNextCursor(more.next_cursor);
-            }}
-          >
-            Load more
-          </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredApiOrders.map((ord) => (
+              <article
+                key={ord.id}
+                className="bg-white rounded-card border border-line p-4 space-y-4"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-sm font-semibold text-ink truncate">
+                      {ord.number}
+                    </p>
+                    <p className="font-sans text-xs text-muted mt-0.5 tabular-nums">
+                      {formatDateTime(ord.created_at)}
+                    </p>
+                  </div>
+                  <p className="font-sans text-sm font-semibold text-ink tabular-nums shrink-0">
+                    {formatCurrency(ord.total.amount_minor / 100)}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-line">
+                  <AdminStatusPill
+                    label={formatAdminStatusLabel(ord.status)}
+                    tone={getOrderStatusTone(ord.status)}
+                  />
+                  <AdminStatusPill
+                    label={formatAdminStatusLabel(ord.payment_status)}
+                    tone={getOrderStatusTone(ord.payment_status)}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/admin/orders/${encodeURIComponent(ord.id)}`)}
+                  className={cn(PRIMARY_GREEN_BTN_CLASS, 'w-full')}
+                >
+                  Manage
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {apiNextCursor && !apiLoading && (
+          <div className="flex justify-center sm:justify-start">
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              isLoading={apiLoadingMore}
+              onClick={async () => {
+                setApiLoadingMore(true);
+                try {
+                  const more = await adminApi.getOrders({ cursor: apiNextCursor });
+                  setApiOrders((prev) => [...prev, ...more.items]);
+                  setApiNextCursor(more.next_cursor);
+                } catch (err) {
+                  toast.error(
+                    'Load failed',
+                    err instanceof Error ? err.message : 'Unable to load more orders.'
+                  );
+                } finally {
+                  setApiLoadingMore(false);
+                }
+              }}
+              className="font-sans"
+            >
+              Load more
+            </Button>
+          </div>
         )}
       </div>
     );
@@ -125,10 +411,10 @@ export const AdminOrdersPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
         <div>
-          <h2 className="font-heading text-2xl font-normal text-ink">
+          <h1 className="font-heading text-2xl sm:text-3xl font-normal text-ink">
             Orders Queue
-          </h2>
-          <p className="text-xs text-muted font-mono mt-0.5">
+          </h1>
+          <p className="font-sans text-sm text-muted mt-1 tabular-nums">
             {orders.length} total orders recorded • Real-time fulfillment queue
           </p>
         </div>

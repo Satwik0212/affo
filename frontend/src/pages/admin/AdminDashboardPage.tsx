@@ -13,14 +13,23 @@ import { useAppStore } from '../../store/AppStoreContext';
 import { adminApi, type AdminReportSummary } from '../../lib/api/admin';
 import { isDemoMode } from '../../lib/api/config';
 import { ErrorState } from '../../components/ui/ErrorState';
-import { Skeleton } from '../../components/ui/Skeleton';
 import { formatCurrency } from '../../lib/utils';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import {
+  AdminPageHeader,
+  AdminSummaryStrip,
+  PRIMARY_GREEN_BTN_CLASS,
+} from '../../components/admin/AdminPageUI';
+import {
   Plus,
   ArrowRight,
   Boxes,
+  IndianRupee,
+  ShoppingBag,
+  Clock,
+  Package,
+  MapPin,
 } from 'lucide-react';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -60,31 +69,134 @@ export const AdminDashboardPage: React.FC = () => {
   }, [demoMode, apiRetryTick]);
 
   if (!demoMode) {
-    if (apiLoading) return <Skeleton className="h-72 w-full rounded-card" />;
-    if (apiError) return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
-    if (!apiSummary) return null;
+    if (apiError) {
+      return <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />;
+    }
+
+    const summaryCards = [
+      {
+        label: 'Total revenue',
+        value: apiSummary ? formatCurrency(apiSummary.total_revenue.amount_minor / 100) : '—',
+        hint: apiSummary?.timezone ? `Timezone: ${apiSummary.timezone}` : 'Server-calculated total',
+        icon: IndianRupee,
+        tone: 'green' as const,
+      },
+      {
+        label: 'Total orders',
+        value: apiSummary ? apiSummary.total_orders : 0,
+        hint: 'Orders recorded in range',
+        icon: ShoppingBag,
+        tone: 'blue' as const,
+      },
+      {
+        label: 'Pending orders',
+        value: apiSummary ? apiSummary.pending_orders : 0,
+        hint: 'Awaiting fulfillment',
+        icon: Clock,
+        tone: apiSummary && apiSummary.pending_orders > 0 ? ('amber' as const) : ('neutral' as const),
+      },
+      {
+        label: 'Active products',
+        value: apiSummary ? apiSummary.active_products : 0,
+        hint: 'Published in catalog',
+        icon: Package,
+        tone: 'green' as const,
+      },
+    ];
+
+    const quickLinks = [
+      {
+        title: 'Orders Queue',
+        description: 'Review incoming orders, capture COD, and share WhatsApp dispatch.',
+        to: '/admin/orders',
+        icon: ShoppingBag,
+      },
+      {
+        title: 'Farm Inventory',
+        description: 'Monitor variant availability, low stock alerts, and adjustment history.',
+        to: '/admin/inventory',
+        icon: Boxes,
+      },
+      {
+        title: 'Produce Catalog',
+        description: 'Manage products, variants, images, and publication status.',
+        to: '/admin/products',
+        icon: Package,
+      },
+      {
+        title: 'Delivery & PINs',
+        description: 'Configure serviceable PIN codes, delivery fees, and time slots.',
+        to: '/admin/delivery',
+        icon: MapPin,
+      },
+    ];
+
     return (
-      <div className="space-y-6 pb-20">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white rounded-card border border-line p-5">
-            <p className="text-xs text-muted">Total Revenue</p>
-            <p className="text-2xl font-semibold text-ink mt-1 tabular-nums">
-              {formatCurrency(apiSummary.total_revenue.amount_minor / 100)}
-            </p>
+      <div className="space-y-6 pb-16">
+        <AdminPageHeader
+          title="Operations Dashboard"
+          subtitle="Live summary of revenue, orders, and active catalog."
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={() => navigate('/admin/inventory')}
+                icon={<Boxes aria-hidden="true" className="w-3.5 h-3.5" />}
+                className="font-sans"
+              >
+                Inventory
+              </Button>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/products/new')}
+                className={PRIMARY_GREEN_BTN_CLASS}
+              >
+                <Plus aria-hidden="true" className="w-3.5 h-3.5" />
+                <span>Add Produce</span>
+              </button>
+            </>
+          }
+        />
+
+        <AdminSummaryStrip
+          ariaLabel="Operations summary"
+          items={summaryCards}
+          loading={apiLoading}
+        />
+
+        <section aria-label="Quick navigation" className="space-y-4">
+          <h2 className="font-heading text-lg font-normal text-ink">Quick Actions</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {quickLinks.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className="group bg-white rounded-card border border-line p-4 flex flex-col justify-between gap-4 hover:border-forest/50 hover:bg-cream/40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
+                >
+                  <div className="space-y-2">
+                    <div className="w-10 h-10 rounded-[10px] bg-mint text-forest border border-forest/15 flex items-center justify-center">
+                      <Icon aria-hidden="true" className="w-5 h-5 stroke-[1.75]" />
+                    </div>
+                    <h3 className="font-sans text-sm font-semibold text-ink group-hover:text-forest transition-colors">
+                      {item.title}
+                    </h3>
+                    <p className="font-sans text-xs text-muted leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-forest">
+                    Open
+                    <ArrowRight aria-hidden="true" className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
-          <div className="bg-white rounded-card border border-line p-5">
-            <p className="text-xs text-muted">Total Orders</p>
-            <p className="text-2xl font-semibold text-ink mt-1 tabular-nums">{apiSummary.total_orders}</p>
-          </div>
-          <div className="bg-white rounded-card border border-line p-5">
-            <p className="text-xs text-muted">Pending Orders</p>
-            <p className="text-2xl font-semibold text-ink mt-1 tabular-nums">{apiSummary.pending_orders}</p>
-          </div>
-          <div className="bg-white rounded-card border border-line p-5">
-            <p className="text-xs text-muted">Active Products</p>
-            <p className="text-2xl font-semibold text-ink mt-1 tabular-nums">{apiSummary.active_products}</p>
-          </div>
-        </div>
+        </section>
       </div>
     );
   }
@@ -153,10 +265,10 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Top Bar with Quick Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
         <div>
-          <h2 className="font-heading text-2xl font-normal text-ink">
+          <h1 className="font-heading text-2xl sm:text-3xl font-normal text-ink">
             Operations Overview
-          </h2>
-          <p className="text-xs text-muted mt-0.5 font-mono">
+          </h1>
+          <p className="font-sans text-sm text-muted mt-1">
             Morning dispatch status and catalog inventory
           </p>
         </div>

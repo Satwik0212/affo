@@ -11,8 +11,16 @@ import { Drawer } from '../../components/ui/Drawer';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../components/ui/Toast';
-import { formatDateTime } from '../../lib/utils';
-import { Bell, ShieldCheck } from 'lucide-react';
+import {
+  AdminPageHeader,
+  AdminStatusPill,
+  AdminSummaryStrip,
+  ADMIN_FIELD_CLASS,
+  ADMIN_SELECT_CLASS,
+  PRIMARY_GREEN_BTN_CLASS,
+} from '../../components/admin/AdminPageUI';
+import { cn, formatDateTime } from '../../lib/utils';
+import { Activity, Bell, ShieldCheck } from 'lucide-react';
 
 export const AdminAuditPage: React.FC = () => {
   const demoMode = isDemoMode();
@@ -192,31 +200,57 @@ export const AdminAuditPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-8 pb-20">
-      <div>
-        <h2 className="font-heading text-2xl font-normal text-ink">Audit Log &amp; Internal Alerts</h2>
-        <p className="text-xs text-muted mt-0.5">
-          Inspect sanitized operational audit events and manage internal admin notifications.
-        </p>
-      </div>
+    <div className="space-y-6 pb-16">
+      <AdminPageHeader
+        title="Audit Log & Internal Alerts"
+        subtitle="Inspect sanitized operational audit events and manage internal admin notifications."
+      />
+
+      <AdminSummaryStrip
+        ariaLabel="Audit and notifications summary"
+        items={[
+          {
+            label: 'Loaded audit events',
+            value: events.length,
+            hint: 'Click any row for payload detail',
+            icon: ShieldCheck,
+            tone: 'green',
+          },
+          {
+            label: 'Unread alerts',
+            value: unreadCount,
+            hint: 'Internal admin notifications',
+            icon: Bell,
+            tone: unreadCount > 0 ? 'amber' : 'neutral',
+          },
+          {
+            label: 'Loaded alerts',
+            value: notifications.length,
+            hint: 'In selected channel filter',
+            icon: Activity,
+            tone: 'blue',
+          },
+        ]}
+        loading={eventsLoading && notifLoading}
+      />
 
       {/* Notifications Panel */}
-      <div className="bg-white rounded-card border border-line p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-card border border-line p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <Bell className="w-4 h-4 text-forest" />
-            <h3 className="font-heading text-lg text-ink">
+            <Bell aria-hidden="true" className="w-4 h-4 text-forest" />
+            <h2 className="font-heading text-lg font-normal text-ink">
               Internal Notifications ({unreadCount} unread)
-            </h3>
+            </h2>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label="Filter notifications by channel"
               value={notifChannelFilter}
               onChange={(e) =>
                 setNotifChannelFilter(e.target.value as AdminNotificationChannel | 'all')
               }
-              className="px-2.5 py-1.5 rounded-[8px] border border-line text-xs text-ink bg-white"
+              className={cn(ADMIN_SELECT_CLASS, 'h-9 text-xs')}
             >
               <option value="all">All channels</option>
               <option value="in_app">In-App</option>
@@ -227,8 +261,10 @@ export const AdminAuditPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
+              type="button"
               disabled={unreadCount === 0}
               onClick={handleMarkAllRead}
+              className="font-sans"
             >
               Mark all read
             </Button>
@@ -236,27 +272,34 @@ export const AdminAuditPage: React.FC = () => {
         </div>
 
         {notifLoading ? (
-          <Skeleton className="h-24 w-full rounded-lg" />
+          <div role="status" aria-busy="true" aria-label="Loading notifications" className="space-y-2">
+            <Skeleton className="h-14 w-full rounded-[10px]" />
+            <Skeleton className="h-14 w-full rounded-[10px]" />
+          </div>
         ) : notifications.length === 0 ? (
-          <p className="text-xs text-muted">No notifications found.</p>
+          <p className="font-sans text-sm text-muted py-4 text-center">No notifications found.</p>
         ) : (
-          <div className="divide-y divide-line">
+          <div className="divide-y divide-line border border-line rounded-[10px] overflow-hidden">
             {notifications.map((n) => (
-              <div key={n.id} className="py-3 flex items-start justify-between gap-3 text-xs">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-ink">{n.title}</span>
-                    <span className="font-mono text-[10px] uppercase text-muted">{n.channel}</span>
+              <div key={n.id} className="p-4 flex items-start justify-between gap-4 font-sans text-xs bg-white hover:bg-cream/60 transition-colors">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-sm text-ink">{n.title}</span>
+                    <AdminStatusPill label={n.channel.toUpperCase()} tone="neutral" />
                     {!n.is_read && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-forest text-white">
-                        Unread
-                      </span>
+                      <AdminStatusPill label="Unread" tone="green" />
                     )}
                   </div>
-                  <p className="text-muted mt-0.5">{n.body}</p>
+                  <p className="text-muted text-sm">{n.body}</p>
                 </div>
                 {!n.is_read && (
-                  <Button variant="ghost" size="sm" onClick={() => handleMarkRead(n.id)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    type="button"
+                    onClick={() => handleMarkRead(n.id)}
+                    className="font-sans shrink-0"
+                  >
                     Mark read
                   </Button>
                 )}
@@ -265,14 +308,14 @@ export const AdminAuditPage: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleCreateNotification} className="pt-3 border-t border-line grid grid-cols-1 sm:grid-cols-4 gap-2">
+        <form onSubmit={handleCreateNotification} className="pt-4 border-t border-line grid grid-cols-1 sm:grid-cols-4 gap-2">
           <input
             type="text"
             aria-label="Notification title"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Notification title..."
-            className="px-2.5 py-1.5 rounded-[8px] border border-line text-xs text-ink"
+            className={cn(ADMIN_FIELD_CLASS, 'h-9 py-0 text-xs')}
           />
           <input
             type="text"
@@ -280,31 +323,35 @@ export const AdminAuditPage: React.FC = () => {
             value={newBody}
             onChange={(e) => setNewBody(e.target.value)}
             placeholder="Message body..."
-            className="px-2.5 py-1.5 rounded-[8px] border border-line text-xs text-ink sm:col-span-2"
+            className={cn(ADMIN_FIELD_CLASS, 'h-9 py-0 text-xs sm:col-span-2')}
           />
           <div className="flex items-center gap-2">
             <select
               aria-label="Notification channel"
               value={newChannel}
               onChange={(e) => setNewChannel(e.target.value as AdminNotificationChannel)}
-              className="px-2 py-1.5 rounded-[8px] border border-line text-xs text-ink bg-white"
+              className={cn(ADMIN_SELECT_CLASS, 'h-9 text-xs flex-1')}
             >
               <option value="in_app">in_app</option>
               <option value="email">email</option>
               <option value="sms">sms</option>
               <option value="whatsapp">whatsapp</option>
             </select>
-            <Button type="submit" variant="primary" size="sm" isLoading={sendingNotif}>
-              Send
-            </Button>
+            <button
+              type="submit"
+              disabled={sendingNotif}
+              className={PRIMARY_GREEN_BTN_CLASS}
+            >
+              {sendingNotif ? 'Sending…' : 'Send'}
+            </button>
           </div>
         </form>
       </div>
 
       {/* Audit Events Panel */}
-      <div className="bg-white rounded-card border border-line p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="font-heading text-lg text-ink">Audit Events</h3>
+      <div className="bg-white rounded-card border border-line p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 className="font-heading text-lg font-normal text-ink">Audit Events</h2>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
@@ -312,7 +359,7 @@ export const AdminAuditPage: React.FC = () => {
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
               placeholder="Filter action..."
-              className="px-2.5 py-1.5 rounded-[8px] border border-line text-xs text-ink"
+              className={cn(ADMIN_FIELD_CLASS, 'h-9 py-0 text-xs w-auto')}
             />
             <input
               type="text"
@@ -320,59 +367,67 @@ export const AdminAuditPage: React.FC = () => {
               value={entityTypeFilter}
               onChange={(e) => setEntityTypeFilter(e.target.value)}
               placeholder="Entity type..."
-              className="px-2.5 py-1.5 rounded-[8px] border border-line text-xs text-ink"
+              className={cn(ADMIN_FIELD_CLASS, 'h-9 py-0 text-xs w-auto')}
             />
             <input
               type="date"
               aria-label="Audit start date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-[8px] border border-line text-xs text-ink"
+              className={cn(ADMIN_FIELD_CLASS, 'h-9 py-0 text-xs w-auto')}
             />
             <input
               type="date"
               aria-label="Audit end date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-[8px] border border-line text-xs text-ink"
+              className={cn(ADMIN_FIELD_CLASS, 'h-9 py-0 text-xs w-auto')}
             />
           </div>
         </div>
 
         {eventsLoading ? (
-          <Skeleton className="h-48 w-full rounded-lg" />
+          <div role="status" aria-busy="true" aria-label="Loading audit events" className="space-y-2">
+            <Skeleton className="h-14 w-full rounded-[10px]" />
+            <Skeleton className="h-14 w-full rounded-[10px]" />
+            <Skeleton className="h-14 w-full rounded-[10px]" />
+          </div>
         ) : eventsError ? (
           <ErrorState message={eventsError} />
         ) : events.length === 0 ? (
-          <p className="text-xs text-muted">No matching audit events.</p>
+          <p className="font-sans text-sm text-muted py-6 text-center">No matching audit events.</p>
         ) : (
           <>
-            <div className="divide-y divide-line">
+            <div className="divide-y divide-line border border-line rounded-[10px] overflow-hidden">
               {events.map((ev) => (
                 <button
                   key={ev.id}
                   type="button"
                   onClick={() => handleOpenEventDetail(ev.id)}
-                  className="w-full text-left py-3 flex items-center justify-between gap-4 text-xs hover:bg-cream/50 px-2 rounded"
+                  className="w-full text-left p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs bg-white hover:bg-cream/80 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-forest"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-mono font-semibold text-ink">{ev.action}</p>
-                    <p className="text-muted">
+                    <p className="font-sans text-muted mt-0.5">
                       {ev.entity_type}
                       {ev.entity_id ? ` • ${ev.entity_id}` : ''}
                     </p>
                   </div>
-                  <span className="text-muted">{formatDateTime(ev.created_at)}</span>
+                  <span className="font-sans text-muted tabular-nums shrink-0">
+                    {formatDateTime(ev.created_at)}
+                  </span>
                 </button>
               ))}
             </div>
             {eventsNextCursor && (
-              <div className="flex justify-center pt-2">
+              <div className="flex justify-center sm:justify-start pt-2">
                 <Button
                   variant="outline"
                   size="sm"
+                  type="button"
                   onClick={handleLoadMoreEvents}
                   isLoading={eventsLoadingMore}
+                  className="font-sans"
                 >
                   Load more events
                 </Button>

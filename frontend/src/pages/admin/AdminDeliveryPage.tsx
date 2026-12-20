@@ -212,15 +212,15 @@ const PinServiceabilitySection: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 pb-20">
-      <div>
-        <h2 className="font-heading text-2xl font-normal text-ink">
+    <div className="space-y-6 pb-16">
+      <header>
+        <h1 className="font-heading text-2xl sm:text-3xl font-normal text-ink">
           Delivery &amp; PIN Serviceability
-        </h2>
-        <p className="text-xs text-muted mt-0.5">
+        </h1>
+        <p className="font-sans text-sm text-muted mt-2">
           Configure serviceable 6-digit PIN codes, minimum order amounts, and delivery fees.
         </p>
-      </div>
+      </header>
 
       {/* Add PIN Form */}
       <form
@@ -286,11 +286,12 @@ const PinServiceabilitySection: React.FC = () => {
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="inline-flex items-center gap-2 text-xs text-ink">
+          <label className="inline-flex items-center gap-2 font-sans text-sm text-ink cursor-pointer">
             <input
               type="checkbox"
               checked={newActive}
               onChange={(e) => setNewActive(e.target.checked)}
+              className="w-4 h-4 accent-forest rounded"
             />
             Active immediately
           </label>

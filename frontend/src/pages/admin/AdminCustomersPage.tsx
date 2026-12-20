@@ -15,11 +15,34 @@ import { Customer } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Drawer } from '../../components/ui/Drawer';
 import { useToast } from '../../components/ui/Toast';
-import { formatCurrency, formatDate, formatDateTime } from '../../lib/utils';
-import { AlertCircle, Search, MapPin, ShoppingBag } from 'lucide-react';
+import {
+  AdminEmptyState,
+  AdminPageHeader,
+  AdminStatusPill,
+  AdminSummaryStrip,
+  AdminTableSkeleton,
+  ADMIN_FIELD_CLASS,
+  ADMIN_SELECT_CLASS,
+  PRIMARY_GREEN_BTN_CLASS,
+  formatAdminStatusLabel,
+  getOrderStatusTone,
+  useIsDesktop,
+} from '../../components/admin/AdminPageUI';
+import { cn, formatCurrency, formatDate, formatDateTime } from '../../lib/utils';
+import {
+  AlertCircle,
+  Search,
+  MapPin,
+  ShoppingBag,
+  Users,
+  UserCheck,
+  UserX,
+  X,
+} from 'lucide-react';
 
 export const AdminCustomersPage: React.FC = () => {
   const demoMode = isDemoMode();
+  const isDesktop = useIsDesktop();
   const navigate = useNavigate();
   const { customers, orders } = useAppStore();
   const toast = useToast();
@@ -215,31 +238,79 @@ export const AdminCustomersPage: React.FC = () => {
     });
   }, [customers, searchQuery]);
 
-  if (!demoMode) {
-    return (
-      <div className="space-y-6 pb-20">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
-          <div>
-            <h2 className="font-heading text-2xl font-normal text-ink">
-              Customer Directory ({apiCustomers.length})
-            </h2>
-            <p className="text-xs text-muted mt-0.5">
-              Search customers, inspect order counts, toggle status, or resolve deletion requests.
-            </p>
-          </div>
-        </div>
+  const apiSummaryItems = useMemo(() => {
+    const activeCount = apiCustomers.filter((c) => c.status === 'active').length;
+    const attentionCount = apiCustomers.filter((c) =>
+      ['suspended', 'pending_deletion'].includes(c.status)
+    ).length;
+    return [
+      {
+        label: 'Loaded customers',
+        value: apiCustomers.length,
+        hint: 'Current result set',
+        icon: Users,
+        tone: 'green' as const,
+      },
+      {
+        label: 'Active',
+        value: activeCount,
+        hint: 'In good standing',
+        icon: UserCheck,
+        tone: 'green' as const,
+      },
+      {
+        label: 'Needs review',
+        value: attentionCount,
+        hint: 'Suspended or pending deletion',
+        icon: UserX,
+        tone: attentionCount > 0 ? ('amber' as const) : ('neutral' as const),
+      },
+    ];
+  }, [apiCustomers]);
 
-        <div className="bg-white rounded-card border border-line p-4 flex flex-wrap items-center gap-3 justify-between">
-          <div className="relative max-w-sm w-full">
-            <Search className="w-3.5 h-3.5 text-muted absolute left-3.5 top-3 pointer-events-none" />
+  if (!demoMode) {
+    const handleClearCustomerFilters = () => {
+      setApiSearchQuery('');
+      setApiStatusFilter('all');
+    };
+
+    return (
+      <div className="space-y-6 pb-16">
+        <AdminPageHeader
+          title="Customer Directory"
+          subtitle="Search customers, inspect order counts, toggle status, or resolve deletion requests."
+        />
+
+        <AdminSummaryStrip
+          ariaLabel="Customer summary"
+          items={apiSummaryItems}
+          loading={apiLoading}
+        />
+
+        <div className="bg-white rounded-card border border-line p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="relative flex-1 max-w-md">
+            <Search
+              aria-hidden="true"
+              className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            />
             <input
               type="text"
               aria-label="Search customers"
               value={apiSearchQuery}
               onChange={(e) => setApiSearchQuery(e.target.value)}
               placeholder="Search name, phone, or email..."
-              className="w-full bg-cream/50 border border-line rounded-[10px] pl-9 pr-3 py-1.5 text-xs text-ink focus:outline-none focus:border-forest"
+              className={cn(ADMIN_FIELD_CLASS, 'pl-10 pr-9 h-10 py-0')}
             />
+            {apiSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setApiSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-muted hover:text-ink hover:bg-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-forest"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
           <select
             aria-label="Filter by customer status"
@@ -247,7 +318,7 @@ export const AdminCustomersPage: React.FC = () => {
             onChange={(e) =>
               setApiStatusFilter(e.target.value as AdminCustomerStatusFilter | 'all')
             }
-            className="bg-white border border-line rounded-[10px] px-3 py-1.5 text-xs text-ink"
+            className={ADMIN_SELECT_CLASS}
           >
             <option value="all">All statuses</option>
             <option value="active">Active</option>
@@ -258,49 +329,133 @@ export const AdminCustomersPage: React.FC = () => {
         </div>
 
         {apiLoading ? (
-          <Skeleton className="h-72 w-full rounded-card" />
+          <AdminTableSkeleton
+            isDesktop={isDesktop}
+            headers={['Customer', 'Phone', 'Email', 'Status', 'Actions']}
+            label="Loading customers"
+          />
         ) : apiError ? (
           <ErrorState message={apiError} onRetry={() => setApiRetryTick((t) => t + 1)} />
         ) : apiCustomers.length === 0 ? (
-          <div className="bg-white rounded-card border border-line p-8 text-center text-xs text-muted">
-            No matching customers found.
+          <AdminEmptyState
+            title="No matching customers found."
+            description="Try adjusting your search query or status filter."
+            actionLabel="Clear filters"
+            onAction={handleClearCustomerFilters}
+            icon={Users}
+          />
+        ) : isDesktop ? (
+          <div className="bg-white rounded-card border border-line overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left font-sans text-sm border-collapse">
+                <thead className="bg-cream border-b border-line">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Customer
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Phone
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Email
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink/80 text-right">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {apiCustomers.map((c) => (
+                    <tr
+                      key={c.id}
+                      onClick={() => openApiCustomerDetail(c.id)}
+                      className="hover:bg-cream/80 transition-colors cursor-pointer"
+                    >
+                      <td className="px-4 py-4 font-sans font-medium text-ink">{c.name}</td>
+                      <td className="px-4 py-4 font-sans text-xs text-ink tabular-nums whitespace-nowrap">
+                        {c.phone}
+                      </td>
+                      <td className="px-4 py-4 font-sans text-xs text-muted">
+                        {c.email || '—'}
+                      </td>
+                      <td className="px-4 py-4">
+                        <AdminStatusPill
+                          label={formatAdminStatusLabel(c.status)}
+                          tone={getOrderStatusTone(c.status)}
+                        />
+                      </td>
+                      <td className="px-4 py-4 text-right">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openApiCustomerDetail(c.id);
+                          }}
+                          className={PRIMARY_GREEN_BTN_CLASS}
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : (
-          <>
-            <div className="bg-white rounded-card border border-line divide-y divide-line">
-              {apiCustomers.map((c) => (
+          <div className="space-y-4">
+            {apiCustomers.map((c) => (
+              <article
+                key={c.id}
+                className="bg-white rounded-card border border-line p-4 space-y-4"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => openApiCustomerDetail(c.id)}
+                      className="font-sans text-sm font-semibold text-ink text-left hover:text-forest focus:outline-none focus-visible:ring-2 focus-visible:ring-forest rounded"
+                    >
+                      {c.name}
+                    </button>
+                    <p className="font-sans text-xs text-muted mt-0.5 tabular-nums">{c.phone}</p>
+                    {c.email ? (
+                      <p className="font-sans text-xs text-muted mt-0.5 truncate">{c.email}</p>
+                    ) : null}
+                  </div>
+                  <AdminStatusPill
+                    label={formatAdminStatusLabel(c.status)}
+                    tone={getOrderStatusTone(c.status)}
+                  />
+                </div>
                 <button
-                  key={c.id}
                   type="button"
                   onClick={() => openApiCustomerDetail(c.id)}
-                  className="w-full text-left p-4 flex items-center justify-between text-xs hover:bg-cream/50 transition-colors"
+                  className={cn(PRIMARY_GREEN_BTN_CLASS, 'w-full')}
                 >
-                  <div>
-                    <p className="font-medium text-ink text-sm">{c.name}</p>
-                    <p className="text-muted">
-                      {c.phone} {c.email ? `• ${c.email}` : ''}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-muted capitalize">{c.status}</span>
-                    <span className="text-forest font-medium">View</span>
-                  </div>
+                  View
                 </button>
-              ))}
-            </div>
-            {apiNextCursor && (
-              <div className="flex justify-center">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleLoadMoreApiCustomers}
-                  isLoading={apiLoadingMore}
-                >
-                  Load more customers
-                </Button>
-              </div>
-            )}
-          </>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {apiNextCursor && !apiLoading && (
+          <div className="flex justify-center sm:justify-start">
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={handleLoadMoreApiCustomers}
+              isLoading={apiLoadingMore}
+              className="font-sans"
+            >
+              Load more customers
+            </Button>
+          </div>
         )}
 
         <Drawer

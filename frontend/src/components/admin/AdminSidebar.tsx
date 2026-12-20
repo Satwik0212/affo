@@ -87,37 +87,29 @@ const AdminSidebarView: React.FC<{
 }> = ({ navItems, onCloseMobile }) => {
 
   return (
-    <aside className="w-[240px] bg-forest-deep text-[#DDE6D6] h-full flex flex-col justify-between shrink-0 select-none border-r border-[#144723]">
-      <div>
-        {/* Admin Header with Brand Logo */}
-        <div className="h-16 px-5 flex items-center justify-between border-b border-[#144723]">
-          <Link to="/admin" className="flex items-center gap-2.5">
-            <img
-              src="/brand/logo-simple.png"
-              alt="Annapurna"
-              className="h-7 w-auto brightness-110"
-            />
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-heading font-normal text-white text-base tracking-tight">
-                अन्नपूर्णा
-              </span>
-              <span className="text-[11px] font-mono text-lime uppercase tracking-wider font-medium">
-                Owner
-              </span>
-            </div>
-          </Link>
+    <aside className="w-[240px] bg-forest-deep text-[#DDE6D6] h-full flex flex-col shrink-0 select-none">
+      {/* Admin Header with Brand Logo */}
+      <div className="h-16 px-4 bg-white border-b border-r border-line flex items-center justify-center relative shrink-0">
+        <Link to="/admin" className="flex items-center justify-center">
+          <img
+            src="/brand/logo-simple.png"
+            alt="Annapurna Farm Fresh & Organics"
+            className="h-11 w-auto object-contain"
+          />
+        </Link>
 
-          {onCloseMobile && (
-            <button
-              onClick={onCloseMobile}
-              className="lg:hidden p-1.5 rounded text-[#DDE6D6]/70 hover:text-white hover:bg-white/10"
-              aria-label="Close sidebar"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        {onCloseMobile && (
+          <button
+            onClick={onCloseMobile}
+            className="lg:hidden absolute right-3 p-1.5 rounded text-ink/70 hover:text-ink hover:bg-black/5"
+            aria-label="Close sidebar"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
 
+      <div className="flex-1 flex flex-col justify-between border-r border-[#144723]">
         {/* Navigation List */}
         <nav className="p-3 space-y-0.5">
           {navItems.map((item) => {
@@ -167,20 +159,20 @@ const AdminSidebarView: React.FC<{
             );
           })}
         </nav>
-      </div>
 
-      {/* Sidebar Footer Link */}
-      <div className="p-3 border-t border-[#144723] space-y-2">
-        <Link
-          to="/"
-          className="w-full flex items-center justify-between h-9 px-3 rounded-[8px] text-[12px] text-[#DDE6D6]/80 hover:text-white hover:bg-white/5 transition-colors font-mono group"
-        >
-          <span>View Storefront</span>
-          <ArrowUpRight className="w-3.5 h-3.5 text-[#DDE6D6]/60 group-hover:text-lime" />
-        </Link>
-        <p className="text-[10px] text-[#DDE6D6]/40 text-center font-mono">
-          Annapurna v1.0
-        </p>
+        {/* Sidebar Footer Link */}
+        <div className="p-3 border-t border-[#144723] space-y-2">
+          <Link
+            to="/"
+            className="w-full flex items-center justify-between h-9 px-3 rounded-[8px] text-[12px] text-[#DDE6D6]/80 hover:text-white hover:bg-white/5 transition-colors font-mono group"
+          >
+            <span>View Storefront</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#DDE6D6]/60 group-hover:text-lime" />
+          </Link>
+          <p className="text-[10px] text-[#DDE6D6]/40 text-center font-mono">
+            Annapurna v1.0 · Owner
+          </p>
+        </div>
       </div>
     </aside>
   );
