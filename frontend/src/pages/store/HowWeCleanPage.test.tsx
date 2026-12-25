@@ -40,7 +40,7 @@ describe('HowWeCleanPage (Batch 3)', () => {
     expect(screen.getByText(/HACCP Certification — In Progress/i)).toBeInTheDocument();
   });
 
-  it('displays only the 4 verified food-safety clippings and supports lightbox navigation', async () => {
+  it('displays the 5 selected news clippings and supports lightbox navigation', async () => {
     render(
       <MemoryRouter>
         <HowWeCleanPage />
@@ -48,19 +48,23 @@ describe('HowWeCleanPage (Batch 3)', () => {
     );
 
     const images = screen.getAllByRole('img');
-    expect(images).toHaveLength(4);
+    expect(images).toHaveLength(5);
     for (const img of images) {
       expect(img.getAttribute('src')).not.toMatch(/unused-/);
     }
 
+    expect(
+      screen.getByRole('button', { name: /Patented AI Organic Coating & Sorting Machine/i })
+    ).toBeInTheDocument();
+
     // Open first clipping lightbox
     fireEvent.click(screen.getByRole('button', { name: /Drain-Water Vegetable Farming/i }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('1 / 4')).toBeInTheDocument();
+    expect(within(dialog).getByText('1 / 5')).toBeInTheDocument();
 
     // Advance to next clipping
     fireEvent.click(within(dialog).getByRole('button', { name: 'Next clipping' }));
-    expect(within(dialog).getByText('2 / 4')).toBeInTheDocument();
+    expect(within(dialog).getByText('2 / 5')).toBeInTheDocument();
 
     // Close lightbox
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));

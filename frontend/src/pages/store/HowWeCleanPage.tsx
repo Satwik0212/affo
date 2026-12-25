@@ -140,6 +140,16 @@ const NEWS_CLIPPINGS: NewsClipping[] = [
     summary:
       'Following a reported illness incident, the district food team collected watermelon and fruit samples for lab testing; doctors noted initial symptoms pointed toward a possible viral infection pending lab confirmation.',
   },
+  {
+    id: 'ai-organic-coating-machine',
+    image: '/images/news/indore-bhopal-ai-organic-coating-machine.jpg',
+    alt: 'DB Star Indore and Bhopal newspaper feature on a patented AI organic coating and sorting machine',
+    source: 'Dainik Bhaskar — DB Star, Indore / Bhopal',
+    dateLabel: '20 Sep 2025',
+    title: 'Patented AI Organic Coating & Sorting Machine (Research Feature)',
+    summary:
+      'Newspaper feature highlighting a patented automated cleaning, sorting, organic coating, and drying machine developed by four professors from Indore and Bhopal colleges to reduce post-harvest spoilage and extend freshness.',
+  },
 ];
 
 export const HowWeCleanPage: React.FC = () => {
@@ -372,14 +382,25 @@ export const HowWeCleanPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-          {NEWS_CLIPPINGS.map((clip, idx) => (
+          {NEWS_CLIPPINGS.map((clip, idx) => {
+            const isWideFeature =
+              NEWS_CLIPPINGS.length % 2 === 1 && idx === NEWS_CLIPPINGS.length - 1;
+            return (
             <button
               key={clip.id}
               type="button"
               onClick={() => setSelectedIndex(idx)}
-              className="group flex flex-col text-left rounded-card border border-line bg-white overflow-hidden shadow-soft hover:shadow-floating transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 cursor-pointer"
+              className={`group flex flex-col text-left rounded-card border border-line bg-white overflow-hidden shadow-soft hover:shadow-floating transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 cursor-pointer ${
+                isWideFeature ? 'sm:col-span-2 md:flex-row' : ''
+              }`}
             >
-              <div className="relative aspect-[4/3] bg-cream overflow-hidden border-b border-line">
+              <div
+                className={`relative bg-cream overflow-hidden border-line ${
+                  isWideFeature
+                    ? 'aspect-[4/3] md:w-1/2 md:aspect-auto md:min-h-[260px] border-b md:border-b-0 md:border-r'
+                    : 'aspect-[4/3] border-b'
+                }`}
+              >
                 <img
                   src={clip.image}
                   alt={clip.alt}
@@ -391,7 +412,7 @@ export const HowWeCleanPage: React.FC = () => {
                   Read Clipping
                 </span>
               </div>
-              <div className="p-5 space-y-2 flex-1 flex flex-col">
+              <div className={`p-5 space-y-2 flex-1 flex flex-col ${isWideFeature ? 'md:justify-center md:p-7' : ''}`}>
                 <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-forest">
                   <span>{clip.source}</span>
                   <span className="text-muted font-medium">{clip.dateLabel}</span>
@@ -404,7 +425,8 @@ export const HowWeCleanPage: React.FC = () => {
                 </p>
               </div>
             </button>
-          ))}
+            );
+          })}
         </div>
 
         <p className="font-sans text-xs text-muted border-t border-line pt-4 leading-relaxed">
