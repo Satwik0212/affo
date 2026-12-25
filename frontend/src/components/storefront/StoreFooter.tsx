@@ -29,9 +29,17 @@ export const StoreFooter: React.FC = () => {
                 ? 'Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers and delivered to your doorstep across Delhi NCR.'
                 : 'Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers. Delivery availability and charges are checked at checkout.'}
             </p>
-            <p className="font-hindi text-xs text-lime/80 font-medium pt-1">
-              अन्नपूर्णा – सबके लिए स्वस्थ और शुद्ध भोजन
-            </p>
+            <div className="space-y-1 pt-1">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white">
+                Serving Health
+              </p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-lime/90">
+                Naturally • Scientifically • Responsibly
+              </p>
+              <p className="font-hindi text-xs text-lime/80 font-medium pt-0.5">
+                अन्नपूर्णा – सबके लिए स्वस्थ और शुद्ध भोजन
+              </p>
+            </div>
           </div>
 
           {/* Column 2: Shop Produce (2 cols) */}

@@ -121,7 +121,7 @@ export const HeroSection: React.FC = () => {
             <div className="flex items-center gap-3 text-white/95 w-fit">
               <span className="w-8 sm:w-12 h-px bg-white/60" />
               <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] font-sans drop-shadow-sm whitespace-nowrap">
-                Farm Fresh, Delivered
+                Serving Health
               </span>
               <span className="w-8 sm:w-12 h-px bg-white/60" />
             </div>
@@ -148,10 +148,15 @@ export const HeroSection: React.FC = () => {
               </span>
             </h1>
 
-            {/* D. Hindi Supporting Line in Warm Golden Yellow */}
-            <p className="font-hindi text-lg sm:text-xl text-amber-300 font-medium tracking-wide drop-shadow-sm">
-              अन्नपूर्णा – सबके लिए स्वस्थ भोजन
-            </p>
+            {/* D. Secondary Brand Slogan & Hindi Supporting Line */}
+            <div className="space-y-1.5">
+              <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.18em] text-lime-200 font-sans drop-shadow-sm">
+                Naturally • Scientifically • Responsibly
+              </p>
+              <p className="font-hindi text-lg sm:text-xl text-amber-300 font-medium tracking-wide drop-shadow-sm">
+                अन्नपूर्णा – सबके लिए स्वस्थ भोजन
+              </p>
+            </div>
 
             {/* E. Description */}
             <p className="text-sm sm:text-base text-white/90 max-w-lg leading-relaxed font-sans font-normal drop-shadow-xs">
