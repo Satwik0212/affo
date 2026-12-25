@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { isDemoMode } from '../../lib/api/config';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
@@ -362,6 +362,35 @@ export const HomePage: React.FC = () => {
       {/* 6. OUR PROCESS: ANIMATED TIMELINE (Sequential 1->2->3->4)    */}
       {/* ============================================================ */}
       <ProcessTimelineSection />
+
+      {/* ============================================================ */}
+      {/* 6B. COMPACT FOOD-SAFETY & NEWS REPORTS TEASER                */}
+      {/* ============================================================ */}
+      <motion.section
+        {...sectionReveal}
+        className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
+      >
+        <div className="rounded-card border border-line bg-cream p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-1.5 max-w-2xl">
+            <span className="text-[11px] font-semibold uppercase tracking-eyebrow text-forest">
+              Food-Safety Awareness
+            </span>
+            <h2 className="font-heading text-xl sm:text-2xl font-medium text-ink">
+              Why ozone cleaning &amp; nitrate screening matter
+            </h2>
+            <p className="font-sans text-xs sm:text-sm text-muted leading-relaxed">
+              Read our simple guide on ozonated water washing, normal vs. excess nitrates, and published local food-safety news clippings.
+            </p>
+          </div>
+          <Link
+            to="/how-we-clean"
+            className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-white hover:bg-mint/50 border border-line text-forest-deep text-xs sm:text-sm font-semibold px-4 h-10 shrink-0 transition-colors"
+          >
+            <span>View guide &amp; news reports</span>
+            <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+      </motion.section>
 
       {/* ============================================================ */}
       {/* 7. DARK SECTION (Forest-Deep): "Why Annapurna" + Partner Marquee */}
