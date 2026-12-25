@@ -10,7 +10,7 @@ import { QuantityStepper } from '../ui/QuantityStepper';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
-import { Eye, Plus, Check, Sun, ShieldCheck } from 'lucide-react';
+import { Eye, Plus, Sun, ShieldCheck } from 'lucide-react';
 import { getProductImageUrl } from '../../lib/images';
 
 export type StorefrontCardProduct = Omit<Product, 'stockQuantity' | 'price'> & {
@@ -47,8 +47,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
   const [isTouchedExpanded, setIsTouchedExpanded] = useState(false);
-  const [justAddedPulse, setJustAddedPulse] = useState(false);
-  const [apiAdding, setApiAdding] = useState(false);
+  const [apiCartQty, setApiCartQty] = useState(0);
+  const [apiBusy, setApiBusy] = useState(false);
 
   const requiresVariantSelection =
     Boolean(hasMultipleVariants) || priceLabel === 'View options';
@@ -57,7 +57,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     !requiresVariantSelection && (demoMode || Boolean(singleVariantId));
 
   const cartItem = cart.find((i) => i.productId === product.id);
-  const cartQty = demoMode && canQuickAdd ? (cartItem?.quantity || 0) : 0;
+  const cartQty = demoMode
+    ? canQuickAdd
+      ? cartItem?.quantity || 0
+      : 0
+    : canQuickAdd
+      ? apiCartQty
+      : 0;
   const isOutOfStock =
     isAvailable !== undefined ? !isAvailable : (product.stockQuantity ?? 0) <= 0;
   const isLowStock =
@@ -92,17 +98,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     }
     if (demoMode) {
       addToCart(product.id, 1);
-      setJustAddedPulse(true);
-      setTimeout(() => setJustAddedPulse(false), 900);
       toast.success('Added to basket', `${product.name} (${product.unitLabel})`);
       return;
     }
-    if (!singleVariantId || apiAdding) return;
-    setApiAdding(true);
+    if (!singleVariantId || apiBusy) return;
+    setApiBusy(true);
     try {
-      await ordersApi.upsertCartItem(singleVariantId, 1);
-      setJustAddedPulse(true);
-      setTimeout(() => setJustAddedPulse(false), 900);
+      const res = await ordersApi.upsertCartItem(singleVariantId, 1);
+      const line = res.items?.find((item) => item.variant_id === singleVariantId);
+      setApiCartQty(line?.quantity ?? 1);
       toast.success('Added to basket', `${product.name} (${product.unitLabel})`);
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
@@ -112,15 +116,40 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       }
       toast.error('Could not add item', err instanceof Error ? err.message : 'Please try again.');
     } finally {
-      setApiAdding(false);
+      setApiBusy(false);
     }
   };
 
-  const handleQtyChange = (newQty: number) => {
-    if (newQty <= 0) {
-      removeFromCart(product.id);
-    } else {
-      updateCartQty(product.id, newQty);
+  const handleQtyChange = async (newQty: number) => {
+    if (demoMode) {
+      if (newQty <= 0) {
+        removeFromCart(product.id);
+      } else {
+        updateCartQty(product.id, newQty);
+      }
+      return;
+    }
+    if (!singleVariantId || apiBusy) return;
+    setApiBusy(true);
+    try {
+      if (newQty <= 0) {
+        await ordersApi.removeCartItem(singleVariantId);
+        setApiCartQty(0);
+      } else {
+        const clamped = Math.min(99, newQty);
+        const res = await ordersApi.upsertCartItem(singleVariantId, clamped);
+        const line = res.items?.find((item) => item.variant_id === singleVariantId);
+        setApiCartQty(line?.quantity ?? clamped);
+      }
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        toast.info('Sign in required', 'Please sign in to update your basket.');
+        navigate('/login');
+        return;
+      }
+      toast.error('Could not update quantity', err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setApiBusy(false);
     }
   };
 
@@ -262,29 +291,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               ) : cartQty > 0 ? (
                 <QuantityStepper
                   quantity={cartQty}
-                  max={product.stockQuantity}
-                  min={0}
+                  max={product.stockQuantity ?? 99}
+                  min={1}
                   showDeleteAtMin={true}
+                  disabled={apiBusy}
                   onChange={handleQtyChange}
                   size="sm"
                 />
               ) : (
                 <button
                   type="button"
+                  disabled={apiBusy}
                   onClick={handleAddToCart}
-                  className="px-4 py-2 bg-red hover:bg-red-hover text-white rounded-lg text-xs font-semibold shadow-2xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 bg-red hover:bg-red-hover text-white rounded-lg text-xs font-semibold shadow-2xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  {justAddedPulse ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                      <span>Added</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                      <span>Add</span>
-                    </>
-                  )}
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Add</span>
                 </button>
               )}
             </div>
@@ -389,17 +411,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               ) : cartQty > 0 ? (
                 <QuantityStepper
                   quantity={cartQty}
-                  max={product.stockQuantity}
-                  min={0}
+                  max={product.stockQuantity ?? 99}
+                  min={1}
                   showDeleteAtMin={true}
+                  disabled={apiBusy}
                   onChange={handleQtyChange}
                   size="sm"
                 />
               ) : (
                 <button
                   type="button"
+                  disabled={apiBusy}
                   onClick={handleAddToCart}
-                  className="px-2.5 py-1 bg-red hover:bg-red-hover text-white rounded-md text-xs font-semibold shadow-2xs transition-colors active:scale-95"
+                  className="px-2.5 py-1 bg-red hover:bg-red-hover text-white rounded-md text-xs font-semibold shadow-2xs transition-colors active:scale-95 disabled:opacity-60"
                 >
                   Add
                 </button>
@@ -562,29 +586,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             ) : cartQty > 0 ? (
               <QuantityStepper
                 quantity={cartQty}
-                max={product.stockQuantity}
-                min={0}
+                max={product.stockQuantity ?? 99}
+                min={1}
                 showDeleteAtMin={true}
+                disabled={apiBusy}
                 onChange={handleQtyChange}
                 size="sm"
               />
             ) : (
               <button
                 type="button"
+                disabled={apiBusy}
                 onClick={handleAddToCart}
-                className="px-3.5 py-1.5 bg-red hover:bg-red-hover text-white rounded-[9px] text-xs font-semibold shadow-2xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 bg-red hover:bg-red-hover text-white rounded-[9px] text-xs font-semibold shadow-2xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
-                {justAddedPulse ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                    <span>Added</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                    <span>Add</span>
-                  </>
-                )}
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>Add</span>
               </button>
             )}
           </div>
@@ -684,9 +701,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 <div className="flex items-center gap-3">
                   <QuantityStepper
                     quantity={cartQty}
-                    max={product.stockQuantity}
-                    min={0}
+                    max={product.stockQuantity ?? 99}
+                    min={1}
                     showDeleteAtMin={true}
+                    disabled={apiBusy}
                     onChange={handleQtyChange}
                     size="md"
                   />
@@ -697,6 +715,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   variant="primary"
                   size="md"
                   fullWidth
+                  disabled={apiBusy}
                   onClick={handleAddToCart}
                   icon={<Plus className="w-4 h-4 stroke-[2.5]" />}
                 >
