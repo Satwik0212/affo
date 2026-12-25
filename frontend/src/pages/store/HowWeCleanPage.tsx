@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   ChevronLeft,
@@ -143,8 +143,18 @@ const NEWS_CLIPPINGS: NewsClipping[] = [
 ];
 
 export const HowWeCleanPage: React.FC = () => {
+  const location = useLocation();
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const selectedClipping = selectedIndex !== null ? NEWS_CLIPPINGS[selectedIndex] : null;
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const id = location.hash.slice(1);
+    const timer = window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [location.hash]);
 
   const handlePrevClipping = () => {
     setSelectedIndex((prev) =>
