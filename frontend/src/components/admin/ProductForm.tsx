@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Product } from '../../types';
 import { useAppStore } from '../../store/AppStoreContext';
+import { adminApi } from '../../lib/api/admin';
 import { catalogueApi } from '../../lib/api/catalogue';
 import { isDemoMode } from '../../lib/api/config';
 import { Button } from '../ui/Button';
@@ -21,7 +22,10 @@ const productSchema = z
     price: z.coerce.number().min(1, 'Selling price must be at least ₹1'),
     compareAtPrice: z.coerce.number().optional().nullable(),
     unitLabel: z.string().min(1, 'Pack unit label required (e.g. 1 kg, 500 g)'),
-    stockQuantity: z.coerce.number().min(0, 'Stock cannot be negative'),
+    stockQuantity: z.coerce
+      .number()
+      .int('Stock quantity must be a whole number')
+      .min(0, 'Stock cannot be negative'),
     isActive: z.boolean(),
   })
   .refine(
@@ -159,8 +163,41 @@ export const ProductForm: React.FC<ProductFormProps> = ({
           await catalogueApi.updateAdminProduct(initialProduct.id, payload);
           toast.success('Product Updated', `${data.name} saved.`);
         } else {
-          await catalogueApi.createAdminProduct(payload);
-          toast.success('Product Added', `${data.name} created.`);
+          const created = await catalogueApi.createAdminProduct(payload);
+          const initialStock = Math.trunc(data.stockQuantity);
+          if (initialStock > 0) {
+            const variantId = created.variants?.[0]?.id;
+            if (!variantId) {
+              toast.error(
+                'Product Created, Stock Not Added',
+                `${data.name} was created, but no variant was returned. Please add stock in Farm Inventory.`
+              );
+              navigate('/admin/inventory');
+              return;
+            }
+            try {
+              await adminApi.adjustInventory({
+                variant_id: variantId,
+                delta: initialStock,
+                reason: 'Initial stock on product creation',
+              });
+              toast.success(
+                'Product Added',
+                `${data.name} created with ${initialStock} units in stock.`
+              );
+            } catch (stockErr) {
+              toast.error(
+                'Product Created, Stock Failed',
+                `${data.name} was saved, but initial stock could not be added (${
+                  stockErr instanceof Error ? stockErr.message : 'error'
+                }). Adjust stock in Farm Inventory.`
+              );
+              navigate('/admin/inventory');
+              return;
+            }
+          } else {
+            toast.success('Product Added', `${data.name} created.`);
+          }
         }
         navigate('/admin/products');
       } catch (err) {
@@ -356,23 +393,34 @@ export const ProductForm: React.FC<ProductFormProps> = ({
 
             {/* Stock Quantity & Active Status */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-              {demoMode ? (
+              {demoMode || !isEditing ? (
                 <Input
-                  label="Stock Quantity (Units)"
+                  label={demoMode ? 'Stock Quantity (Units)' : 'Initial Stock Quantity (Units)'}
                   type="number"
                   min="0"
+                  step="1"
                   {...register('stockQuantity')}
                   error={errors.stockQuantity?.message}
-                  helperText="≤ 10 triggers low stock warning"
-                  required
+                  helperText={
+                    demoMode
+                      ? '≤ 10 triggers low stock warning'
+                      : 'Saved to the inventory ledger right after creating the product.'
+                  }
+                  required={demoMode}
                 />
               ) : (
                 <div className="rounded-[10px] border border-line bg-cream/40 px-3 py-2.5 flex flex-col justify-center">
                   <span className="text-xs font-medium text-ink">
-                    Stock Quantity{isEditing && initialProduct ? ` (On hand: ${initialProduct.stockQuantity})` : ''}
+                    Stock Quantity{initialProduct ? ` (On hand: ${initialProduct.stockQuantity})` : ''}
                   </span>
                   <span className="text-[11px] text-muted mt-0.5">
-                    Read-only here in API mode; manage stock in Farm Inventory.
+                    Read-only here in API mode; manage stock in{' '}
+                    <Link
+                      to="/admin/inventory"
+                      className="font-semibold text-forest hover:text-forest-deep underline underline-offset-2"
+                    >
+                      Farm Inventory →
+                    </Link>
                   </span>
                 </div>
               )}

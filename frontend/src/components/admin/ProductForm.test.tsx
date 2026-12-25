@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProductForm } from './ProductForm';
+import { adminApi } from '../../lib/api/admin';
 import { catalogueApi } from '../../lib/api/catalogue';
+
+const mockToastSuccess = vi.fn();
+const mockToastError = vi.fn();
 
 vi.mock('../../lib/api/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/api/config')>();
@@ -28,8 +32,8 @@ vi.mock('../../store/AppStoreContext', () => ({
 
 vi.mock('../ui/Toast', () => ({
   useToast: () => ({
-    success: vi.fn(),
-    error: vi.fn(),
+    success: mockToastSuccess,
+    error: mockToastError,
     info: vi.fn(),
   }),
 }));
@@ -37,10 +41,12 @@ vi.mock('../ui/Toast', () => ({
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  mockToastSuccess.mockReset();
+  mockToastError.mockReset();
 });
 
 describe('ProductForm API mode validation', () => {
-  it('loads real API categories, marks unsupported fields unavailable, and rejects blob URLs', async () => {
+  it('loads real API categories, enables Initial Stock on new products, and rejects blob URLs', async () => {
     vi.spyOn(catalogueApi, 'getCategories').mockResolvedValue({
       items: [{ id: 'cat-uuid-1', slug: 'vegetables', name: 'Fresh Vegetables' }],
       next_cursor: null,
@@ -66,7 +72,7 @@ describe('ProductForm API mode validation', () => {
     });
 
     expect(screen.getByText(/Unavailable in API mode/i)).toBeInTheDocument();
-    expect(screen.getByText(/Read-only here in API mode/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Initial Stock Quantity \(Units\)/i)).toBeInTheDocument();
 
     // Submit too-short name/description to verify Zod validation messages
     fireEvent.change(screen.getByPlaceholderText(/Organic Seedless Watermelon/i), {
@@ -97,5 +103,166 @@ describe('ProductForm API mode validation', () => {
       expect(screen.getByText(/Temporary blob:.*not supported|cannot be saved/i)).toBeInTheDocument();
     });
     expect(createSpy).not.toHaveBeenCalled();
+  });
+
+  it('creates product and adds initial stock via inventory ledger when Initial Stock > 0', async () => {
+    vi.spyOn(catalogueApi, 'getCategories').mockResolvedValue({
+      items: [{ id: 'cat-uuid-1', slug: 'vegetables', name: 'Fresh Vegetables' }],
+      next_cursor: null,
+    });
+    const createSpy = vi.spyOn(catalogueApi, 'createAdminProduct').mockResolvedValue({
+      id: 'prod-new',
+      slug: 'fresh-tomato',
+      name: 'Fresh Tomato',
+      description: 'Fresh ozone-washed farm tomatoes.',
+      category: { id: 'cat-uuid-1', slug: 'vegetables', name: 'Fresh Vegetables' },
+      images: [],
+      variants: [
+        {
+          id: 'var-uuid-1',
+          sku: 'AFFO-1234',
+          label: '1 kg',
+          unit: '1 kg',
+          price: { amount_minor: 3000, currency: 'INR' },
+          available: false,
+        },
+      ],
+    });
+    const adjustSpy = vi.spyOn(adminApi, 'adjustInventory').mockResolvedValue({
+      movement_id: 'mov-1',
+      variant_id: 'var-uuid-1',
+      on_hand: 50,
+      reserved: 0,
+      available: 50,
+    });
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/admin/products/new']}>
+        <Routes>
+          <Route path="/admin/products/new" element={<ProductForm isEditing={false} />} />
+          <Route path="/admin/products" element={<div>Products List</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Fresh Vegetables' })).toHaveValue('cat-uuid-1');
+    });
+
+    fireEvent.change(screen.getByPlaceholderText(/Organic Seedless Watermelon/i), {
+      target: { value: 'Fresh Tomato' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Cultivation notes/i), {
+      target: { value: 'Fresh ozone-washed farm tomatoes.' },
+    });
+    fireEvent.change(screen.getByLabelText(/Initial Stock Quantity \(Units\)/i), {
+      target: { value: '50' },
+    });
+
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledTimes(1);
+      expect(adjustSpy).toHaveBeenCalledWith({
+        variant_id: 'var-uuid-1',
+        delta: 50,
+        reason: 'Initial stock on product creation',
+      });
+      expect(screen.getByText('Products List')).toBeInTheDocument();
+    });
+  });
+
+  it('redirects to Farm Inventory with an error toast if product creation succeeds but stock adjustment fails', async () => {
+    vi.spyOn(catalogueApi, 'getCategories').mockResolvedValue({
+      items: [{ id: 'cat-uuid-1', slug: 'vegetables', name: 'Fresh Vegetables' }],
+      next_cursor: null,
+    });
+    vi.spyOn(catalogueApi, 'createAdminProduct').mockResolvedValue({
+      id: 'prod-new',
+      slug: 'fresh-tomato',
+      name: 'Fresh Tomato',
+      description: 'Fresh ozone-washed farm tomatoes.',
+      category: { id: 'cat-uuid-1', slug: 'vegetables', name: 'Fresh Vegetables' },
+      images: [],
+      variants: [
+        {
+          id: 'var-uuid-1',
+          sku: 'AFFO-1234',
+          label: '1 kg',
+          unit: '1 kg',
+          price: { amount_minor: 3000, currency: 'INR' },
+          available: false,
+        },
+      ],
+    });
+    vi.spyOn(adminApi, 'adjustInventory').mockRejectedValue(new Error('Service unavailable'));
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/admin/products/new']}>
+        <Routes>
+          <Route path="/admin/products/new" element={<ProductForm isEditing={false} />} />
+          <Route path="/admin/inventory" element={<div>Farm Inventory Page</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Fresh Vegetables' })).toHaveValue('cat-uuid-1');
+    });
+
+    fireEvent.change(screen.getByPlaceholderText(/Organic Seedless Watermelon/i), {
+      target: { value: 'Fresh Tomato' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Cultivation notes/i), {
+      target: { value: 'Fresh ozone-washed farm tomatoes.' },
+    });
+    fireEvent.change(screen.getByLabelText(/Initial Stock Quantity \(Units\)/i), {
+      target: { value: '25' },
+    });
+
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => {
+      expect(mockToastError).toHaveBeenCalledWith(
+        'Product Created, Stock Failed',
+        expect.stringContaining('Service unavailable')
+      );
+      expect(screen.getByText('Farm Inventory Page')).toBeInTheDocument();
+    });
+  });
+
+  it('keeps stock read-only on edit page and links directly to Farm Inventory', async () => {
+    vi.spyOn(catalogueApi, 'getCategories').mockResolvedValue({
+      items: [{ id: 'cat-uuid-1', slug: 'dairy', name: 'Farm Dairy & Ghee' }],
+      next_cursor: null,
+    });
+
+    render(
+      <MemoryRouter>
+        <ProductForm
+          isEditing={true}
+          initialProduct={{
+            id: 'prod-1',
+            name: 'Dev A2 Bilona Ghee',
+            description: 'Developer-only sample product.',
+            categoryId: 'cat-uuid-1',
+            image: '',
+            price: 100,
+            unitLabel: '500 ml',
+            stockQuantity: 11,
+            isActive: true,
+            createdAt: '',
+            updatedAt: '',
+          }}
+        />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/On hand: 11/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Read-only here in API mode/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Farm Inventory/i })).toHaveAttribute(
+      'href',
+      '/admin/inventory'
+    );
   });
 });
