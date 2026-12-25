@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { authApi, type AuthCustomer } from '../../lib/api/auth';
 import { catalogueApi } from '../../lib/api/catalogue';
 import { isDemoMode } from '../../lib/api/config';
-import { ordersApi } from '../../lib/api/orders';
+import { ordersApi, subscribeCartUpdated } from '../../lib/api/orders';
 import {
   serviceabilityApi,
   formatServiceabilityError,
@@ -77,6 +77,31 @@ export const StoreHeader: React.FC = () => {
   useEffect(() => {
     if (demoMode) return;
     let cancelled = false;
+    const applyCart = (items: Array<{ quantity: number; display_price?: { amount_minor: number } | null }>) => {
+      if (cancelled) return;
+      setApiCartCount(items.reduce((sum, i) => sum + i.quantity, 0));
+      setApiCartTotal(
+        items.reduce(
+          (sum, i) => sum + ((i.display_price?.amount_minor ?? 0) / 100) * i.quantity,
+          0
+        )
+      );
+    };
+    const unsubscribeCart = subscribeCartUpdated(({ cart }) => {
+      if (cart) {
+        applyCart(cart.items);
+        return;
+      }
+      ordersApi
+        .getCart()
+        .then((res) => applyCart(res.items))
+        .catch(() => {
+          if (!cancelled) {
+            setApiCartCount(0);
+            setApiCartTotal(0);
+          }
+        });
+    });
     catalogueApi
       .getCategories()
       .then((res) => {
@@ -85,17 +110,7 @@ export const StoreHeader: React.FC = () => {
       .catch(() => {});
     ordersApi
       .getCart()
-      .then((res) => {
-        if (!cancelled) {
-          setApiCartCount(res.items.reduce((sum, i) => sum + i.quantity, 0));
-          setApiCartTotal(
-            res.items.reduce(
-              (sum, i) => sum + ((i.display_price?.amount_minor ?? 0) / 100) * i.quantity,
-              0
-            )
-          );
-        }
-      })
+      .then((res) => applyCart(res.items))
       .catch(() => {
         if (!cancelled) {
           setApiCartCount(0);
@@ -134,6 +149,7 @@ export const StoreHeader: React.FC = () => {
       });
     return () => {
       cancelled = true;
+      unsubscribeCart();
     };
   }, [demoMode, location.pathname]);
 

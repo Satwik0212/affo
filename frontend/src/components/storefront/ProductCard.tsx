@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Product } from '../../types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { isDemoMode } from '../../lib/api/config';
 import { ApiClientError } from '../../lib/api/client';
-import { ordersApi } from '../../lib/api/orders';
+import { ordersApi, subscribeCartUpdated } from '../../lib/api/orders';
 import { formatCurrency } from '../../lib/utils';
 import { QuantityStepper } from '../ui/QuantityStepper';
 import { Button } from '../ui/Button';
@@ -64,6 +64,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     : canQuickAdd
       ? apiCartQty
       : 0;
+
+  useEffect(() => {
+    if (demoMode || !singleVariantId) return;
+    return subscribeCartUpdated(({ cart: nextCart, removedVariantId }) => {
+      if (removedVariantId === singleVariantId) {
+        setApiCartQty(0);
+        return;
+      }
+      if (nextCart) {
+        const line = nextCart.items.find((item) => item.variant_id === singleVariantId);
+        setApiCartQty(line?.quantity ?? 0);
+      }
+    });
+  }, [demoMode, singleVariantId]);
   const isOutOfStock =
     isAvailable !== undefined ? !isAvailable : (product.stockQuantity ?? 0) <= 0;
   const isLowStock =

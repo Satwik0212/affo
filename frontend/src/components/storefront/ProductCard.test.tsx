@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProductCard } from './ProductCard';
-import { ordersApi } from '../../lib/api/orders';
+import { CART_UPDATED_EVENT, ordersApi } from '../../lib/api/orders';
 
 vi.mock('../../lib/api/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/api/config')>();
@@ -96,6 +96,49 @@ describe('ProductCard API-mode quantity stepper', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Decrease quantity' }));
     await waitFor(() => {
       expect(removeSpy).toHaveBeenCalledWith('var-1');
+      expect(screen.getByRole('button', { name: /Add/i })).toBeInTheDocument();
+    });
+  });
+
+  it('syncs quantity live when cart updated events fire from header/drawer/order completion', async () => {
+    render(
+      <MemoryRouter>
+        <ProductCard
+          product={{
+            id: 'prod-1',
+            name: 'Fresh Papaya',
+            categoryId: 'cat-1',
+            description: 'Sweet ripe papaya.',
+            price: 65,
+            unitLabel: '1 pc',
+            image: '',
+            isActive: true,
+            createdAt: '',
+            updatedAt: '',
+          }}
+          layout="list"
+          isAvailable={true}
+          categoryName="Fresh Fruits"
+          singleVariantId="var-1"
+        />
+      </MemoryRouter>
+    );
+
+    window.dispatchEvent(
+      new CustomEvent(CART_UPDATED_EVENT, {
+        detail: { cart: { items: [{ variant_id: 'var-1', quantity: 3 }] } },
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByText('3')).toBeInTheDocument();
+    });
+
+    window.dispatchEvent(
+      new CustomEvent(CART_UPDATED_EVENT, {
+        detail: { removedVariantId: 'var-1' },
+      })
+    );
+    await waitFor(() => {
       expect(screen.getByRole('button', { name: /Add/i })).toBeInTheDocument();
     });
   });
