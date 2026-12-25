@@ -141,6 +141,15 @@ export const ProductForm: React.FC<ProductFormProps> = ({
         toast.error('Invalid Image URL', msg);
         return;
       }
+      if (
+        trimmedImage &&
+        !/^(https?:\/\/|\/)/i.test(trimmedImage)
+      ) {
+        const msg = 'Enter a valid HTTPS URL (https://...) or a site path starting with /images/.';
+        setImageError(msg);
+        toast.error('Invalid Image URL', msg);
+        return;
+      }
       if (categoriesLoading || categoriesError || apiCategories.length === 0) {
         toast.error('Categories Unavailable', 'Wait for live categories to load before saving.');
         return;
@@ -426,13 +435,16 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 ) : (
                   <div className="flex-1 space-y-1.5">
                     <input
-                      type="url"
+                      type="text"
+                      inputMode="url"
                       value={imagePreview}
                       onChange={(e) => {
                         const val = e.target.value;
                         setImagePreview(val);
                         if (val.trim().startsWith('blob:')) {
                           setImageError('Temporary blob: URLs are not supported in API mode.');
+                        } else if (val.trim() && !/^(https?:\/\/|\/)/i.test(val.trim())) {
+                          setImageError('Enter a valid https:// URL or a path starting with /images/.');
                         } else {
                           setImageError(null);
                         }

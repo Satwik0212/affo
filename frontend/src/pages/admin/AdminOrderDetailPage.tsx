@@ -17,9 +17,11 @@ import { useToast } from '../../components/ui/Toast';
 import {
   AdminStatusPill,
   PRIMARY_GREEN_BTN_CLASS,
+} from '../../components/admin/AdminPageUI';
+import {
   formatAdminStatusLabel,
   getOrderStatusTone,
-} from '../../components/admin/AdminPageUI';
+} from '../../components/admin/adminPageHelpers';
 import { formatCurrency, formatDateTime } from '../../lib/utils';
 import {
   AlertCircle,

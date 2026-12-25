@@ -1,32 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
 import { Skeleton, TableRowSkeleton } from '../ui/Skeleton';
 import { PackageOpen } from 'lucide-react';
-
-const DESKTOP_MEDIA_QUERY = '(min-width: 768px)';
-
-export function useIsDesktop(query: string = DESKTOP_MEDIA_QUERY): boolean {
-  const [isDesktop, setIsDesktop] = useState(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return true;
-    }
-    return window.matchMedia(query).matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-    const mediaQuery = window.matchMedia(query);
-    const handleChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
-    setIsDesktop(mediaQuery.matches);
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, [query]);
-
-  return isDesktop;
-}
 
 export const PRIMARY_GREEN_BTN_CLASS =
   'inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[10px] bg-forest text-white font-sans text-xs font-semibold hover:bg-primary-hover active:scale-[0.99] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50 disabled:pointer-events-none';
@@ -312,39 +288,3 @@ export const AdminTableSkeleton: React.FC<AdminTableSkeletonProps> = ({
     )}
   </div>
 );
-
-export function formatAdminStatusLabel(status: string): string {
-  return status
-    .replace(/_/g, ' ')
-    .replace(/\b\w/, (ch) => ch.toUpperCase());
-}
-
-export function getOrderStatusTone(status: string): AdminTone {
-  switch (status.toLowerCase()) {
-    case 'delivered':
-    case 'captured':
-    case 'active':
-    case 'paid':
-      return 'green';
-    case 'out_for_delivery':
-    case 'out for delivery':
-    case 'packed':
-    case 'confirmed':
-      return 'blue';
-    case 'processing':
-      return 'purple';
-    case 'pending':
-    case 'pending_payment':
-    case 'cod_pending':
-    case 'pending_deletion':
-    case 'draft':
-      return 'amber';
-    case 'cancelled':
-    case 'failed':
-    case 'suspended':
-    case 'deleted':
-      return 'red';
-    default:
-      return 'neutral';
-  }
-}
