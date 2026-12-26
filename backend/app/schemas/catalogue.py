@@ -29,6 +29,7 @@ class CatalogueProductVariant(BaseModel):
     label: str
     unit: str
     price: Money
+    compare_at_price: Money | None = None
     available: bool
 
 

@@ -17,6 +17,7 @@ class AdminProductPayload(BaseModel):
     category_id: str = Field(min_length=1)
     unit: str = Field(min_length=1, max_length=120)
     price_minor: int = Field(ge=0)
+    compare_at_price_minor: int | None = Field(default=None, ge=0)
     is_active: bool = True
     image_url: str | None = Field(default=None, max_length=500)
 
@@ -29,6 +30,7 @@ class AdminProductUpdatePayload(BaseModel):
     category_id: str | None = None
     unit: str | None = Field(default=None, min_length=1, max_length=120)
     price_minor: int | None = Field(default=None, ge=0)
+    compare_at_price_minor: int | None = Field(default=None, ge=0)
     is_active: bool | None = None
     image_url: str | None = Field(default=None, max_length=500)
 
@@ -196,6 +198,7 @@ class AdminProductVariantSummary(BaseModel):
     label: str
     unit: str
     price: Money
+    compare_at_price: Money | None = None
     is_active: bool
     on_hand: int
     reserved: int

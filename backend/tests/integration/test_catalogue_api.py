@@ -161,6 +161,7 @@ def test_get_products_supports_filters_pagination_and_money_dto(monkeypatch) -> 
                         "label": "1 kg",
                         "unit": "1 kg",
                         "price": {"amount_minor": 14000, "currency": "INR"},
+                        "compare_at_price": None,
                         "available": True,
                     }
                 ],

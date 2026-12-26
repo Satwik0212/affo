@@ -9,14 +9,14 @@ from scripts import release_smoke_check
 
 def test_verify_single_alembic_head_returns_head() -> None:
     head = release_smoke_check.verify_single_alembic_head()
-    assert head == "0010_order_slot_snapshot"
+    assert head == "0011_variant_compare_at_price"
 
 
 def test_release_smoke_cli_passes_alembic_only(monkeypatch, capsys) -> None:
     monkeypatch.setenv("APP_ENV", "development")
     rc = release_smoke_check.main([])
     assert rc == 0
-    assert "0010_order_slot_snapshot" in capsys.readouterr().out
+    assert "0011_variant_compare_at_price" in capsys.readouterr().out
 
 
 def test_release_smoke_cli_require_production_fails_in_dev(monkeypatch, capsys) -> None:
