@@ -39,7 +39,7 @@ const PROCESS_STEPS: ProcessStep[] = [
     title: 'Batch Quality & Ozone Wash',
     timeframe: '11:00 PM • Quality Sorting',
     desc: 'Produce undergoes cold-water bubble rinsing to eliminate surface dust. Every morning batch is verified for freshness standards.',
-    highlights: ['Cold-Water Bubble Rinse', 'Zero Synthetic Wax', 'Lab Verified Batches'],
+    highlights: ['Cold-Water Bubble Rinse', 'Zero Synthetic Wax', 'Batch Quality Screening'],
     image: getProductImageUrl('prod-spinach'),
     icon: Droplets,
   },
@@ -54,10 +54,10 @@ const PROCESS_STEPS: ProcessStep[] = [
   },
   {
     step: '04',
-    title: 'Sunrise Delivery (6–9 AM)',
+    title: 'Morning Dispatch (6–9 AM)',
     timeframe: '6:00 – 9:00 AM • At Your Door',
-    desc: 'Dispatched in cold-chain electric delivery vans so your family receives garden-crisp vegetables before the morning rush.',
-    highlights: ['Electric Cold-Chain Fleet', 'Guaranteed Morning Slot', 'Contactless Hand-off'],
+    desc: 'Dispatched in temperature-controlled morning delivery vehicles so your family receives garden-crisp vegetables before the morning rush.',
+    highlights: ['Morning Dispatch Fleet', 'Scheduled Morning Slot', 'Contactless Hand-off'],
     image: getProductImageUrl('prod-orange'),
     icon: Truck,
   },
@@ -264,7 +264,7 @@ export const ProcessTimelineSection: React.FC = () => {
                   </div>
 
                   <span
-                    className={`text-[11px] font-mono font-semibold uppercase mt-2.5 transition-colors ${
+                    className={`text-[12px] font-mono font-semibold uppercase mt-2.5 transition-colors ${
                       isActive ? 'text-forest font-bold' : 'text-muted group-hover/btn:text-ink'
                     }`}
                   >
@@ -303,7 +303,7 @@ export const ProcessTimelineSection: React.FC = () => {
                   {/* Step Tag + Timeframe Header */}
                   <div className="flex items-center justify-between">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-mono font-medium ${
                         isActive
                           ? 'bg-mint text-forest font-semibold'
                           : 'bg-cream text-muted'
@@ -313,7 +313,7 @@ export const ProcessTimelineSection: React.FC = () => {
                       <span>STEP {s.step}</span>
                     </span>
 
-                    <span className="text-[11px] font-medium text-forest flex items-center gap-1">
+                    <span className="text-[12px] font-medium text-forest flex items-center gap-1">
                       <Clock className="w-3 h-3 text-leaf" />
                       <span>{s.timeframe.split('•')[0]}</span>
                     </span>
@@ -331,7 +331,7 @@ export const ProcessTimelineSection: React.FC = () => {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
                     <div className="absolute bottom-2 left-2.5 right-2.5">
-                      <span className="text-[10.5px] font-medium text-white bg-black/50 backdrop-blur-xs px-2 py-0.5 rounded-md">
+                      <span className="text-[12px] font-medium text-white bg-black/50 backdrop-blur-xs px-2 py-0.5 rounded-md">
                         {s.timeframe}
                       </span>
                     </div>
@@ -358,7 +358,7 @@ export const ProcessTimelineSection: React.FC = () => {
                     {s.highlights.map((h, i) => (
                       <span
                         key={i}
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-medium transition-colors ${
+                        className={`text-[12px] px-2 py-0.5 rounded-full font-medium transition-colors ${
                           isActive
                             ? 'bg-mint text-forest'
                             : 'bg-cream text-muted'

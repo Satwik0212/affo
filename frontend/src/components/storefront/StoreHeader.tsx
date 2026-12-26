@@ -290,14 +290,16 @@ export const StoreHeader: React.FC = () => {
         { label: 'Exotics', to: '/category/exotics' },
         { label: 'Juices', to: '/category/juices-beverages' },
         { label: 'Offers', to: '/shop?onOffer=true' },
+        { label: 'Our Process', to: '/#our-process' },
         { label: 'News Reports', to: '/how-we-clean#news-reports' },
       ]
     : [
         { label: 'Shop All', to: '/shop' },
-        ...apiCategories.slice(0, 5).map((cat) => ({
+        ...apiCategories.slice(0, 4).map((cat) => ({
           label: cat.name,
           to: `/category/${encodeURIComponent(cat.slug)}`,
         })),
+        { label: 'Our Process', to: '/#our-process' },
         { label: 'News Reports', to: '/how-we-clean#news-reports' },
       ];
 
@@ -337,7 +339,7 @@ export const StoreHeader: React.FC = () => {
 
         {/* 2. MAIN NAVBAR */}
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between h-18">
+          <div className="flex items-center justify-between h-20 sm:h-22">
             {/* Left: Mobile Menu Button & Brand Logo */}
             <div className="flex items-center gap-4">
               <button
@@ -352,7 +354,7 @@ export const StoreHeader: React.FC = () => {
                 <img
                   src="/brand/logo-full.png"
                   alt="Annapurna Farm Fresh & Organics"
-                  className="h-11 sm:h-12 w-auto object-contain"
+                  className="h-14 sm:h-16 w-auto object-contain"
                 />
               </Link>
             </div>
@@ -361,17 +363,19 @@ export const StoreHeader: React.FC = () => {
             <nav className="hidden lg:flex items-center gap-7">
               {navLinks.map((link) => {
                 const basePath = link.to.split('#')[0];
-                const isActive = link.to.includes('?')
-                  ? location.pathname + location.search === link.to
-                  : location.pathname === basePath;
+                const isActive = link.to.startsWith('/#')
+                  ? location.pathname === '/' && location.hash === link.to.slice(1)
+                  : link.to.includes('?')
+                    ? location.pathname + location.search === link.to
+                    : location.pathname === basePath;
                 return (
                   <Link
                     key={link.to}
                     to={link.to}
-                    className={`text-sm font-medium transition-colors relative py-1 ${
+                    className={`text-[14px] font-medium transition-colors relative py-1 whitespace-nowrap ${
                       isActive
                         ? 'text-forest font-semibold'
-                        : 'text-ink/80 hover:text-forest'
+                        : 'text-ink/85 hover:text-forest'
                     }`}
                   >
                     {link.label}

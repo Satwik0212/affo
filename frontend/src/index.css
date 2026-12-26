@@ -33,6 +33,23 @@
     scroll-behavior: smooth;
   }
 
+  @media (min-width: 1024px) {
+    html.storefront-scale {
+      font-size: 80%;
+    }
+    html.storefront-scale body {
+      font-size: 13px;
+    }
+    html.storefront-scale .text-xs {
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    html.storefront-scale .text-sm {
+      font-size: 13px;
+      line-height: 1.5;
+    }
+  }
+
   body {
     background-color: #FAFAF3;
     color: #1F2A22;

@@ -203,13 +203,15 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
           </h2>
         </div>
         <div className="flex flex-col sm:items-end gap-1">
-          <p className="text-xs sm:text-sm text-muted max-w-md leading-relaxed sm:text-right">
-            Daily harvested organic fruits, farm vegetables, hydroponic exotics, and cold-pressed juices delivered sunrise fresh.
+          <p className="text-[14px] text-ink/75 max-w-md leading-relaxed sm:text-right">
+            Daily harvested organic fruits, farm vegetables, and seasonal produce delivered fresh within 24 hours.
           </p>
-          <span className="text-[11px] font-mono text-leaf font-medium flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" />
-            Hover any category to preview harvest details
-          </span>
+          {displayCategories.length >= 3 && (
+            <span className="text-[12px] font-mono text-forest font-medium flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              Hover any category to preview harvest details
+            </span>
+          )}
         </div>
       </div>
 
@@ -220,7 +222,51 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
         className="relative"
         onMouseLeave={handleContainerMouseLeave}
       >
-        {/* TOP STRIP: ALL 6 CATEGORIES AS COMPLETE IMAGE SQUARE CARDS */}
+        {/* Wide Banner Cards when < 3 categories; 6-card interactive grid otherwise */}
+        {displayCategories.length < 3 ? (
+          <div
+            className={`grid gap-4 sm:gap-6 ${
+              displayCategories.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
+            }`}
+          >
+            {displayCategories.map((cat) => (
+              <Link
+                key={cat.id}
+                to={cat.href}
+                className="group relative rounded-2xl overflow-hidden border border-line bg-white shadow-soft hover:shadow-floating transition-all flex flex-col sm:flex-row items-stretch"
+              >
+                <div className="relative sm:w-2/5 aspect-[16/10] sm:aspect-auto sm:min-h-[210px] overflow-hidden bg-cream shrink-0">
+                  <img
+                    src={cat.image}
+                    alt={cat.name}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"
+                  />
+                </div>
+                <div className="p-6 sm:p-8 flex flex-col justify-center space-y-2.5 flex-1">
+                  <span className="inline-flex items-center w-fit rounded-full bg-mint px-3 py-1 text-[12px] font-semibold uppercase tracking-wider text-forest-deep">
+                    {cat.badge}
+                  </span>
+                  <h3 className="font-heading text-2xl sm:text-3xl font-medium text-ink group-hover:text-forest transition-colors">
+                    {cat.name}
+                  </h3>
+                  <p className="font-sans text-[14px] text-ink/75 leading-relaxed max-w-xl">
+                    {cat.description}
+                  </p>
+                  <div className="pt-1">
+                    <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-forest group-hover:translate-x-0.5 transition-transform">
+                      <span>Explore {cat.shortName}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 lg:gap-6 relative z-10">
           {displayCategories.map((cat, idx) => {
             const isHovered = idx === hoveredIndex;
@@ -261,10 +307,10 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
                   {/* Badge Top */}
                   <div className="absolute top-2.5 left-2.5 right-2.5 flex justify-start">
                     <span
-                      className={`text-[9px] sm:text-[9.5px] font-mono uppercase font-semibold px-2 py-0.5 rounded-full tracking-wide truncate max-w-full backdrop-blur-xs transition-colors ${
+                      className={`text-[12px] font-mono uppercase font-semibold px-2 py-0.5 rounded-full tracking-wide truncate max-w-full backdrop-blur-xs transition-colors ${
                         isHovered
                           ? 'bg-mint text-forest font-bold shadow-xs'
-                          : 'bg-black/40 text-white/95 group-hover:bg-black/60'
+                          : 'bg-black/45 text-white group-hover:bg-black/65'
                       }`}
                     >
                       {cat.badge}
@@ -274,7 +320,7 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
                   {/* Category Name Bottom */}
                   <div className="absolute inset-x-0 bottom-0 p-2.5 sm:p-3 text-left">
                     <span
-                      className={`text-xs sm:text-[13px] font-semibold text-white block leading-tight drop-shadow-sm transition-colors ${
+                      className={`text-[14px] font-semibold text-white block leading-tight drop-shadow-sm transition-colors ${
                         isHovered ? 'text-lime-300 font-bold' : 'group-hover:text-white'
                       }`}
                     >
@@ -297,6 +343,7 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
             );
           })}
         </div>
+        )}
 
         {/* ============================================================ */}
         {/* 3. LOWER SECTION: POPS OUT VERY SMOOTHLY FROM UNDERNEATH     */}
