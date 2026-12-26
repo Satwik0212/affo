@@ -301,9 +301,9 @@ export const StoreHeader: React.FC = () => {
                   <span className="text-white/30">•</span>
                 </>
               )}
-              <span>Fresh from regional partner farms</span>
+              <span>Serving Health</span>
               <span className="text-white/30">•</span>
-              <span>Hand-sorted and packed daily</span>
+              <span>Naturally • Scientifically • Responsibly</span>
               {demoMode && (
                 <>
                   <span className="text-white/30">•</span>
