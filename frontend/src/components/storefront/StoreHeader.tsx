@@ -274,6 +274,7 @@ export const StoreHeader: React.FC = () => {
         { label: 'Exotics', to: '/category/exotics' },
         { label: 'Juices', to: '/category/juices-beverages' },
         { label: 'Offers', to: '/shop?onOffer=true' },
+        { label: 'News Reports', to: '/how-we-clean#news-reports' },
       ]
     : [
         { label: 'Shop All', to: '/shop' },
@@ -281,6 +282,7 @@ export const StoreHeader: React.FC = () => {
           label: cat.name,
           to: `/category/${encodeURIComponent(cat.slug)}`,
         })),
+        { label: 'News Reports', to: '/how-we-clean#news-reports' },
       ];
 
   return (
@@ -342,10 +344,10 @@ export const StoreHeader: React.FC = () => {
             {/* Center: Clean Nav Links with subtle underline on hover */}
             <nav className="hidden lg:flex items-center gap-7">
               {navLinks.map((link) => {
-                const isActive =
-                  location.pathname === link.to ||
-                  (link.to.includes('?') &&
-                    location.pathname + location.search === link.to);
+                const basePath = link.to.split('#')[0];
+                const isActive = link.to.includes('?')
+                  ? location.pathname + location.search === link.to
+                  : location.pathname === basePath;
                 return (
                   <Link
                     key={link.to}
