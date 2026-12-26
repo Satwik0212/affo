@@ -134,7 +134,7 @@ describe('F20 AdminInventoryPage API mode', () => {
     fireEvent.click(toggle);
 
     await waitFor(() => {
-      expect(getInvSpy).toHaveBeenLastCalledWith({ low_stock: true });
+      expect(getInvSpy).toHaveBeenLastCalledWith({ low_stock: true, limit: 100 });
     });
     expect(screen.getByText('A2 Cow Ghee (500 ml)')).toBeInTheDocument();
     expect(screen.getByText('Low stock', { selector: 'span' })).toBeInTheDocument();

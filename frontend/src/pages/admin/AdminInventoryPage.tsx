@@ -320,7 +320,7 @@ export const AdminInventoryPage: React.FC = () => {
       setApiLoading(true);
       setApiError(null);
       try {
-        const res = await adminApi.getInventory({ low_stock: apiLowStockOnly });
+        const res = await adminApi.getInventory({ low_stock: apiLowStockOnly, limit: 100 });
         if (!cancelled) {
           setApiInventory(res.items);
           setApiNextCursor(res.next_cursor);
@@ -344,6 +344,7 @@ export const AdminInventoryPage: React.FC = () => {
       const more = await adminApi.getInventory({
         low_stock: apiLowStockOnly,
         cursor: apiNextCursor,
+        limit: 100,
       });
       setApiInventory((prev) => [...prev, ...more.items]);
       setApiNextCursor(more.next_cursor);

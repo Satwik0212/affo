@@ -18,10 +18,12 @@ import {
   ADMIN_FIELD_CLASS,
   ADMIN_SELECT_CLASS,
   PRIMARY_GREEN_BTN_CLASS,
+} from '../../components/admin/AdminPageUI';
+import {
   formatAdminStatusLabel,
   getOrderStatusTone,
   useIsDesktop,
-} from '../../components/admin/AdminPageUI';
+} from '../../components/admin/adminPageHelpers';
 import { cn, formatCurrency, formatDateTime } from '../../lib/utils';
 import {
   CheckCircle2,
