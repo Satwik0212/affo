@@ -37,8 +37,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('ProductCard API-mode quantity stepper', () => {
-  it('replaces + Add with - / + stepper backed by cart APIs and removes item at 0', async () => {
+describe('ProductCard API-mode quantity stepper & quick-commerce UI', () => {
+  it('replaces outlined ADD with filled - / + stepper backed by cart APIs and removes item at 0', async () => {
     const upsertSpy = vi
       .spyOn(ordersApi, 'upsertCartItem')
       .mockResolvedValueOnce({ items: [{ variant_id: 'var-1', quantity: 1 }] })
@@ -69,8 +69,10 @@ describe('ProductCard API-mode quantity stepper', () => {
       </MemoryRouter>
     );
 
-    // Initially shows + Add
-    fireEvent.click(screen.getByRole('button', { name: /Add/i }));
+    const addBtn = screen.getByRole('button', { name: 'ADD' });
+    expect(addBtn.className).toMatch(/border-forest/);
+    fireEvent.click(addBtn);
+
     await waitFor(() => {
       expect(upsertSpy).toHaveBeenCalledWith('var-1', 1);
       expect(screen.getByRole('button', { name: 'Increase quantity' })).toBeInTheDocument();
@@ -78,25 +80,22 @@ describe('ProductCard API-mode quantity stepper', () => {
       expect(screen.getByText('1')).toBeInTheDocument();
     });
 
-    // Click + to increment to 2
     fireEvent.click(screen.getByRole('button', { name: 'Increase quantity' }));
     await waitFor(() => {
       expect(upsertSpy).toHaveBeenCalledWith('var-1', 2);
       expect(screen.getByText('2')).toBeInTheDocument();
     });
 
-    // Click - to decrement back to 1
     fireEvent.click(screen.getByRole('button', { name: 'Decrease quantity' }));
     await waitFor(() => {
       expect(upsertSpy).toHaveBeenCalledWith('var-1', 1);
       expect(screen.getByText('1')).toBeInTheDocument();
     });
 
-    // Click remove at 1 -> deletes item and returns to + Add
     fireEvent.click(screen.getByRole('button', { name: 'Decrease quantity' }));
     await waitFor(() => {
       expect(removeSpy).toHaveBeenCalledWith('var-1');
-      expect(screen.getByRole('button', { name: /Add/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'ADD' })).toBeInTheDocument();
     });
   });
 
@@ -139,12 +138,12 @@ describe('ProductCard API-mode quantity stepper', () => {
       })
     );
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Add/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'ADD' })).toBeInTheDocument();
     });
   });
 
-  it('shows strikethrough MRP and discount badge only when compareAtPrice > price', () => {
-    const { rerender } = render(
+  it('uses Math.floor for % OFF, hides Sunrise fresh & category labels on cards, and omits overlay when description is empty', () => {
+    const { container, rerender } = render(
       <MemoryRouter>
         <ProductCard
           product={{
@@ -152,8 +151,8 @@ describe('ProductCard API-mode quantity stepper', () => {
             name: 'Organic Tomatoes',
             categoryId: 'cat-1',
             description: 'Farm fresh tomatoes.',
-            price: 60,
-            compareAtPrice: 80,
+            price: 59,
+            compareAtPrice: 99,
             unitLabel: '1 kg',
             image: '',
             isActive: true,
@@ -162,14 +161,19 @@ describe('ProductCard API-mode quantity stepper', () => {
           }}
           layout="grid"
           isAvailable={true}
-          categoryName="Vegetables"
+          categoryName="Fresh Vegetables"
           singleVariantId="var-1"
         />
       </MemoryRouter>
     );
 
-    expect(screen.getByText('25% OFF')).toBeInTheDocument();
-    expect(screen.getByText(/₹80/)).toBeInTheDocument();
+    // floor((99 - 59) / 99 * 100) = floor(40.40) = 40% OFF
+    expect(screen.getByText('40% OFF')).toBeInTheDocument();
+    expect(screen.getByText(/₹99/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sunrise fresh/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Fresh Vegetables')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Save /i)).not.toBeInTheDocument();
+    expect(container.querySelector('.product-hover-desc')).toBeInTheDocument();
 
     rerender(
       <MemoryRouter>
@@ -178,7 +182,7 @@ describe('ProductCard API-mode quantity stepper', () => {
             id: 'prod-no-mrp',
             name: 'Organic Tomatoes',
             categoryId: 'cat-1',
-            description: 'Farm fresh tomatoes.',
+            description: '   ',
             price: 60,
             compareAtPrice: 60,
             unitLabel: '1 kg',
@@ -189,7 +193,7 @@ describe('ProductCard API-mode quantity stepper', () => {
           }}
           layout="grid"
           isAvailable={true}
-          categoryName="Vegetables"
+          categoryName="Fresh Vegetables"
           singleVariantId="var-1"
         />
       </MemoryRouter>
@@ -197,5 +201,6 @@ describe('ProductCard API-mode quantity stepper', () => {
 
     expect(screen.queryByText(/% OFF/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Save /i)).not.toBeInTheDocument();
+    expect(container.querySelector('.product-hover-desc')).not.toBeInTheDocument();
   });
 });

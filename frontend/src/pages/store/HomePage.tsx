@@ -278,7 +278,7 @@ export const HomePage: React.FC = () => {
         ) : catalogueError ? (
           <ErrorState message={catalogueError} onRetry={retryCatalogue} />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
             {tabProducts.map((product) => {
               const meta = catalogueMetaById.get(product.id);
               return (

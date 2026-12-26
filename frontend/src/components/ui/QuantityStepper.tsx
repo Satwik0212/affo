@@ -8,6 +8,7 @@ export interface QuantityStepperProps {
   min?: number;
   onChange: (newQuantity: number) => void;
   size?: 'sm' | 'md' | 'lg';
+  variant?: 'default' | 'filled';
   showDeleteAtMin?: boolean;
   disabled?: boolean;
 }
@@ -18,6 +19,7 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   min = 1,
   onChange,
   size = 'md',
+  variant = 'default',
   showDeleteAtMin = false,
   disabled = false,
 }) => {
@@ -60,11 +62,15 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   };
 
   const s = sizeClasses[size];
+  const isFilled = variant === 'filled';
 
   return (
     <div
       className={cn(
-        'inline-flex items-center rounded-[8px] bg-cream border border-line text-ink select-none',
+        'inline-flex items-center rounded-[8px] border select-none',
+        isFilled
+          ? 'bg-forest border-forest text-white shadow-2xs'
+          : 'bg-cream border-line text-ink',
         s.wrapper,
         disabled && 'opacity-50 pointer-events-none'
       )}
@@ -73,21 +79,30 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
         type="button"
         onClick={handleDecrement}
         className={cn(
-          'flex items-center justify-center rounded-[6px] transition-colors hover:bg-white text-ink active:scale-95',
+          'flex items-center justify-center rounded-[6px] transition-colors active:scale-95 cursor-pointer',
           s.btn,
-          isMin && showDeleteAtMin ? 'text-red hover:bg-red/10' : ''
+          isFilled
+            ? 'text-white hover:bg-forest-deep/60'
+            : 'hover:bg-white text-ink',
+          !isFilled && isMin && showDeleteAtMin ? 'text-red hover:bg-red/10' : ''
         )}
         title={isMin && showDeleteAtMin ? 'Remove item' : 'Decrease'}
         aria-label="Decrease quantity"
       >
         {isMin && showDeleteAtMin ? (
-          <Trash2 className={cn('text-red', s.icon)} />
+          <Trash2 className={cn(isFilled ? 'text-white' : 'text-red', s.icon)} />
         ) : (
           <Minus className={s.icon} />
         )}
       </button>
 
-      <span className={cn('text-center text-ink select-none tabular-nums font-semibold', s.num)}>
+      <span
+        className={cn(
+          'text-center select-none tabular-nums font-semibold',
+          isFilled ? 'text-white font-bold' : 'text-ink',
+          s.num
+        )}
+      >
         {quantity}
       </span>
 
@@ -96,8 +111,11 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
         onClick={handleIncrement}
         disabled={isMax}
         className={cn(
-          'flex items-center justify-center rounded-[6px] transition-colors hover:bg-white text-ink active:scale-95 disabled:opacity-30 disabled:pointer-events-none',
-          s.btn
+          'flex items-center justify-center rounded-[6px] transition-colors active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer',
+          s.btn,
+          isFilled
+            ? 'text-white hover:bg-forest-deep/60'
+            : 'hover:bg-white text-ink'
         )}
         title={isMax ? 'Maximum stock reached' : 'Increase'}
         aria-label="Increase quantity"
