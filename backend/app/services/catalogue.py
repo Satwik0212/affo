@@ -48,6 +48,14 @@ def _to_product_dto(
             label=variant.label,
             unit=variant.unit,
             price=Money(amount_minor=variant.price_minor, currency=variant.currency),
+            compare_at_price=(
+                Money(
+                    amount_minor=getattr(variant, "compare_at_price_minor", None),
+                    currency=variant.currency,
+                )
+                if getattr(variant, "compare_at_price_minor", None) is not None
+                else None
+            ),
             available=availability.get(variant.id, False),
         )
         for variant in sorted(

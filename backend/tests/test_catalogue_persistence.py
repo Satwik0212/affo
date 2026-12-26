@@ -154,7 +154,7 @@ def test_orm_metadata_scope_and_no_deferred_columns() -> None:
     products_cols = set(Product.__table__.columns.keys())
     variants_cols = set(ProductVariant.__table__.columns.keys())
     assert "compare_at_price_minor" not in products_cols
-    assert "compare_at_price_minor" not in variants_cols
+    assert "compare_at_price_minor" in variants_cols
     for deferred_col in ("stock", "stock_qty", "quantity", "inventory_count"):
         assert deferred_col not in products_cols
         assert deferred_col not in variants_cols
@@ -199,6 +199,7 @@ def test_orm_naming_conventions_explicit_indexes_and_identifier_lengths() -> Non
             "ck_product_variants_price_minor_non_negative",
             "ck_product_variants_currency_iso_upper",
             "ck_product_variants_sort_order_non_negative",
+            "ck_product_variants_compare_at_price_gt_price",
         },
         "product_media": {
             "ck_product_media_url_non_empty",

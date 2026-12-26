@@ -31,6 +31,19 @@ from app.services.catalogue import _to_product_dto
 router = APIRouter(prefix="/admin/products", tags=["admin-products"])
 
 
+def _validate_compare_at_price(price_minor: int, compare_at_price_minor: int | None) -> None:
+    if compare_at_price_minor is not None and compare_at_price_minor <= price_minor:
+        raise ValidationDomainError(
+            "Compare-at price must be greater than selling price.",
+            fields=[
+                {
+                    "field": "compare_at_price_minor",
+                    "message": "Compare-at price must be greater than price_minor.",
+                }
+            ],
+        )
+
+
 def _slugify(name: str) -> str:
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "product"
     return f"{base[:180]}-{uuid.uuid4().hex[:6]}"
@@ -49,6 +62,7 @@ def _to_admin_product_detail(
         reserved = bal.reserved if bal is not None else 0
         total_on_hand += on_hand
         total_reserved += reserved
+        compare_at_minor = getattr(variant, "compare_at_price_minor", None)
         variant_dtos.append(
             AdminProductVariantSummary(
                 id=str(variant.id),
@@ -56,6 +70,11 @@ def _to_admin_product_detail(
                 label=variant.label,
                 unit=variant.unit,
                 price=Money(amount_minor=variant.price_minor, currency=variant.currency),
+                compare_at_price=(
+                    Money(amount_minor=compare_at_minor, currency=variant.currency)
+                    if compare_at_minor is not None
+                    else None
+                ),
                 is_active=variant.is_active,
                 on_hand=on_hand,
                 reserved=reserved,
@@ -196,6 +215,8 @@ def create_admin_product(
             fields=[{"field": "name", "message": "Name cannot be blank."}],
         )
 
+    _validate_compare_at_price(payload.price_minor, payload.compare_at_price_minor)
+
     product = Product(
         category_id=category.id,
         name=clean_name,
@@ -213,6 +234,7 @@ def create_admin_product(
         label=clean_unit,
         unit=clean_unit,
         price_minor=payload.price_minor,
+        compare_at_price_minor=payload.compare_at_price_minor,
         currency="INR",
         is_active=True,
         sort_order=0,
@@ -298,12 +320,24 @@ def update_admin_product(
 
     if product.variants:
         primary_variant = sorted(product.variants, key=lambda v: (v.sort_order, str(v.id)))[0]
+        next_price_minor = (
+            payload.price_minor if payload.price_minor is not None else primary_variant.price_minor
+        )
+        has_compare_at = "compare_at_price_minor" in payload.model_fields_set
+        next_compare_at = (
+            payload.compare_at_price_minor
+            if has_compare_at
+            else primary_variant.compare_at_price_minor
+        )
+        _validate_compare_at_price(next_price_minor, next_compare_at)
         if payload.unit is not None:
             clean_unit = payload.unit.strip()
             primary_variant.label = clean_unit
             primary_variant.unit = clean_unit
         if payload.price_minor is not None:
             primary_variant.price_minor = payload.price_minor
+        if has_compare_at:
+            primary_variant.compare_at_price_minor = payload.compare_at_price_minor
 
     if payload.image_url is not None and payload.image_url.strip():
         clean_url = payload.image_url.strip()

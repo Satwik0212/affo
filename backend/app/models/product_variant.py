@@ -40,6 +40,10 @@ class ProductVariant(Base):
         CheckConstraint(r"unit ~ '\S'", name="unit_non_empty"),
         CheckConstraint("price_minor >= 0", name="price_minor_non_negative"),
         CheckConstraint(
+            "compare_at_price_minor IS NULL OR compare_at_price_minor > price_minor",
+            name="compare_at_price_gt_price",
+        ),
+        CheckConstraint(
             "char_length(currency) = 3 AND currency = upper(currency) AND currency ~ '^[A-Z]{3}$'",
             name="currency_iso_upper",
         ),
@@ -63,6 +67,7 @@ class ProductVariant(Base):
     label: Mapped[str] = mapped_column(String(120), nullable=False)
     unit: Mapped[str] = mapped_column(String(120), nullable=False)
     price_minor: Mapped[int] = mapped_column(Integer, nullable=False)
+    compare_at_price_minor: Mapped[int | None] = mapped_column(Integer, nullable=True)
     currency: Mapped[str] = mapped_column(
         String(3),
         nullable=False,
