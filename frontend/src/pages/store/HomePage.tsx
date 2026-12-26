@@ -607,6 +607,60 @@ export const HomePage: React.FC = () => {
           </div>
         </motion.section>
       )}
+      {/* ============================================================ */}
+      {/* 12. PRE-FOOTER ORDERING CONFIDENCE & CTA BAND                */}
+      {/* ============================================================ */}
+      <motion.section
+        {...sectionReveal}
+        className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
+      >
+        <div className="rounded-card border border-line bg-cream p-6 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8 shadow-soft">
+          <div className="space-y-3 max-w-2xl">
+            <span className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-forest">
+              <span>Serving Health</span>
+              <span aria-hidden="true">•</span>
+              <span>Naturally • Scientifically • Responsibly</span>
+            </span>
+            <h2 className="font-heading text-2xl sm:text-3xl font-medium text-ink leading-tight">
+              Ready for cleaner, fresher morning produce?
+            </h2>
+            <p className="font-sans text-sm text-ink/80 leading-relaxed">
+              Every batch of fruits and vegetables goes through triple-stage ozone bubble washing and batch-level nitrate screening, with pin-code delivery availability and charges checked transparently at checkout.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-line px-3 py-1 text-[12px] font-medium text-ink">
+                <ShieldCheck className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
+                Triple-Stage Ozone Wash
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-line px-3 py-1 text-[12px] font-medium text-ink">
+                <Leaf className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
+                Batch Nitrate Screening
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-line px-3 py-1 text-[12px] font-medium text-ink">
+                <Clock className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
+                Within 24h • Cash on Delivery
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={() => navigate('/shop')}
+            >
+              Shop Fresh Harvest →
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => navigate('/#ozone-wash')}
+            >
+              See How We Clean
+            </Button>
+          </div>
+        </div>
+      </motion.section>
     </div>
   );
 };
