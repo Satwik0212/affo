@@ -39,6 +39,9 @@ export const AdminProductEditPage: React.FC = () => {
             categoryId: res.category.id,
             image: res.images[0]?.url || '',
             price: (res.variants[0]?.price.amount_minor ?? 0) / 100,
+            compareAtPrice: res.variants[0]?.compare_at_price
+              ? res.variants[0].compare_at_price.amount_minor / 100
+              : undefined,
             unitLabel: res.variants[0]?.unit || res.variants[0]?.label || '',
             stockQuantity: res.total_on_hand,
             isActive: res.status === 'active',

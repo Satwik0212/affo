@@ -82,7 +82,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
       description: initialProduct?.description || '',
       categoryId: initialProduct?.categoryId || (demoMode ? categories[0]?.id || '' : ''),
       price: initialProduct?.price || 100,
-      compareAtPrice: demoMode ? initialProduct?.compareAtPrice || null : null,
+      compareAtPrice: initialProduct?.compareAtPrice ?? null,
       unitLabel: initialProduct?.unitLabel || '1 kg',
       stockQuantity: demoMode ? initialProduct?.stockQuantity ?? 25 : initialProduct?.stockQuantity ?? 0,
       isActive: initialProduct?.isActive ?? true,
@@ -159,12 +159,19 @@ export const ProductForm: React.FC<ProductFormProps> = ({
         return;
       }
       try {
+        const compareAtMinor =
+          data.compareAtPrice && data.compareAtPrice > 0
+            ? Math.round(data.compareAtPrice * 100)
+            : isEditing
+              ? null
+              : undefined;
         const payload = {
           name: data.name,
           description: data.description,
           category_id: data.categoryId,
           unit: data.unitLabel,
           price_minor: Math.round(data.price * 100),
+          compare_at_price_minor: compareAtMinor,
           is_active: data.isActive,
           image_url: trimmedImage || undefined,
         };
@@ -251,7 +258,10 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     categoryId: formValues.categoryId || availableCategories[0]?.id || '',
     image: imagePreview,
     price: formValues.price || 99,
-    compareAtPrice: demoMode ? formValues.compareAtPrice || undefined : undefined,
+    compareAtPrice:
+      formValues.compareAtPrice && formValues.compareAtPrice > 0
+        ? formValues.compareAtPrice
+        : undefined,
     unitLabel: formValues.unitLabel || '1 kg',
     stockQuantity: demoMode ? formValues.stockQuantity ?? 10 : 1,
     isActive: formValues.isActive ?? true,
@@ -382,22 +392,14 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                 required
               />
 
-              {demoMode ? (
-                <Input
-                  label="Compare-At Price (₹) - Optional"
-                  type="number"
-                  placeholder="Shows strike-through if higher"
-                  {...register('compareAtPrice')}
-                  error={errors.compareAtPrice?.message}
-                />
-              ) : (
-                <div className="rounded-[10px] border border-line bg-cream/40 px-3 py-2.5 flex flex-col justify-center">
-                  <span className="text-xs font-medium text-ink">Compare-At Price</span>
-                  <span className="text-[11px] text-muted mt-0.5">
-                    Unavailable in API mode (not supported by catalogue write contract).
-                  </span>
-                </div>
-              )}
+              <Input
+                label="Compare-At Price / MRP (₹) - Optional"
+                type="number"
+                min="0"
+                placeholder="Shows strike-through if higher"
+                {...register('compareAtPrice')}
+                error={errors.compareAtPrice?.message}
+              />
             </div>
 
             {/* Stock Quantity & Active Status */}

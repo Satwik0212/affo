@@ -142,4 +142,60 @@ describe('ProductCard API-mode quantity stepper', () => {
       expect(screen.getByRole('button', { name: /Add/i })).toBeInTheDocument();
     });
   });
+
+  it('shows strikethrough MRP and discount badge only when compareAtPrice > price', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <ProductCard
+          product={{
+            id: 'prod-mrp',
+            name: 'Organic Tomatoes',
+            categoryId: 'cat-1',
+            description: 'Farm fresh tomatoes.',
+            price: 60,
+            compareAtPrice: 80,
+            unitLabel: '1 kg',
+            image: '',
+            isActive: true,
+            createdAt: '',
+            updatedAt: '',
+          }}
+          layout="grid"
+          isAvailable={true}
+          categoryName="Vegetables"
+          singleVariantId="var-1"
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('25% OFF')).toBeInTheDocument();
+    expect(screen.getByText(/₹80/)).toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <ProductCard
+          product={{
+            id: 'prod-no-mrp',
+            name: 'Organic Tomatoes',
+            categoryId: 'cat-1',
+            description: 'Farm fresh tomatoes.',
+            price: 60,
+            compareAtPrice: 60,
+            unitLabel: '1 kg',
+            image: '',
+            isActive: true,
+            createdAt: '',
+            updatedAt: '',
+          }}
+          layout="grid"
+          isAvailable={true}
+          categoryName="Vegetables"
+          singleVariantId="var-1"
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText(/% OFF/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Save /i)).not.toBeInTheDocument();
+  });
 });

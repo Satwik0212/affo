@@ -22,6 +22,7 @@ export interface AdminProductPayload {
   category_id: string;
   unit: string;
   price_minor: number;
+  compare_at_price_minor?: number | null;
   is_active: boolean;
   image_url?: string;
 }

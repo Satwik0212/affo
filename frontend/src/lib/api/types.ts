@@ -47,6 +47,7 @@ export interface CatalogueProductVariant {
   label: string;
   unit: string;
   price: Money;
+  compare_at_price?: Money | null;
   available: boolean;
 }
 
