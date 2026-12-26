@@ -118,6 +118,27 @@ export interface OrderDetail extends OrderSummary {
   payment_action?: Record<string, unknown>;
 }
 
+export const CART_UPDATED_EVENT = 'affo:cart-updated';
+
+export interface CartUpdatedDetail {
+  cart?: CartResponse;
+  removedVariantId?: string;
+}
+
+function emitCartUpdated(detail: CartUpdatedDetail): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<CartUpdatedDetail>(CART_UPDATED_EVENT, { detail }));
+}
+
+export function subscribeCartUpdated(listener: (detail: CartUpdatedDetail) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = (event: Event) => {
+    listener((event as CustomEvent<CartUpdatedDetail>).detail ?? {});
+  };
+  window.addEventListener(CART_UPDATED_EVENT, handler);
+  return () => window.removeEventListener(CART_UPDATED_EVENT, handler);
+}
+
 export const ordersApi = {
   getCart(): Promise<CartResponse> {
     if (isDemoMode()) {
@@ -126,21 +147,24 @@ export const ordersApi = {
     return apiClient.get<CartResponse>('/cart');
   },
 
-  upsertCartItem(variantId: string, quantity: number): Promise<CartResponse> {
+  async upsertCartItem(variantId: string, quantity: number): Promise<CartResponse> {
     if (isDemoMode()) {
-      return Promise.resolve({ items: [{ variant_id: variantId, quantity }] });
+      return { items: [{ variant_id: variantId, quantity }] };
     }
-    return apiClient.put<CartResponse>(
+    const res = await apiClient.put<CartResponse>(
       `/cart/items/${encodeURIComponent(variantId)}`,
       { quantity }
     );
+    emitCartUpdated({ cart: res });
+    return res;
   },
 
-  removeCartItem(variantId: string): Promise<void> {
+  async removeCartItem(variantId: string): Promise<void> {
     if (isDemoMode()) {
-      return Promise.resolve();
+      return;
     }
-    return apiClient.delete<void>(`/cart/items/${encodeURIComponent(variantId)}`);
+    await apiClient.delete<void>(`/cart/items/${encodeURIComponent(variantId)}`);
+    emitCartUpdated({ removedVariantId: variantId });
   },
 
   getCheckoutQuote(
@@ -162,20 +186,22 @@ export const ordersApi = {
     );
   },
 
-  createOrder(
+  async createOrder(
     payload: CreateOrderRequest,
     idempotencyKey: string
   ): Promise<OrderDetail> {
     if (isDemoMode()) return assertApiMode('ordersApi.createOrder');
     const cleanKey = idempotencyKey.trim();
     if (!cleanKey) {
-      return Promise.reject(new Error('Idempotency-Key is required to place an order.'));
+      throw new Error('Idempotency-Key is required to place an order.');
     }
-    return apiClient.post<OrderDetail>('/orders', payload, {
+    const order = await apiClient.post<OrderDetail>('/orders', payload, {
       headers: {
         'Idempotency-Key': cleanKey,
       },
     });
+    emitCartUpdated({ cart: { items: [] } });
+    return order;
   },
 
   getOrders(cursor?: string, limit?: number): Promise<PaginatedList<OrderSummary>> {
