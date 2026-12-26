@@ -140,7 +140,9 @@ export const ProductDetailPage: React.FC = () => {
     categoryId: apiProduct.category.id,
     description: apiProduct.description,
     price: (selectedVariant?.price.amount_minor ?? 0) / 100,
-    compareAtPrice: undefined as number | undefined,
+    compareAtPrice: selectedVariant?.compare_at_price
+      ? selectedVariant.compare_at_price.amount_minor / 100
+      : undefined,
     unitLabel: selectedVariant?.unit || selectedVariant?.label || '',
     image: apiProduct.images[0]?.url || '',
     sku: selectedVariant?.sku || apiProduct.id,
@@ -189,6 +191,10 @@ export const ProductDetailPage: React.FC = () => {
         price:
           p.variants.length === 1
             ? p.variants[0].price.amount_minor / 100
+            : undefined,
+        compareAtPrice:
+          p.variants.length === 1 && p.variants[0].compare_at_price
+            ? p.variants[0].compare_at_price.amount_minor / 100
             : undefined,
         unitLabel:
           p.variants.length === 1
@@ -423,7 +429,8 @@ export const ProductDetailPage: React.FC = () => {
               <span className="text-3xl font-semibold text-ink tabular-nums">
                 {formatCurrency(product.price)}
               </span>
-              {product.compareAtPrice && (
+              {product.compareAtPrice !== undefined &&
+                product.compareAtPrice > product.price && (
                 <span className="text-base text-muted line-through tabular-nums">
                   {formatCurrency(product.compareAtPrice)}
                 </span>

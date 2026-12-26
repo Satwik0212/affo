@@ -254,6 +254,7 @@ export interface AdminProductVariantSummary {
   label: string;
   unit: string;
   price: Money;
+  compare_at_price?: Money | null;
   is_active: boolean;
   on_hand: number;
   reserved: number;

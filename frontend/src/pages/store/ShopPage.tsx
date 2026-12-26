@@ -100,6 +100,10 @@ export const ShopPage: React.FC = () => {
           p.variants.length === 1
             ? p.variants[0].price.amount_minor / 100
             : undefined,
+        compareAtPrice:
+          p.variants.length === 1 && p.variants[0].compare_at_price
+            ? p.variants[0].compare_at_price.amount_minor / 100
+            : undefined,
         unitLabel: p.variants.length === 1 ? (p.variants[0].unit || p.variants[0].label) : `${p.variants.length} options`,
         image: p.images[0]?.url || getProductImageUrl(p.id),
         isActive: true,

@@ -71,7 +71,7 @@ describe('ProductForm API mode validation', () => {
       expect(screen.getByRole('option', { name: 'Fresh Vegetables' })).toHaveValue('cat-uuid-1');
     });
 
-    expect(screen.getByText(/Unavailable in API mode/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Compare-At Price \/ MRP/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Initial Stock Quantity \(Units\)/i)).toBeInTheDocument();
 
     // Submit too-short name/description to verify Zod validation messages
@@ -264,5 +264,129 @@ describe('ProductForm API mode validation', () => {
       'href',
       '/admin/inventory'
     );
+  });
+
+  it('validates, submits, pre-fills, and explicitly clears compare_at_price_minor in API mode', async () => {
+    vi.spyOn(catalogueApi, 'getCategories').mockResolvedValue({
+      items: [{ id: 'cat-uuid-1', slug: 'vegetables', name: 'Fresh Vegetables' }],
+      next_cursor: null,
+    });
+    const createSpy = vi.spyOn(catalogueApi, 'createAdminProduct').mockResolvedValue({
+      id: 'prod-mrp',
+      slug: 'mrp-tomatoes',
+      name: 'MRP Tomatoes',
+      description: 'Fresh red tomatoes with MRP.',
+      category: { id: 'cat-uuid-1', slug: 'vegetables', name: 'Fresh Vegetables' },
+      images: [],
+      variants: [
+        {
+          id: 'var-mrp',
+          label: '1 kg',
+          unit: '1 kg',
+          price: { amount_minor: 6000, currency: 'INR' },
+          compare_at_price: { amount_minor: 8000, currency: 'INR' },
+          available: true,
+        },
+      ],
+    });
+
+    const { container, unmount } = render(
+      <MemoryRouter>
+        <ProductForm isEditing={false} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Fresh Vegetables' })).toHaveValue('cat-uuid-1');
+    });
+
+    fireEvent.change(screen.getByPlaceholderText(/Organic Seedless Watermelon/i), {
+      target: { value: 'MRP Tomatoes' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Cultivation notes/i), {
+      target: { value: 'Fresh red tomatoes with MRP.' },
+    });
+    fireEvent.change(screen.getByLabelText(/Selling Price/i), {
+      target: { value: '60' },
+    });
+    fireEvent.change(screen.getByLabelText(/Compare-At Price \/ MRP/i), {
+      target: { value: '50' },
+    });
+    fireEvent.submit(container.querySelector('form')!);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Original Compare-At Price must be strictly higher than Selling Price/i)
+      ).toBeInTheDocument();
+    });
+    expect(createSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Compare-At Price \/ MRP/i), {
+      target: { value: '80' },
+    });
+    fireEvent.submit(container.querySelector('form')!);
+
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          price_minor: 6000,
+          compare_at_price_minor: 8000,
+        })
+      );
+    });
+
+    unmount();
+
+    const updateSpy = vi.spyOn(catalogueApi, 'updateAdminProduct').mockResolvedValue({
+      id: 'prod-mrp',
+      slug: 'mrp-tomatoes',
+      name: 'MRP Tomatoes',
+      description: 'Fresh red tomatoes with MRP.',
+      category: { id: 'cat-uuid-1', slug: 'vegetables', name: 'Fresh Vegetables' },
+      images: [],
+      variants: [],
+    });
+
+    const editRender = render(
+      <MemoryRouter>
+        <ProductForm
+          isEditing={true}
+          initialProduct={{
+            id: 'prod-mrp',
+            name: 'MRP Tomatoes',
+            description: 'Fresh red tomatoes with MRP.',
+            categoryId: 'cat-uuid-1',
+            image: '',
+            price: 60,
+            compareAtPrice: 80,
+            unitLabel: '1 kg',
+            stockQuantity: 10,
+            isActive: true,
+            createdAt: '',
+            updatedAt: '',
+          }}
+        />
+      </MemoryRouter>
+    );
+
+    const mrpInput = screen.getByLabelText(/Compare-At Price \/ MRP/i) as HTMLInputElement;
+    expect(mrpInput.value).toBe('80');
+
+    await waitFor(() => {
+      expect(editRender.getByRole('option', { name: 'Fresh Vegetables' })).toHaveValue('cat-uuid-1');
+    });
+
+    fireEvent.change(mrpInput, { target: { value: '' } });
+    fireEvent.submit(editRender.container.querySelector('form')!);
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        'prod-mrp',
+        expect.objectContaining({
+          price_minor: 6000,
+          compare_at_price_minor: null,
+        })
+      );
+    });
   });
 });

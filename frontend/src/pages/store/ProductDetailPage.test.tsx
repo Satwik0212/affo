@@ -114,4 +114,40 @@ describe('ProductDetailPage API mode (F05)', () => {
       expect(screen.getByText('Nagpur Orange')).toBeInTheDocument();
     });
   });
+
+  it('displays strikethrough MRP and discount badge only when compare_at_price > price', async () => {
+    vi.spyOn(catalogueApi, 'getProductById').mockResolvedValue({
+      id: 'prod-mrp',
+      slug: 'organic-tomatoes',
+      name: 'Organic Tomatoes',
+      description: 'Farm fresh tomatoes',
+      category: { id: 'cat-veg', slug: 'vegetables', name: 'Vegetables' },
+      images: [{ url: '/images/products/tomato.jpg', alt: 'Tomato' }],
+      variants: [
+        {
+          id: 'var-1',
+          label: '1 kg',
+          unit: '1 kg',
+          price: { amount_minor: 6000, currency: 'INR' },
+          compare_at_price: { amount_minor: 8000, currency: 'INR' },
+          available: true,
+        },
+      ],
+    });
+    vi.spyOn(catalogueApi, 'getProducts').mockResolvedValue({ items: [], next_cursor: null });
+
+    render(
+      <MemoryRouter initialEntries={['/product/prod-mrp']}>
+        <Routes>
+          <Route path="/product/:productId" element={<ProductDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Organic Tomatoes' })).toBeInTheDocument();
+    });
+    expect(screen.getByText('25% OFF')).toBeInTheDocument();
+    expect(screen.getByText(/₹80/)).toBeInTheDocument();
+  });
 });

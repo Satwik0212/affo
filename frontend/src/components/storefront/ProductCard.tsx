@@ -276,7 +276,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <div className="text-lg sm:text-xl font-semibold text-ink tabular-nums">
                 {priceLabel ?? (product.price !== undefined ? formatCurrency(product.price) : 'View options')}
               </div>
-              {product.compareAtPrice && (
+              {product.compareAtPrice !== undefined &&
+                product.price !== undefined &&
+                product.compareAtPrice > product.price && (
                 <div className="text-xs text-muted line-through tabular-nums">
                   {formatCurrency(product.compareAtPrice)}
                 </div>
@@ -403,7 +405,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <div className="text-xs sm:text-sm font-semibold text-ink tabular-nums">
                 {priceLabel ?? (product.price !== undefined ? formatCurrency(product.price) : 'View options')}
               </div>
-              {product.compareAtPrice && (
+              {product.compareAtPrice !== undefined &&
+                product.price !== undefined &&
+                product.compareAtPrice > product.price && (
                 <div className="text-[10px] text-muted line-through tabular-nums">
                   {formatCurrency(product.compareAtPrice)}
                 </div>
@@ -541,7 +545,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
             <div className="flex items-center justify-between text-xs text-muted mt-1">
               <span className="font-mono">{product.unitLabel}</span>
-              {product.compareAtPrice && product.price !== undefined && !isOutOfStock && (
+              {product.compareAtPrice !== undefined &&
+                product.price !== undefined &&
+                product.compareAtPrice > product.price &&
+                !isOutOfStock && (
                 <span className="text-[11px] text-forest font-medium">
                   Save {formatCurrency(product.compareAtPrice - product.price)}
                 </span>
@@ -571,7 +578,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <div className="text-base sm:text-lg font-semibold text-ink tabular-nums leading-none">
               {priceLabel ?? (product.price !== undefined ? formatCurrency(product.price) : 'View options')}
             </div>
-            {product.compareAtPrice && (
+            {product.compareAtPrice !== undefined &&
+              product.price !== undefined &&
+              product.compareAtPrice > product.price && (
               <div className="text-[11px] text-muted line-through tabular-nums mt-0.5">
                 {formatCurrency(product.compareAtPrice)}
               </div>
@@ -678,7 +687,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <span className="text-2xl font-semibold text-ink tabular-nums">
                 {priceLabel ?? (product.price !== undefined ? formatCurrency(product.price) : 'View options')}
               </span>
-              {product.compareAtPrice && (
+              {product.compareAtPrice !== undefined &&
+                product.price !== undefined &&
+                product.compareAtPrice > product.price && (
                 <span className="text-sm text-muted line-through tabular-nums">
                   {formatCurrency(product.compareAtPrice)}
                 </span>
