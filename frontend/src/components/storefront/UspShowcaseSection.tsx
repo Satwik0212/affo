@@ -4,12 +4,27 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  Droplets,
   FlaskConical,
+  Leaf,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+
+interface RemovalBenefit {
+  title: string;
+  description: string;
+  icon: React.ElementType;
+}
+
+interface ComparisonRow {
+  level: string;
+  tone: 'good' | 'risk';
+  effect: string;
+}
 
 interface UspCard {
   id: string;
@@ -21,7 +36,11 @@ interface UspCard {
   icon: React.ElementType;
   detailTitle: string;
   detailSummary: string;
+  highlightsHeading?: string;
   highlights: string[];
+  removalBenefits?: RemovalBenefit[];
+  nitrateComparison?: ComparisonRow[];
+  nitrateRisks?: { title: string; description: string }[];
 }
 
 const USP_CARDS: UspCard[] = [
@@ -46,17 +65,44 @@ const USP_CARDS: UspCard[] = [
     id: 'ozone-clean',
     tag: 'Triple-Stage Wash',
     title: 'Ozone Clean',
-    subtitle: 'Cold ozone bubble rinse for clean produce',
+    subtitle: 'Helps reduce up to 99.9% surface microbes',
     image: '/images/hero/fresh-vegetable-basket.jpg',
-    alt: 'Clean ozone-washed fresh vegetables',
+    alt: 'Clean ozone-washed fresh fruits and vegetables',
     icon: Sparkles,
     detailTitle: 'Ozone Clean — Triple-Stage Wash',
     detailSummary:
-      'Every fresh lot goes through a chilled, food-grade ozone bubble rinse to wash away field dust and surface impurities without harsh chemicals.',
+      'Ozonated water infuses clean tap water with dissolved ozone for gentle bubble washing of fresh fruits and vegetables. It helps clean produce surfaces thoroughly and extends freshness without leaving harsh chemical residues.',
+    removalBenefits: [
+      {
+        title: 'Pesticide Residues',
+        description:
+          'Helps break down common surface pesticide compounds such as organophosphates and carbamates, reaching crevices a plain water rinse often misses.',
+        icon: Droplets,
+      },
+      {
+        title: 'Bacteria & Pathogens',
+        description:
+          'Helps reduce up to 99.9% of common surface bacteria and pathogens such as E. coli, Salmonella, and Listeria on fresh produce.',
+        icon: ShieldCheck,
+      },
+      {
+        title: 'Molds & Fungi',
+        description:
+          'Targets surface mold spores and fungi that cause early spoilage and can be sources of mycotoxins on fresh fruits and vegetables.',
+        icon: Leaf,
+      },
+      {
+        title: 'Waxes & Surface Coatings',
+        description:
+          'Helps break down and wash away food-grade waxes and surface coatings commonly applied to conventionally grown produce.',
+        icon: Sparkles,
+      },
+    ],
+    highlightsHeading: 'Our 3-Stage Washing Process',
     highlights: [
-      'Pre-rinse in filtered chilled water to remove soil & debris',
-      'Food-grade dissolved ozone bubble wash stage',
-      'Clean air-drying in sanitized crates before packing',
+      'Pre-rinse in filtered chilled water to remove soil and field debris',
+      'Food-grade dissolved ozone bubble wash stage for fruits and vegetables',
+      'Clean air-drying in sanitized crates before hygienic packing',
     ],
   },
   {
@@ -65,15 +111,42 @@ const USP_CARDS: UspCard[] = [
     title: 'Nitrate Tested',
     subtitle: 'Batch-checked for safe nitrate levels',
     image: '/images/categories/organics.jpg',
-    alt: 'Nitrate and residue tested organic harvest',
+    alt: 'Nitrate and residue tested organic fruits and vegetables',
     icon: FlaskConical,
     detailTitle: 'Nitrate & Residue Screening',
     detailSummary:
-      'Incoming harvest batches are sampled and screened for nitrate and synthetic residue levels before entering customer dispatch.',
+      'Incoming fruit and vegetable batches are sampled and screened before dispatch. Natural nitrates can support health in normal amounts, while excess levels from heavy fertilizer use or poor storage can turn harmful.',
+    nitrateComparison: [
+      {
+        level: 'Normal Natural Levels (Benefits)',
+        tone: 'good',
+        effect:
+          'Natural nitrates in fresh vegetables convert to Nitric Oxide in the body, which helps relax blood vessels, support healthy blood pressure (BP), and promote heart health.',
+      },
+      {
+        level: 'Excess Levels (Risks)',
+        tone: 'risk',
+        effect:
+          'When farms overuse urea or chemical fertilizers, or produce is stale and poorly stored, nitrate can convert into nitrite.',
+      },
+    ],
+    nitrateRisks: [
+      {
+        title: 'Blue Baby Syndrome (Methemoglobinemia)',
+        description:
+          'In infants (especially under 6 months), excess nitrate reduces the blood’s ability to carry oxygen, which can cause bluish skin.',
+      },
+      {
+        title: 'Long-Term Cancer Risk',
+        description:
+          'Excess nitrite can combine with certain compounds in the stomach to form nitrosamines, which are linked to a higher long-term risk of stomach and intestinal cancers.',
+      },
+    ],
+    highlightsHeading: 'How We Screen Produce',
     highlights: [
-      'Batch-level nitrate and surface residue screening',
-      'Non-compliant lots held back before dispatch',
-      'Focused on safer everyday produce for families',
+      'Batch-level nitrate and surface residue screening before dispatch',
+      'Non-compliant lots held back from customer orders',
+      'Focused on safer everyday fruits and vegetables for families',
     ],
   },
   {
@@ -175,7 +248,11 @@ export const UspShowcaseSection: React.FC = () => {
         isOpen={Boolean(activeCard)}
         onClose={() => setActiveCard(null)}
         title={activeCard?.detailTitle}
-        maxWidth="md"
+        maxWidth={
+          activeCard?.id === 'ozone-clean' || activeCard?.id === 'nitrate-tested'
+            ? 'lg'
+            : 'md'
+        }
       >
         {activeCard && (
           <div className="space-y-4 font-sans">
@@ -198,17 +275,113 @@ export const UspShowcaseSection: React.FC = () => {
               {activeCard.detailSummary}
             </p>
 
-            <ul className="space-y-2.5 bg-cream rounded-[12px] border border-line p-4">
-              {activeCard.highlights.map((point) => (
-                <li key={point} className="flex items-start gap-2.5 text-sm text-ink">
-                  <CheckCircle2
-                    aria-hidden="true"
-                    className="w-4 h-4 text-forest shrink-0 mt-0.5"
-                  />
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
+            {activeCard.removalBenefits && (
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-forest">
+                  What Ozonated Water Helps Reduce on Fruits &amp; Vegetables
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {activeCard.removalBenefits.map((benefit) => {
+                    const BenefitIcon = benefit.icon;
+                    return (
+                      <div
+                        key={benefit.title}
+                        className="rounded-[12px] border border-line bg-cream/70 p-3 space-y-1"
+                      >
+                        <div className="flex items-center gap-2 text-forest-deep">
+                          <BenefitIcon
+                            aria-hidden="true"
+                            className="w-4 h-4 text-forest shrink-0"
+                          />
+                          <h5 className="text-sm font-semibold leading-snug">
+                            {benefit.title}
+                          </h5>
+                        </div>
+                        <p className="text-xs text-muted leading-relaxed">
+                          {benefit.description}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {activeCard.nitrateComparison && (
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-forest">
+                  Benefits vs. Risks: Normal vs. Excess Nitrate
+                </h4>
+                <div className="overflow-x-auto rounded-[12px] border border-line">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead className="bg-cream border-b border-line">
+                      <tr>
+                        <th scope="col" className="px-3.5 py-2.5 font-semibold text-ink w-[38%]">
+                          Level
+                        </th>
+                        <th scope="col" className="px-3.5 py-2.5 font-semibold text-ink">
+                          Effect on the Body
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line bg-surface">
+                      {activeCard.nitrateComparison.map((row) => (
+                        <tr key={row.level}>
+                          <td
+                            className={`px-3.5 py-3 align-top font-semibold ${
+                              row.tone === 'good' ? 'text-forest' : 'text-amber-800'
+                            }`}
+                          >
+                            {row.level}
+                          </td>
+                          <td className="px-3.5 py-3 align-top text-ink leading-relaxed">
+                            {row.effect}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {activeCard.nitrateRisks && (
+              <div className="rounded-[12px] border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
+                <div className="flex items-center gap-2 text-amber-900">
+                  <ShieldAlert aria-hidden="true" className="w-4 h-4 shrink-0" />
+                  <h4 className="text-xs font-semibold uppercase tracking-wider">
+                    Key Risks of Excess Nitrate / Nitrite
+                  </h4>
+                </div>
+                <ul className="space-y-2">
+                  {activeCard.nitrateRisks.map((risk) => (
+                    <li key={risk.title} className="text-xs sm:text-sm text-amber-950 leading-relaxed">
+                      <span className="font-semibold">{risk.title}:</span>{' '}
+                      {risk.description}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              {activeCard.highlightsHeading && (
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-forest">
+                  {activeCard.highlightsHeading}
+                </h4>
+              )}
+              <ul className="space-y-2.5 bg-cream rounded-[12px] border border-line p-4">
+                {activeCard.highlights.map((point) => (
+                  <li key={point} className="flex items-start gap-2.5 text-sm text-ink">
+                    <CheckCircle2
+                      aria-hidden="true"
+                      className="w-4 h-4 text-forest shrink-0 mt-0.5"
+                    />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
             <div className="flex items-center justify-end gap-2 pt-1">
               <Button
