@@ -24,19 +24,19 @@ export const StoreFooter: React.FC = () => {
                 className="h-11 w-auto object-contain"
               />
             </Link>
-            <p className="text-xs text-white/70 max-w-sm leading-relaxed">
+            <p className="text-sm text-white/85 max-w-sm leading-relaxed">
               {demoMode
                 ? 'Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers and delivered to your doorstep across Delhi NCR.'
                 : 'Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers. Delivery availability and charges are checked at checkout.'}
             </p>
             <div className="space-y-1 pt-1">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white">
+              <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-white">
                 Serving Health
               </p>
-              <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-lime/90">
+              <p className="text-[13px] font-medium uppercase tracking-[0.14em] text-lime">
                 Naturally • Scientifically • Responsibly
               </p>
-              <p className="font-hindi text-xs text-lime/80 font-medium pt-0.5">
+              <p className="font-hindi text-[13px] text-lime/90 font-medium pt-0.5">
                 अन्नपूर्णा – सबके लिए स्वस्थ और शुद्ध भोजन
               </p>
             </div>
@@ -44,10 +44,10 @@ export const StoreFooter: React.FC = () => {
 
           {/* Column 2: Shop Produce (2 cols) */}
           <div className="lg:col-span-2 space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
+            <h4 className="text-[13px] font-semibold uppercase tracking-wider text-white">
               Produce
             </h4>
-            <ul className="space-y-2 text-xs text-white/70">
+            <ul className="space-y-2.5 text-sm text-white/85">
               <li>
                 <Link to="/shop" className="hover:text-white transition-colors">
                   All Harvests
@@ -83,10 +83,10 @@ export const StoreFooter: React.FC = () => {
 
           {/* Column 3: Company & Service (3 cols) */}
           <div className="lg:col-span-3 space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
+            <h4 className="text-[13px] font-semibold uppercase tracking-wider text-white">
               Customer Care
             </h4>
-            <ul className="space-y-2 text-xs text-white/70">
+            <ul className="space-y-2.5 text-sm text-white/85">
               <li>
                 <Link to="/orders" className="hover:text-white transition-colors">
                   Track Existing Order
@@ -126,29 +126,29 @@ export const StoreFooter: React.FC = () => {
 
           {/* Column 4: Contact & Hubs (3 cols) */}
           <div className="lg:col-span-3 space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
+            <h4 className="text-[13px] font-semibold uppercase tracking-wider text-white">
               Contact &amp; Hubs
             </h4>
             {approvedBusiness ? (
-              <div className="space-y-2.5 text-xs text-white/70">
+              <div className="space-y-2.5 text-sm text-white/85">
                 <div className="flex items-start gap-2">
-                  <MapPin className="w-3.5 h-3.5 text-lime/80 shrink-0 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-lime/90 shrink-0 mt-0.5" />
                   <span>{approvedBusiness.registeredAddress}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Mail className="w-3.5 h-3.5 text-lime/80 shrink-0" />
-                  <span className="text-white/60">{approvedBusiness.supportEmail}</span>
+                  <Mail className="w-4 h-4 text-lime/90 shrink-0" />
+                  <span className="text-white/85">{approvedBusiness.supportEmail}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Phone className="w-3.5 h-3.5 text-lime/80 shrink-0" />
-                  <span className="text-white/60">{approvedBusiness.supportPhone}</span>
+                  <Phone className="w-4 h-4 text-lime/90 shrink-0" />
+                  <span className="text-white/85">{approvedBusiness.supportPhone}</span>
                 </div>
-                <div className="pt-1 text-[11px] text-white/40 font-mono">
+                <div className="pt-1 text-[13px] text-white/75 font-mono">
                   FSSAI Lic. {approvedBusiness.fssaiNumber.split(' ')[0]}
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-white/60 leading-relaxed">
+              <p className="text-sm text-white/85 leading-relaxed">
                 Support contact details and registered business credentials will appear once finalized.
               </p>
             )}
@@ -156,7 +156,7 @@ export const StoreFooter: React.FC = () => {
         </div>
 
         {/* BOTTOM BAR: Copyright, Payment Icons & Owner Demo */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-white/60 gap-4">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[13px] text-white/80 gap-4">
           <div>
             &copy; {new Date().getFullYear()} Annapurna Farm Fresh &amp; Organics. All rights reserved.
           </div>
@@ -165,13 +165,13 @@ export const StoreFooter: React.FC = () => {
             {demoMode && (
               <button
                 onClick={() => window.dispatchEvent(new CustomEvent('annapurna:open-demo-guide'))}
-                className="text-[11px] text-white/50 hover:text-white transition-colors"
+                className="text-[13px] text-white/80 hover:text-white transition-colors"
               >
                 Demo Guide
               </button>
             )}
 
-            <div className="text-[12px] text-white/60 hidden md:flex items-center gap-2">
+            <div className="text-[13px] text-white/80 hidden md:flex items-center gap-2">
               {demoMode ? (
                 <>
                   <span>UPI</span>

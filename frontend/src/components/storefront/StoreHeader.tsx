@@ -372,6 +372,12 @@ export const StoreHeader: React.FC = () => {
                   <Link
                     key={link.to}
                     to={link.to}
+                    onClick={() => {
+                      if (link.to.startsWith('/#') && location.pathname === '/') {
+                        const targetId = link.to.slice(2);
+                        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }
+                    }}
                     className={`text-[14px] font-medium transition-colors relative py-1 whitespace-nowrap ${
                       isActive
                         ? 'text-forest font-semibold'

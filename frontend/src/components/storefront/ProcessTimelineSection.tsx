@@ -164,7 +164,7 @@ export const ProcessTimelineSection: React.FC = () => {
 
         <div className="flex items-center gap-3">
           <Link
-            to="/#news-reports"
+            to="/#ozone-wash"
             className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5"
           >
             <span>How we clean</span>
@@ -264,15 +264,15 @@ export const ProcessTimelineSection: React.FC = () => {
                   </div>
 
                   <span
-                    className={`text-[12px] font-mono font-semibold uppercase mt-2.5 transition-colors ${
-                      isActive ? 'text-forest font-bold' : 'text-muted group-hover/btn:text-ink'
+                    className={`text-[13px] font-mono font-semibold uppercase mt-2.5 transition-colors ${
+                      isActive ? 'text-forest font-bold' : 'text-ink/75 group-hover/btn:text-ink'
                     }`}
                   >
                     Step {s.step}
                   </span>
                   <span
-                    className={`text-xs font-medium text-center mt-0.5 px-2 transition-colors ${
-                      isActive ? 'text-ink font-semibold' : 'text-muted group-hover/btn:text-ink'
+                    className={`text-[13px] font-medium text-center mt-0.5 px-2 transition-colors ${
+                      isActive ? 'text-ink font-semibold' : 'text-ink/75 group-hover/btn:text-ink'
                     }`}
                   >
                     {s.title}
@@ -303,18 +303,18 @@ export const ProcessTimelineSection: React.FC = () => {
                   {/* Step Tag + Timeframe Header */}
                   <div className="flex items-center justify-between">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-mono font-medium ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-mono font-medium ${
                         isActive
                           ? 'bg-mint text-forest font-semibold'
-                          : 'bg-cream text-muted'
+                          : 'bg-cream text-ink/80'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       <span>STEP {s.step}</span>
                     </span>
 
-                    <span className="text-[12px] font-medium text-forest flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-leaf" />
+                    <span className="text-[13px] font-medium text-forest flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-leaf" />
                       <span>{s.timeframe.split('•')[0]}</span>
                     </span>
                   </div>
@@ -346,7 +346,7 @@ export const ProcessTimelineSection: React.FC = () => {
                     >
                       {s.title}
                     </h3>
-                    <p className="text-xs sm:text-[13px] text-muted mt-2 leading-relaxed min-h-[58px]">
+                    <p className="text-sm text-ink/80 mt-2 leading-relaxed min-h-[60px]">
                       {s.desc}
                     </p>
                   </div>
@@ -358,10 +358,10 @@ export const ProcessTimelineSection: React.FC = () => {
                     {s.highlights.map((h, i) => (
                       <span
                         key={i}
-                        className={`text-[12px] px-2 py-0.5 rounded-full font-medium transition-colors ${
+                        className={`text-[13px] px-2.5 py-0.5 rounded-full font-medium transition-colors ${
                           isActive
-                            ? 'bg-mint text-forest'
-                            : 'bg-cream text-muted'
+                            ? 'bg-mint text-forest-deep'
+                            : 'bg-cream text-ink/80'
                         }`}
                       >
                         {h}

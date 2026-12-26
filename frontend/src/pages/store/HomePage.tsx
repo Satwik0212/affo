@@ -35,9 +35,10 @@ export const HomePage: React.FC = () => {
 
   useEffect(() => {
     if (!location.hash) return;
-    const id = location.hash.slice(1);
+    const rawId = location.hash.slice(1);
+    const targetId = rawId === 'ozone-wash' || rawId === 'nitrate-guide' ? 'news-reports' : rawId;
     const timer = window.setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
     return () => window.clearTimeout(timer);
   }, [location.hash]);
@@ -296,15 +297,17 @@ export const HomePage: React.FC = () => {
           </div>
         )}
 
-        <div className="text-center mt-10">
-          <Button
-            variant="outline"
-            size="md"
-            onClick={() => navigate('/shop')}
-          >
-            Explore all {activeProducts.length} items
-          </Button>
-        </div>
+        {!catalogueLoading && !catalogueError && activeProducts.length > 0 && (
+          <div className="text-center mt-10">
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => navigate('/shop')}
+            >
+              Explore all {activeProducts.length} items
+            </Button>
+          </div>
+        )}
       </motion.section>
 
       {/* ============================================================ */}

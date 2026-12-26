@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -149,19 +150,40 @@ const TABS: { id: SafetyTab; label: string; icon: React.ComponentType<{ classNam
 ];
 
 export const FoodSafetyTabsSection: React.FC = () => {
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState<SafetyTab>('news');
   const [slideIndex, setSlideIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (location.hash === '#ozone-wash') {
+      setActiveTab('ozone');
+    } else if (location.hash === '#nitrate-guide') {
+      setActiveTab('nitrate');
+    } else if (location.hash === '#news-reports') {
+      setActiveTab('news');
+    }
+  }, [location.hash]);
 
   const selectedClipping = selectedIndex !== null ? NEWS_CLIPPINGS[selectedIndex] : null;
   const maxDesktopSlide = Math.max(0, NEWS_CLIPPINGS.length - 3);
 
   const handleSliderPrev = () => {
-    setSlideIndex((prev) => (prev <= 0 ? NEWS_CLIPPINGS.length - 1 : prev - 1));
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
+    if (isDesktop) {
+      setSlideIndex((prev) => (prev <= 0 ? maxDesktopSlide : prev - 1));
+    } else {
+      setSlideIndex((prev) => (prev <= 0 ? NEWS_CLIPPINGS.length - 1 : prev - 1));
+    }
   };
 
   const handleSliderNext = () => {
-    setSlideIndex((prev) => (prev >= NEWS_CLIPPINGS.length - 1 ? 0 : prev + 1));
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
+    if (isDesktop) {
+      setSlideIndex((prev) => (prev >= maxDesktopSlide ? 0 : prev + 1));
+    } else {
+      setSlideIndex((prev) => (prev >= NEWS_CLIPPINGS.length - 1 ? 0 : prev + 1));
+    }
   };
 
   const handlePrevClipping = () => {
@@ -257,10 +279,10 @@ export const FoodSafetyTabsSection: React.FC = () => {
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <span className="text-[12px] font-mono text-muted px-1">
-                  <span className="lg:hidden">{slideIndex + 1} / {NEWS_CLIPPINGS.length}</span>
+                <span className="text-[13px] font-mono text-ink/80 px-1">
+                  <span className="lg:hidden">{slideIndex + 1} of {NEWS_CLIPPINGS.length}</span>
                   <span className="hidden lg:inline">
-                    {desktopStart + 1}–{Math.min(desktopStart + 3, NEWS_CLIPPINGS.length)} / {NEWS_CLIPPINGS.length}
+                    {desktopStart + 1}–{Math.min(desktopStart + 3, NEWS_CLIPPINGS.length)} of {NEWS_CLIPPINGS.length}
                   </span>
                 </span>
                 <button
