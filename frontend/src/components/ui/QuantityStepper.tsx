@@ -42,10 +42,10 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
 
   const sizeClasses = {
     sm: {
-      wrapper: 'h-8 px-1 text-xs gap-1',
-      btn: 'w-6 h-6',
+      wrapper: 'h-9 sm:h-8 px-1 text-xs gap-0.5 sm:gap-1',
+      btn: 'w-6 h-7 sm:w-6 sm:h-6',
       icon: 'w-3 h-3',
-      num: 'w-6 text-xs',
+      num: 'w-5 sm:w-6 text-xs',
     },
     md: {
       wrapper: 'h-10 px-1.5 text-sm gap-2',

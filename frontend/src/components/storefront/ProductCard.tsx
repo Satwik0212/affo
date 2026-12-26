@@ -191,7 +191,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       return (
         <Link
           to={`/product/${product.id}`}
-          className="px-3 py-1.5 bg-white hover:bg-mint/40 text-forest border border-forest rounded-[8px] text-xs font-bold transition-colors inline-flex items-center whitespace-nowrap"
+          className="h-9 sm:h-8 px-2.5 sm:px-3 bg-white hover:bg-mint/40 text-forest border border-forest rounded-[8px] text-xs font-bold transition-colors inline-flex items-center justify-center whitespace-nowrap"
         >
           Options
         </Link>
@@ -226,8 +226,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         type="button"
         disabled={apiBusy}
         onClick={handleAddToCart}
-        className={`border border-forest text-forest bg-white hover:bg-forest hover:text-white rounded-[8px] text-xs font-bold uppercase tracking-wide transition-colors active:scale-95 cursor-pointer disabled:opacity-60 whitespace-nowrap ${
-          compactBtn ? 'h-8 px-2.5' : 'h-8 px-3.5 sm:px-4'
+        className={`border border-forest text-forest bg-white hover:bg-forest hover:text-white rounded-[8px] text-xs font-bold uppercase tracking-wide transition-colors active:scale-95 cursor-pointer disabled:opacity-60 whitespace-nowrap inline-flex items-center justify-center ${
+          compactBtn ? 'h-9 sm:h-8 px-2.5' : 'h-9 sm:h-8 px-3 sm:px-4'
         }`}
       >
         ADD
@@ -249,7 +249,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             } ${isOutOfStock ? 'opacity-85' : ''}`}
         >
           {/* Produce Photography */}
-          <div className="relative w-full sm:w-36 aspect-[4/5] sm:h-36 shrink-0 rounded-xl overflow-hidden bg-cream flex items-center justify-center">
+          <div className="relative w-full sm:w-36 aspect-square sm:aspect-auto sm:h-36 shrink-0 rounded-xl overflow-hidden bg-cream flex items-center justify-center">
             <img
               src={imageUrl}
               alt={product.name}
@@ -354,7 +354,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             } ${isOutOfStock ? 'opacity-85' : ''}`}
         >
           {/* Image */}
-          <div className="relative aspect-[4/5] w-full rounded-lg overflow-hidden bg-cream mb-2 shrink-0">
+          <div className="relative aspect-square sm:aspect-[4/5] w-full rounded-lg overflow-hidden bg-cream mb-2 shrink-0">
             <img
               src={imageUrl}
               alt={product.name}
@@ -402,12 +402,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             className="mt-auto pt-2.5 flex items-center justify-between gap-1.5 min-h-[2.5rem]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-baseline gap-1.5 flex-wrap min-w-0">
-              <span className="text-sm font-bold text-ink tabular-nums leading-none">
+            <div className="flex flex-col sm:flex-row sm:items-baseline sm:gap-1.5 min-w-0">
+              <span className="text-sm font-bold text-ink tabular-nums leading-tight">
                 {displayPrice}
               </span>
               {hasDiscount && (
-                <span className="text-[11px] text-muted line-through tabular-nums leading-none">
+                <span className="text-[11px] text-muted line-through tabular-nums leading-tight mt-0.5 sm:mt-0">
                   {formatCurrency(product.compareAtPrice!)}
                 </span>
               )}
@@ -438,13 +438,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             handleCardClick();
           }
         }}
-        className={`group relative h-full rounded-2xl bg-white border transition-colors duration-200 p-3 sm:p-4 flex flex-col text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:border-forest ${isSelected
+        className={`group relative h-full rounded-2xl bg-white border transition-colors duration-200 p-2.5 sm:p-4 flex flex-col text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:border-forest ${isSelected
           ? 'border-forest ring-2 ring-forest/25 bg-mint/25 shadow-soft'
           : 'border-line/80 hover:border-forest/45 hover:shadow-soft'
           } ${isOutOfStock ? 'opacity-85' : ''}`}
       >
         {/* 1. Image Container */}
-        <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-cream mb-2.5 shrink-0">
+        <div className="relative aspect-square sm:aspect-[4/5] w-full rounded-xl overflow-hidden bg-cream mb-2 sm:mb-2.5 shrink-0">
           <img
             src={imageUrl}
             alt={product.name}
@@ -496,7 +496,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </div>
 
         {/* 2. Pack Size */}
-        <div className="text-[12px] font-mono text-muted truncate mb-1">
+        <div className="text-[11px] sm:text-[12px] font-mono text-muted truncate mb-0.5 sm:mb-1">
           {product.unitLabel}
         </div>
 
@@ -504,7 +504,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <Link
           to={`/product/${product.id}`}
           onClick={(e) => e.stopPropagation()}
-          className="text-sm sm:text-[15px] font-heading font-semibold text-ink hover:text-forest transition-colors line-clamp-2 min-h-[2.6rem] leading-snug block"
+          className="text-[13px] sm:text-[15px] font-heading font-semibold text-ink hover:text-forest transition-colors line-clamp-2 min-h-[2.25rem] sm:min-h-[2.6rem] leading-snug block"
           title={product.name}
         >
           {product.name}
@@ -512,15 +512,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* 4. Aligned Price & ADD / Stepper Row */}
         <div
-          className="mt-auto pt-3 flex items-center justify-between gap-2 min-h-[2.75rem]"
+          className="mt-auto pt-2 sm:pt-3 flex items-center justify-between gap-1.5 sm:gap-2 min-h-[2.75rem]"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-baseline gap-1.5 flex-wrap min-w-0">
-            <span className="text-base sm:text-lg font-bold text-ink tabular-nums leading-none">
+          <div className="flex flex-col sm:flex-row sm:items-baseline sm:gap-1.5 min-w-0">
+            <span className="text-[15px] sm:text-lg font-bold text-ink tabular-nums leading-tight">
               {displayPrice}
             </span>
             {hasDiscount && (
-              <span className="text-xs text-muted line-through tabular-nums leading-none">
+              <span className="text-[11px] sm:text-xs text-muted line-through tabular-nums leading-tight mt-0.5 sm:mt-0">
                 {formatCurrency(product.compareAtPrice!)}
               </span>
             )}
