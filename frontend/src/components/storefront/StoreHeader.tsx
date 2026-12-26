@@ -291,7 +291,7 @@ export const StoreHeader: React.FC = () => {
         { label: 'Juices', to: '/category/juices-beverages' },
         { label: 'Offers', to: '/shop?onOffer=true' },
         { label: 'Our Process', to: '/#our-process' },
-        { label: 'News Reports', to: '/how-we-clean#news-reports' },
+        { label: 'News Reports', to: '/#news-reports' },
       ]
     : [
         { label: 'Shop All', to: '/shop' },
@@ -300,7 +300,7 @@ export const StoreHeader: React.FC = () => {
           to: `/category/${encodeURIComponent(cat.slug)}`,
         })),
         { label: 'Our Process', to: '/#our-process' },
-        { label: 'News Reports', to: '/how-we-clean#news-reports' },
+        { label: 'News Reports', to: '/#news-reports' },
       ];
 
   return (

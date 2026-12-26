@@ -107,7 +107,7 @@ export const StoreFooter: React.FC = () => {
                 </>
               )}
               <li>
-                <Link to="/how-we-clean" className="hover:text-white transition-colors">
+                <Link to="/#news-reports" className="hover:text-white transition-colors">
                   How We Clean &amp; News Reports
                 </Link>
               </li>

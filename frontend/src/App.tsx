@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { StorefrontLayout } from './components/storefront/StorefrontLayout';
 import { AdminLayout } from './components/admin/AdminLayout';
@@ -26,7 +26,6 @@ const OrderDetailPage = lazy(() => import('./pages/store/OrderDetailPage').then(
 const WalletPage = lazy(() => import('./pages/store/WalletPage').then((m) => ({ default: m.WalletPage })));
 const ReferralsPage = lazy(() => import('./pages/store/ReferralsPage').then((m) => ({ default: m.ReferralsPage })));
 const ProfilePage = lazy(() => import('./pages/store/ProfilePage').then((m) => ({ default: m.ProfilePage })));
-const HowWeCleanPage = lazy(() => import('./pages/store/HowWeCleanPage').then((m) => ({ default: m.HowWeCleanPage })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 // Admin Pages (Lazy loaded)
@@ -111,7 +110,7 @@ export const App: React.FC = () => {
                 <Route path="wallet" element={<WalletPage />} />
                 <Route path="referrals" element={<ReferralsPage />} />
                 <Route path="profile" element={<ProfilePage />} />
-                <Route path="how-we-clean" element={<HowWeCleanPage />} />
+                <Route path="how-we-clean" element={<Navigate to="/#news-reports" replace />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
 

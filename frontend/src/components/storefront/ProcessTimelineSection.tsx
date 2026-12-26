@@ -164,7 +164,7 @@ export const ProcessTimelineSection: React.FC = () => {
 
         <div className="flex items-center gap-3">
           <Link
-            to="/how-we-clean"
+            to="/#news-reports"
             className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5"
           >
             <span>How we clean</span>
