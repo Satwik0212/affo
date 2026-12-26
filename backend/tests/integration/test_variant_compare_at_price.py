@@ -47,20 +47,27 @@ def pg_engine() -> Generator[Engine, None, None]:
 
 @pytest.fixture()
 def clean_db(pg_engine: Engine) -> Generator[None, None, None]:
-    rate_limiter.clear()
-    with pg_engine.begin() as conn:
-        conn.execute(
-            text(
-                "TRUNCATE TABLE audit_events, notifications, idempotency_records, "
-                "payment_events, payment_attempts, inventory_reservations, order_status_events, "
-                "order_items, orders, checkout_quote_items, checkout_quotes, cart_items, carts, "
-                "inventory_movements, inventory_balances, product_media, product_variants, "
-                "products, categories, serviceable_pincodes, delivery_slots, addresses, "
-                "user_sessions, deletion_requests, users RESTART IDENTITY CASCADE"
+    def _truncate() -> None:
+        with pg_engine.begin() as conn:
+            conn.execute(
+                text(
+                    "TRUNCATE TABLE audit_events, notifications, idempotency_records, "
+                    "payment_events, payment_attempts, inventory_reservations, "
+                    "order_status_events, order_items, orders, checkout_quote_items, "
+                    "checkout_quotes, cart_items, carts, "
+                    "inventory_movements, inventory_balances, product_media, product_variants, "
+                    "products, categories, serviceable_pincodes, delivery_slots, addresses, "
+                    "user_sessions, deletion_requests, users RESTART IDENTITY CASCADE"
+                )
             )
-        )
-    yield
+
     rate_limiter.clear()
+    _truncate()
+    try:
+        yield
+    finally:
+        _truncate()
+        rate_limiter.clear()
 
 
 def _make_client(pg_engine: Engine) -> TestClient:
