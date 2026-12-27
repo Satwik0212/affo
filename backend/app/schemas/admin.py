@@ -222,3 +222,14 @@ class AdminProductDetail(BaseModel):
     total_reserved: int
     created_at: datetime
     updated_at: datetime
+
+
+class ImageKitUploadAuthResponse(BaseModel):
+    """Short-lived signed ImageKit client-side upload authorization payload."""
+
+    token: str
+    expire: int
+    signature: str
+    public_key: str
+    url_endpoint: str
+    folder: str

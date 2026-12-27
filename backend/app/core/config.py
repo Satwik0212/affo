@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     checkout_quote_ttl_minutes: int = Field(default=10, ge=1)
     idempotency_ttl_hours: int = Field(default=24, ge=1)
 
+    imagekit_public_key: str | None = None
+    imagekit_private_key: str | None = None
+    imagekit_url_endpoint: str | None = None
+
     @property
     def reservation_ttl(self) -> timedelta:
         """Return the configured inventory reservation TTL as a timedelta."""
@@ -230,6 +234,9 @@ class Settings(BaseSettings):
                 redact_sensitive_text(self.database_url) if self.database_url else None
             ),
             "app_secret_key": "[REDACTED]" if self.app_secret_key else None,
+            "imagekit_public_key": self.imagekit_public_key,
+            "imagekit_private_key": "[REDACTED]" if self.imagekit_private_key else None,
+            "imagekit_url_endpoint": self.imagekit_url_endpoint,
         }
 
     def __repr__(self) -> str:
