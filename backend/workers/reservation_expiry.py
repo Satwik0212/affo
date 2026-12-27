@@ -1,4 +1,4 @@
-"""Runnable worker to expire stale inventory reservations and release reserved stock.
+"""Runnable worker to expire stale pending-payment orders, inventory reservations, and slot holds.
 
 Usage:
     python -m workers.reservation_expiry --once
@@ -10,50 +10,36 @@ from __future__ import annotations
 import argparse
 import logging
 import time
-from datetime import UTC, datetime
+from datetime import datetime
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.session import get_session_factory
-from app.models.inventory import InventoryBalance
-from app.models.inventory_reservation import InventoryReservation
+from app.services.orders import expire_stale_reservations as expire_stale_order_reservations
 
 logger = logging.getLogger(__name__)
 
 
-def expire_stale_reservations(session: Session, *, now: datetime | None = None) -> int:
-    """Mark expired active reservations as 'expired' and release their reserved stock.
+def expire_stale_reservations(
+    session: Session,
+    *,
+    now: datetime | None = None,
+    limit: int = 100,
+) -> int:
+    """Expire stale pending-payment orders and release inventory and delivery-slot holds.
 
-    Returns the number of reservations expired.
+    Delegates to ``app.services.orders.expire_stale_reservations`` so that order
+    status, payment attempts, inventory reservations, and delivery-slot capacity
+    stay consistent and idempotent under row-level locking.
     """
-    current_time = now or datetime.now(UTC)
-    stmt = (
-        select(InventoryReservation)
-        .where(
-            InventoryReservation.status == "active",
-            InventoryReservation.expires_at <= current_time,
-        )
-        .with_for_update(skip_locked=True)
+    return expire_stale_order_reservations(
+        session,
+        now=now,
+        fail_pending_orders=True,
+        limit=limit,
     )
-    stale_reservations = list(session.execute(stmt).scalars().all())
-    if not stale_reservations:
-        return 0
-
-    for reservation in stale_reservations:
-        balance = session.execute(
-            select(InventoryBalance)
-            .where(InventoryBalance.variant_id == reservation.variant_id)
-            .with_for_update()
-        ).scalar_one_or_none()
-        if balance is not None:
-            balance.reserved = max(0, balance.reserved - reservation.quantity)
-        reservation.status = "expired"
-
-    session.flush()
-    return len(stale_reservations)
 
 
 def run_once(*, now: datetime | None = None) -> int:
