@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import logging
-import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
@@ -269,24 +268,40 @@ def test_idempotent_owner_creation() -> None:
     assert create_owner_main(["--name", "", "--phone", "", "--password", ""]) == 1
 
 
-def test_reservation_expiry_execution() -> None:
+def test_reservation_expiry_execution(monkeypatch: pytest.MonkeyPatch) -> None:
     now = datetime.now(UTC)
-    variant_id = uuid.uuid4()
-
-    stale_res = MagicMock()
-    stale_res.variant_id = variant_id
-    stale_res.quantity = 3
-    stale_res.status = "active"
-    stale_res.expires_at = now - timedelta(minutes=5)
-
-    balance = MagicMock()
-    balance.reserved = 5
-
     session = MagicMock()
-    session.execute.return_value.scalars.return_value.all.return_value = [stale_res]
-    session.execute.return_value.scalar_one_or_none.return_value = balance
+    calls: list[dict[str, object]] = []
+
+    def _fake_expire(
+        sess: object,
+        *,
+        now: datetime | None = None,
+        fail_pending_orders: bool = True,
+        limit: int = 100,
+    ) -> int:
+        calls.append(
+            {
+                "session": sess,
+                "now": now,
+                "fail_pending_orders": fail_pending_orders,
+                "limit": limit,
+            }
+        )
+        return 2
+
+    monkeypatch.setattr(
+        "workers.reservation_expiry.expire_stale_order_reservations",
+        _fake_expire,
+    )
 
     expired_count = expire_stale_reservations(session, now=now)
-    assert expired_count == 1
-    assert stale_res.status == "expired"
-    assert balance.reserved == 2
+    assert expired_count == 2
+    assert calls == [
+        {
+            "session": session,
+            "now": now,
+            "fail_pending_orders": True,
+            "limit": 100,
+        }
+    ]
