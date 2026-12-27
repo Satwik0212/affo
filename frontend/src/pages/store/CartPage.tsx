@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
+import { translateApiError } from '../../i18n/formatters';
 import { useAppStore } from '../../store/AppStoreContext';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
@@ -25,6 +28,7 @@ import {
 } from 'lucide-react';
 
 export const CartPage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const {
@@ -75,7 +79,7 @@ export const CartPage: React.FC = () => {
           if (err instanceof ApiClientError && err.status === 401) {
             setApiUnauthorized(true);
           } else {
-            setApiError(err instanceof Error ? err.message : 'Failed to load basket');
+            setApiError(translateApiError(err, '__FAILED_TO_LOAD__', i18n.t.bind(i18n)));
           }
         }
       } finally {
@@ -106,7 +110,7 @@ export const CartPage: React.FC = () => {
         navigate('/login');
         return;
       }
-      toast.error('Basket update failed', err instanceof Error ? err.message : 'Please try again.');
+      toast.error(t('cartPage.updateFailed'), translateApiError(err, t('cartPage.tryAgain'), t));
     }
   };
 
@@ -122,9 +126,9 @@ export const CartPage: React.FC = () => {
       return (
         <div className="max-w-md mx-auto px-4 py-16 text-center">
           <EmptyState
-            title="Sign in to view your basket"
-            description="Your persistent basket is linked to your Annapurna customer account."
-            actionLabel="Sign in"
+            title={t('cartPage.signInTitle')}
+            description={t('cartPage.signInDesc')}
+            actionLabel={t('cartPage.signInBtn')}
             onAction={() => navigate('/login')}
           />
         </div>
@@ -133,7 +137,10 @@ export const CartPage: React.FC = () => {
     if (apiError) {
       return (
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12">
-          <ErrorState message={apiError} onRetry={() => setRetryTick((t) => t + 1)} />
+          <ErrorState
+            message={apiError === '__FAILED_TO_LOAD__' ? t('cartPage.failedToLoad') : apiError}
+            onRetry={() => setRetryTick((t) => t + 1)}
+          />
         </div>
       );
     }
@@ -143,9 +150,9 @@ export const CartPage: React.FC = () => {
       return (
         <div className="max-w-md mx-auto px-4 py-16 text-center">
           <EmptyState
-            title="Your basket is empty"
-            description="You haven't added any fresh produce to your basket yet."
-            actionLabel="Start shopping"
+            title={t('cartPage.emptyTitle')}
+            description={t('cartPage.emptyDesc')}
+            actionLabel={t('cartPage.startShopping')}
             onAction={() => navigate('/shop')}
           />
         </div>
@@ -155,10 +162,12 @@ export const CartPage: React.FC = () => {
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8 pb-20">
         <div>
           <h1 className="font-heading text-3xl font-medium text-ink">
-            Shopping Basket ({items.length} item{items.length !== 1 ? 's' : ''})
+            {items.length === 1
+              ? t('cartPage.titleSingular', { count: items.length })
+              : t('cartPage.titlePlural', { count: items.length })}
           </h1>
           <p className="text-xs text-muted mt-1">
-            Final totals, delivery fees, and discounts are calculated by the server at checkout.
+            {t('cartPage.apiSubtitle')}
           </p>
         </div>
 
@@ -166,8 +175,8 @@ export const CartPage: React.FC = () => {
           <div className="lg:col-span-8 bg-white rounded-card border border-line divide-y divide-line">
             {items.map((item) => {
               const meta = variantMeta[item.variant_id];
-              const productName = item.product_name ?? meta?.productName ?? 'Produce item';
-              const unitText = item.unit || item.variant_label || meta?.unit || 'Item details unavailable';
+              const productName = item.product_name ?? meta?.productName ?? t('cartPage.produceFallback');
+              const unitText = item.unit || item.variant_label || meta?.unit || t('cartPage.detailsUnavailable');
               const imageSrc = item.image_url ?? meta?.image;
               const isAvailable = item.available !== false;
               return (
@@ -194,7 +203,7 @@ export const CartPage: React.FC = () => {
                       {!isAvailable && (
                         <p className="text-xs text-red-700 flex items-center gap-1 mt-1">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>{item.unavailable_reason || 'Currently unavailable'}</span>
+                          <span>{item.unavailable_reason || t('cartPage.currentlyUnavailable')}</span>
                         </p>
                       )}
                     </div>
@@ -215,14 +224,14 @@ export const CartPage: React.FC = () => {
           </div>
 
           <div className="lg:col-span-4 bg-white rounded-card border border-line p-6 space-y-4">
-            <h2 className="font-heading text-lg font-medium text-ink">Order Summary</h2>
+            <h2 className="font-heading text-lg font-medium text-ink">{t('cartPage.orderSummaryApi')}</h2>
             <p className="text-xs text-muted">
-              Authoritative subtotal, delivery fee, tax, and payable total will be quoted on checkout.
+              {t('cartPage.apiSummaryNote')}
             </p>
             {hasUnavailableItems && (
               <p className="text-xs text-red-700 flex items-center gap-1.5 bg-red-50 border border-red-200 rounded-[8px] px-3 py-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>Remove or adjust unavailable items before checkout.</span>
+                <span>{t('cartPage.unavailableWarning')}</span>
               </p>
             )}
             <Button
@@ -233,7 +242,7 @@ export const CartPage: React.FC = () => {
               onClick={() => navigate('/checkout')}
               icon={<ArrowRight className="w-4 h-4" />}
             >
-              Proceed to Checkout
+              {t('cartPage.proceedToCheckoutApi')}
             </Button>
           </div>
         </div>
@@ -257,20 +266,20 @@ export const CartPage: React.FC = () => {
     const validCoupon = pricingConfig.sampleCoupons.find((c) => c.code === code);
     if (validCoupon) {
       if (cartSubtotal < validCoupon.minOrderAmount) {
-        setCouponError(`Min order of ₹${validCoupon.minOrderAmount} required for ${code}`);
+        setCouponError(t('cartPage.couponMinOrder', { amount: validCoupon.minOrderAmount, code }));
         return;
       }
       applyCoupon(code);
       setCouponInput('');
-      toast.success('Coupon applied', validCoupon.description);
+      toast.success(t('cartPage.couponApplied'), validCoupon.description);
     } else {
-      setCouponError('Invalid coupon code. Try ANNA10');
+      setCouponError(t('cartPage.couponInvalid'));
     }
   };
 
   const handleRemoveCoupon = () => {
     removeCoupon();
-    toast.info('Coupon removed');
+    toast.info(t('cartPage.couponRemoved'));
   };
 
   if (detailedCart.length === 0) {
@@ -278,9 +287,9 @@ export const CartPage: React.FC = () => {
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-16 space-y-16">
         <div className="max-w-md mx-auto text-center">
           <EmptyState
-            title="Your basket is empty"
-            description="You haven't added any fresh produce to your basket yet."
-            actionLabel="Start shopping"
+            title={t('cartPage.emptyTitle')}
+            description={t('cartPage.emptyDesc')}
+            actionLabel={t('cartPage.startShopping')}
             onAction={() => navigate('/shop')}
           />
         </div>
@@ -289,13 +298,13 @@ export const CartPage: React.FC = () => {
         <div className="space-y-6 pt-8 border-t border-line">
           <div className="flex items-center justify-between">
             <h3 className="font-heading text-xl font-medium text-ink">
-              Fresh seasonal arrivals
+              {t('cartPage.freshSeasonalArrivals')}
             </h3>
             <Link
               to="/shop"
               className="text-xs font-semibold text-forest hover:underline flex items-center gap-1"
             >
-              <span>Explore all</span>
+              <span>{t('cartPage.exploreAll')}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -316,24 +325,26 @@ export const CartPage: React.FC = () => {
       <div>
         <nav className="flex items-center gap-1.5 text-xs text-muted mb-2">
           <Link to="/" className="hover:text-forest transition-colors">
-            Home
+            {t('cartPage.home')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5" />
-          <span className="font-semibold text-ink">Basket</span>
+          <span className="font-semibold text-ink">{t('cartPage.breadcrumb')}</span>
         </nav>
         <div className="flex items-center justify-between">
           <h1 className="font-heading text-3xl font-medium text-ink">
-            Shopping Basket ({detailedCart.length} item{detailedCart.length !== 1 ? 's' : ''})
+            {detailedCart.length === 1
+              ? t('cartPage.titleSingular', { count: detailedCart.length })
+              : t('cartPage.titlePlural', { count: detailedCart.length })}
           </h1>
           <button
             onClick={() => {
               clearCart();
-              toast.info('Basket cleared');
+              toast.info(t('cartPage.basketCleared'));
             }}
             className="text-xs text-muted hover:text-red flex items-center gap-1 transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Clear basket</span>
+            <span>{t('cartPage.clearBasket')}</span>
           </button>
         </div>
       </div>
@@ -346,8 +357,11 @@ export const CartPage: React.FC = () => {
             <div className="flex items-center justify-between text-xs font-medium text-ink">
               <span>
                 {amountToFree === 0
-                  ? 'Free morning delivery unlocked'
-                  : `Add ${formatCurrency(amountToFree)} more for free delivery (above ₹${freeDeliveryThreshold})`}
+                  ? t('cartPage.freeDeliveryUnlocked')
+                  : t('cartPage.addForFreeDelivery', {
+                      amount: formatCurrency(amountToFree),
+                      threshold: freeDeliveryThreshold,
+                    })}
               </span>
               <span className="tabular-nums font-semibold text-forest">{freeProgress}%</span>
             </div>
@@ -396,7 +410,7 @@ export const CartPage: React.FC = () => {
                       </div>
                       {isOutOfStock && (
                         <p className="text-xs text-red font-medium flex items-center gap-1 mt-1">
-                          <AlertCircle className="w-3.5 h-3.5" /> Out of stock. Please remove before checkout.
+                          <AlertCircle className="w-3.5 h-3.5" /> {t('cartPage.outOfStockRemove')}
                         </p>
                       )}
                     </div>
@@ -433,7 +447,7 @@ export const CartPage: React.FC = () => {
               to="/shop"
               className="text-xs font-semibold text-forest hover:underline"
             >
-              &larr; Continue Shopping
+              &larr; {t('cartPage.continueShopping')}
             </Link>
           </div>
         </div>
@@ -443,22 +457,22 @@ export const CartPage: React.FC = () => {
           {/* Order Summary Card */}
           <div className="bg-white rounded-card border border-line p-5 space-y-4">
             <h4 className="font-heading text-base font-medium text-ink pb-2 border-b border-line">
-              Order summary
+              {t('cartPage.orderSummaryDemo')}
             </h4>
 
             <div className="space-y-2.5 text-xs">
               <div className="flex justify-between text-muted">
-                <span>Items subtotal</span>
+                <span>{t('cartPage.itemsSubtotal')}</span>
                 <span className="font-semibold text-ink tabular-nums">
                   {formatCurrency(cartSubtotal)}
                 </span>
               </div>
 
               <div className="flex justify-between text-muted">
-                <span>Delivery</span>
+                <span>{t('cartPage.delivery')}</span>
                 <span className="tabular-nums">
                   {cartDeliveryFee === 0 ? (
-                    <span className="text-forest font-semibold">FREE</span>
+                    <span className="text-forest font-semibold">{t('cartPage.free')}</span>
                   ) : (
                     formatCurrency(cartDeliveryFee)
                   )}
@@ -467,7 +481,7 @@ export const CartPage: React.FC = () => {
 
               {cartDiscount > 0 && (
                 <div className="flex justify-between text-forest font-medium">
-                  <span>Discount ({appliedCoupon})</span>
+                  <span>{t('cartPage.discountWithCode', { code: appliedCoupon })}</span>
                   <span className="tabular-nums">-{formatCurrency(cartDiscount)}</span>
                 </div>
               )}
@@ -478,13 +492,13 @@ export const CartPage: React.FC = () => {
                   <div className="flex items-center justify-between text-xs bg-cream p-2.5 rounded-[8px] border border-line">
                     <div>
                       <span className="font-semibold text-ink">{appliedCoupon}</span>
-                      <span className="text-[11px] text-forest block">10% discount applied</span>
+                      <span className="text-[11px] text-forest block">{t('cartPage.discountApplied10')}</span>
                     </div>
                     <button
                       onClick={handleRemoveCoupon}
                       className="text-xs text-red hover:underline"
                     >
-                      Remove
+                      {t('cartPage.removeCoupon')}
                     </button>
                   </div>
                 ) : (
@@ -496,7 +510,7 @@ export const CartPage: React.FC = () => {
                     >
                       <span className="flex items-center gap-1.5">
                         <Tag className="w-3.5 h-3.5 stroke-[1.5]" />
-                        <span>Have a coupon code?</span>
+                        <span>{t('cartPage.haveCouponCode')}</span>
                       </span>
                       <ChevronDown
                         className={`w-3.5 h-3.5 transition-transform ${
@@ -512,16 +526,18 @@ export const CartPage: React.FC = () => {
                             type="text"
                             value={couponInput}
                             onChange={(e) => setCouponInput(e.target.value)}
-                            placeholder="e.g. ANNA10"
+                            placeholder={t('cartPage.couponPlaceholder')}
                             className="flex-1 bg-cream rounded-[8px] border border-line px-3 py-1.5 text-xs uppercase font-mono tracking-wider focus:outline-none focus:border-forest"
                           />
                           <Button type="submit" variant="secondary" size="sm">
-                            Apply
+                            {t('cartPage.apply')}
                           </Button>
                         </div>
                         {couponError && <p className="text-xs text-red">{couponError}</p>}
                         <p className="text-[11px] text-muted">
-                          Try code <button type="button" onClick={() => setCouponInput('ANNA10')} className="font-mono text-forest underline font-semibold">ANNA10</button> for 10% off.
+                          {t('cartPage.tryCodePrefix')}{' '}
+                          <button type="button" onClick={() => setCouponInput('ANNA10')} className="font-mono text-forest underline font-semibold">ANNA10</button>{' '}
+                          {t('cartPage.tryCodeSuffix')}
                         </p>
                       </form>
                     )}
@@ -530,7 +546,7 @@ export const CartPage: React.FC = () => {
               </div>
 
               <div className="pt-3 border-t border-line flex justify-between items-baseline">
-                <span className="font-heading text-sm font-medium text-ink">Total</span>
+                <span className="font-heading text-sm font-medium text-ink">{t('cartPage.total')}</span>
                 <span className="font-heading text-xl font-semibold text-ink tabular-nums">
                   {formatCurrency(cartTotal)}
                 </span>
@@ -544,12 +560,12 @@ export const CartPage: React.FC = () => {
               onClick={() => navigate('/checkout')}
               icon={<ArrowRight className="w-4 h-4" />}
             >
-              Proceed to checkout
+              {t('cartPage.proceedToCheckoutDemo')}
             </Button>
 
             {/* Discreet Footnote per Section 9 */}
             <p className="text-[11px] text-muted text-center pt-1">
-              Sample demo pricing • Delivery schedules confirmed at checkout
+              {t('cartPage.demoFootnote')}
             </p>
           </div>
         </div>

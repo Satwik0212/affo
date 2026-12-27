@@ -1,5 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
+import { translateApiError, translateStatus } from '../../i18n/formatters';
 import { useAppStore } from '../../store/AppStoreContext';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
@@ -17,6 +20,7 @@ import {
 } from 'lucide-react';
 
 export const OrdersPage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const { orders, currentCustomer } = useAppStore();
@@ -50,7 +54,7 @@ export const OrdersPage: React.FC = () => {
             navigate('/login', { replace: true });
             return;
           }
-          setError(err instanceof Error ? err.message : 'Failed to load orders');
+          setError(translateApiError(err, '__FAILED_TO_LOAD__', i18n.t.bind(i18n)));
         }
       } finally {
         if (!cancelled) {
@@ -73,7 +77,7 @@ export const OrdersPage: React.FC = () => {
       setApiOrders((prev) => [...prev, ...res.items]);
       setNextCursor(res.next_cursor);
     } catch (err) {
-      setLoadMoreError(err instanceof Error ? err.message : 'Failed to load more orders');
+      setLoadMoreError(translateApiError(err, t('ordersPage.failedToLoadMore'), t));
     } finally {
       setLoadingMore(false);
     }
@@ -107,7 +111,10 @@ export const OrdersPage: React.FC = () => {
     if (error) {
       return (
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12">
-          <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+          <ErrorState
+            message={error === '__FAILED_TO_LOAD__' ? t('ordersPage.failedToLoad') : error}
+            onRetry={() => setRetryTick((t) => t + 1)}
+          />
         </div>
       );
     }
@@ -115,9 +122,9 @@ export const OrdersPage: React.FC = () => {
       return (
         <div className="max-w-md mx-auto px-4 py-16 text-center">
           <EmptyState
-            title="No orders yet"
-            description="Your confirmed orders will appear here."
-            actionLabel="Start shopping"
+            title={t('ordersPage.noOrdersTitle')}
+            description={t('ordersPage.noOrdersDesc')}
+            actionLabel={t('ordersPage.startShopping')}
             onAction={() => navigate('/shop')}
           />
         </div>
@@ -126,7 +133,7 @@ export const OrdersPage: React.FC = () => {
     return (
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6 pb-20">
         <h1 className="font-heading text-3xl font-medium text-ink">
-          Order history ({apiOrders.length})
+          {t('ordersPage.heading', { count: apiOrders.length })}
         </h1>
         <div className="bg-white rounded-card border border-line divide-y divide-line">
           {apiOrders.map((ord) => (
@@ -135,10 +142,10 @@ export const OrdersPage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-sm font-semibold text-ink">{ord.number}</span>
                   <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-cream border border-line text-ink">
-                    {ord.status}
+                    {translateStatus(ord.status, t)}
                   </span>
                   <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-mint/40 text-forest">
-                    {ord.payment_status}
+                    {translateStatus(ord.payment_status, t)}
                   </span>
                 </div>
                 <p className="text-xs text-muted">{formatDateTime(ord.created_at)}</p>
@@ -153,7 +160,7 @@ export const OrdersPage: React.FC = () => {
                   onClick={() => navigate(`/orders/${encodeURIComponent(ord.id)}`)}
                   icon={<ArrowRight className="w-3.5 h-3.5" />}
                 >
-                  View
+                  {t('ordersPage.view')}
                 </Button>
               </div>
             </div>
@@ -167,7 +174,7 @@ export const OrdersPage: React.FC = () => {
         {nextCursor && (
           <div className="text-center">
             <Button variant="outline" size="md" onClick={handleLoadMore} isLoading={loadingMore}>
-              Load more orders
+              {t('ordersPage.loadMore')}
             </Button>
           </div>
         )}
@@ -190,17 +197,17 @@ export const OrdersPage: React.FC = () => {
       <div>
         <nav className="flex items-center gap-1.5 text-xs text-muted mb-2">
           <Link to="/" className="hover:text-forest transition-colors">
-            Home
+            {t('ordersPage.home')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5" />
           <Link to="/account" className="hover:text-forest transition-colors">
-            Account
+            {t('ordersPage.account')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5" />
-          <span className="font-semibold text-ink">Orders</span>
+          <span className="font-semibold text-ink">{t('ordersPage.breadcrumb')}</span>
         </nav>
         <h1 className="font-heading text-3xl font-medium text-ink">
-          Order history ({customerOrders.length})
+          {t('ordersPage.heading', { count: customerOrders.length })}
         </h1>
       </div>
 
@@ -212,6 +219,7 @@ export const OrdersPage: React.FC = () => {
               tab === 'All'
                 ? customerOrders.length
                 : customerOrders.filter((o) => o.orderStatus === tab).length;
+            const tabLabel = tab === 'All' ? t('ordersPage.filterAll') : translateStatus(tab, t);
 
             return (
               <button
@@ -223,7 +231,7 @@ export const OrdersPage: React.FC = () => {
                     : 'bg-white text-ink border border-line hover:border-forest'
                 }`}
               >
-                {tab} ({count})
+                {tabLabel} ({count})
               </button>
             );
           })}
@@ -233,7 +241,7 @@ export const OrdersPage: React.FC = () => {
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search by order ID or item..."
+          placeholder={t('ordersPage.searchPlaceholder')}
           className="bg-white border border-line rounded-[10px] px-3.5 py-1.5 text-xs text-ink placeholder:text-muted focus:outline-none focus:border-forest w-full sm:w-64"
         />
       </div>
@@ -241,13 +249,13 @@ export const OrdersPage: React.FC = () => {
       {/* Orders as Table-Like Rows per Section 6 (date, ID, items thumbnails, total, status badge, "View") */}
       {filteredOrders.length === 0 ? (
         <EmptyState
-          title="No orders found"
+          title={t('ordersPage.emptyTitle')}
           description={
             searchQuery || statusFilter !== 'All'
-              ? 'No orders matched your current search or filter.'
-              : "You haven't placed any harvest orders yet."
+              ? t('ordersPage.emptyMatchedDesc')
+              : t('ordersPage.emptyNoneDesc')
           }
-          actionLabel="Browse Produce"
+          actionLabel={t('ordersPage.browseProduce')}
           onAction={() => navigate('/shop')}
         />
       ) : (
@@ -280,7 +288,7 @@ export const OrdersPage: React.FC = () => {
                 ))}
                 {order.items.length > 4 && (
                   <span className="text-[11px] text-muted font-medium px-2 py-1 bg-cream rounded-[6px] border border-line shrink-0">
-                    +{order.items.length - 4} more
+                    {t('ordersPage.moreItems', { count: order.items.length - 4 })}
                   </span>
                 )}
               </div>
@@ -292,7 +300,9 @@ export const OrdersPage: React.FC = () => {
                     {formatCurrency(order.total)}
                   </div>
                   <div className="text-[11px] text-muted">
-                    {order.items.length} item{order.items.length !== 1 ? 's' : ''}
+                    {order.items.length === 1
+                      ? t('ordersPage.itemSingular', { count: order.items.length })
+                      : t('ordersPage.itemPlural', { count: order.items.length })}
                   </div>
                 </div>
 
@@ -304,7 +314,7 @@ export const OrdersPage: React.FC = () => {
                   onClick={() => navigate(`/orders/${order.id}`)}
                   icon={<ArrowRight className="w-3 h-3" />}
                 >
-                  View
+                  {t('ordersPage.view')}
                 </Button>
               </div>
             </div>

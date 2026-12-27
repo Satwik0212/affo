@@ -10,6 +10,9 @@ vi.hoisted(() => {
   }
 });
 import i18n, { STOREFRONT_LANG_STORAGE_KEY, setStorefrontLanguage } from './index';
+import { translateApiError, translateStatus } from './formatters';
+import { formatDate, formatDateTime } from '../lib/utils';
+import { ApiClientError } from '../lib/api/client';
 import { StoreHeader } from '../components/storefront/StoreHeader';
 import { MobileBottomTabBar } from '../components/storefront/MobileBottomTabBar';
 import { HeroSection } from '../components/storefront/HeroSection';
@@ -17,10 +20,14 @@ import { StoreFooter } from '../components/storefront/StoreFooter';
 import { UspShowcaseSection } from '../components/storefront/UspShowcaseSection';
 import { FoodSafetyTabsSection } from '../components/storefront/FoodSafetyTabsSection';
 import { ProductCard } from '../components/storefront/ProductCard';
+import { CartDrawer } from '../components/storefront/CartDrawer';
+import { StatusBadge } from '../components/ui/StatusBadge';
 import { ErrorState } from '../components/ui/ErrorState';
 import { ToastProvider } from '../components/ui/Toast';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { ShopPage } from '../pages/store/ShopPage';
+import { LoginPage } from '../pages/store/LoginPage';
+import { RegisterPage } from '../pages/store/RegisterPage';
 
 vi.mock('../lib/api/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/api/config')>();
@@ -203,5 +210,53 @@ describe('i18n foundation, StoreHeader & MobileBottomTabBar', () => {
     expect(screen.getByText('खेत बाज़ार')).toBeInTheDocument();
     expect(screen.getByText('खेत का ताज़ा सामान')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /फ़िल्टर/i })).toBeInTheDocument();
+  });
+
+  it('maps status codes, known/unknown API error codes, hi-IN dates, and auth/cart UI in Hindi mode', async () => {
+    vi.stubEnv('VITE_ENABLE_HINDI', 'true');
+
+    // English dates first
+    const enDate = formatDate('2026-12-27T10:00:00Z');
+    await setStorefrontLanguage('hi');
+    const hiDate = formatDate('2026-12-27T10:00:00Z');
+    const hiDateTime = formatDateTime('2026-12-27T10:00:00Z');
+
+    expect(hiDate).not.toBe(enDate);
+    expect(hiDateTime).toBeTruthy();
+
+    // Known vs unknown status codes
+    expect(translateStatus('confirmed', i18n.t.bind(i18n))).toBe('पुष्ट');
+    expect(translateStatus('out_for_delivery', i18n.t.bind(i18n))).toBe('डिलीवरी के लिए निकला');
+    expect(translateStatus('custom_status_xyz', i18n.t.bind(i18n))).toBe('custom_status_xyz');
+
+    // Known vs unknown API error codes
+    const knownErr = new ApiClientError(401, {
+      code: 'invalid_credentials',
+      message: 'Bad credentials from server',
+    });
+    const unknownErr = new ApiClientError(422, {
+      code: 'some_unknown_backend_code',
+      message: 'Exact server message preserved',
+    });
+
+    expect(translateApiError(knownErr, 'Fallback', i18n.t.bind(i18n))).toBe(
+      'ईमेल/मोबाइल या पासवर्ड गलत है।'
+    );
+    expect(translateApiError(unknownErr, 'Fallback', i18n.t.bind(i18n))).toBe(
+      'Exact server message preserved'
+    );
+
+    render(
+      <MemoryRouter>
+        <StatusBadge status="Delivered" />
+        <LoginPage />
+        <RegisterPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('डिलीवर हुआ')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'साइन इन करें' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'खाता बनाएं' })).toBeInTheDocument();
+    expect(typeof CartDrawer).toBe('function');
   });
 });

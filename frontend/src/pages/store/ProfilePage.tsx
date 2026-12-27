@@ -1,5 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
+import { translateApiError, translateStatus } from '../../i18n/formatters';
+import { formatDateTime } from '../../lib/utils';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -24,24 +28,20 @@ import {
   Check,
 } from 'lucide-react';
 
-const profileSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters'),
-  mobile: z.string().regex(/^[6-9]\d{9}$/, 'Must be a valid 10-digit Indian mobile number'),
-  email: z.string().email('Valid email address required').optional().or(z.literal('')),
-});
-
-const addressModalSchema = z.object({
-  name: z.string().min(2, 'Name is required'),
-  mobile: z.string().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile required'),
-  line: z.string().min(5, 'Flat / House / Building details required'),
-  locality: z.string().min(3, 'Locality required'),
-  city: z.string().min(2, 'City required'),
-  pinCode: z.string().regex(/^\d{6}$/, 'Valid 6-digit PIN code required'),
-  deliveryNote: z.string().optional(),
-});
-
-type ProfileFormData = z.infer<typeof profileSchema>;
-type AddressModalFormData = z.infer<typeof addressModalSchema>;
+type ProfileFormData = {
+  name: string;
+  mobile: string;
+  email?: string;
+};
+type AddressModalFormData = {
+  name: string;
+  mobile: string;
+  line: string;
+  locality: string;
+  city: string;
+  pinCode: string;
+  deliveryNote?: string;
+};
 
 function mapAddressDto(dto: AddressDto): Address {
   return {
@@ -58,7 +58,32 @@ function mapAddressDto(dto: AddressDto): Address {
 }
 
 export const ProfilePage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
+
+  const profileSchema = useMemo(
+    () =>
+      z.object({
+        name: z.string().min(2, t('profile.validation.nameMin')),
+        mobile: z.string().regex(/^[6-9]\d{9}$/, t('profile.validation.mobileInvalid')),
+        email: z.string().email(t('profile.validation.emailInvalid')).optional().or(z.literal('')),
+      }),
+    [t]
+  );
+
+  const addressModalSchema = useMemo(
+    () =>
+      z.object({
+        name: z.string().min(2, t('profile.validation.addrNameRequired')),
+        mobile: z.string().regex(/^[6-9]\d{9}$/, t('profile.validation.addrMobileInvalid')),
+        line: z.string().min(5, t('profile.validation.lineRequired')),
+        locality: z.string().min(3, t('profile.validation.localityRequired')),
+        city: z.string().min(2, t('profile.validation.cityRequired')),
+        pinCode: z.string().regex(/^\d{6}$/, t('profile.validation.pinInvalid')),
+        deliveryNote: z.string().optional(),
+      }),
+    [t]
+  );
   const navigate = useNavigate();
   const { currentCustomer, dispatch } = useAppStore();
   const toast = useToast();
@@ -123,7 +148,7 @@ export const ProfilePage: React.FC = () => {
             navigate('/login', { replace: true });
             return;
           }
-          setError(err instanceof Error ? err.message : 'Failed to load profile');
+          setError(translateApiError(err, '__FAILED_TO_LOAD__', i18n.t.bind(i18n)));
         }
       } finally {
         if (!cancelled) {
@@ -159,7 +184,7 @@ export const ProfilePage: React.FC = () => {
           email: data.email || undefined,
         },
       });
-      toast.success('Profile Saved', 'Customer information updated successfully.');
+      toast.success(t('profile.profileSavedTitle'), t('profile.profileSavedDesc'));
       return;
     }
 
@@ -176,11 +201,11 @@ export const ProfilePage: React.FC = () => {
         mobile: updated.phone,
         email: updated.email || '',
       });
-      toast.success('Profile Saved', 'Customer information updated successfully.');
+      toast.success(t('profile.profileSavedTitle'), t('profile.profileSavedDesc'));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to save profile.';
+      const msg = translateApiError(err, t('profile.unableToSaveProfile'), t);
       setProfileSaveError(msg);
-      toast.error('Update Failed', msg);
+      toast.error(t('profile.updateFailed'), msg);
     }
   };
 
@@ -222,7 +247,7 @@ export const ProfilePage: React.FC = () => {
             ...data,
           },
         });
-        toast.success('Address Updated');
+        toast.success(t('profile.addressUpdated'));
       } else {
         dispatch({
           type: 'ADD_CUSTOMER_ADDRESS',
@@ -231,7 +256,7 @@ export const ProfilePage: React.FC = () => {
             isDefault: currentCustomer.addresses.length === 0,
           },
         });
-        toast.success('Address Added');
+        toast.success(t('profile.addressAdded'));
       }
       setIsAddressModalOpen(false);
       return;
@@ -251,7 +276,7 @@ export const ProfilePage: React.FC = () => {
         setApiAddresses((prev) =>
           prev.map((a) => (a.id === updated.id ? mapAddressDto(updated) : a))
         );
-        toast.success('Address Updated');
+        toast.success(t('profile.addressUpdated'));
       } else {
         const created = await addressesApi.create({
           recipient_name: data.name,
@@ -264,18 +289,18 @@ export const ProfilePage: React.FC = () => {
           is_default: apiAddresses.length === 0,
         });
         setApiAddresses((prev) => [...prev, mapAddressDto(created)]);
-        toast.success('Address Added');
+        toast.success(t('profile.addressAdded'));
       }
       setIsAddressModalOpen(false);
     } catch (err) {
-      toast.error('Address Error', err instanceof Error ? err.message : 'Unable to save address.');
+      toast.error(t('profile.addressError'), translateApiError(err, t('profile.unableToSaveAddress'), t));
     }
   };
 
   const handleSetDefault = async (id: string) => {
     if (demoMode) {
       dispatch({ type: 'SET_DEFAULT_ADDRESS', payload: id });
-      toast.success('Default Address Updated');
+      toast.success(t('profile.defaultAddressUpdated'));
       return;
     }
     try {
@@ -283,9 +308,9 @@ export const ProfilePage: React.FC = () => {
       setApiAddresses((prev) =>
         prev.map((a) => ({ ...a, isDefault: a.id === id }))
       );
-      toast.success('Default Address Updated');
+      toast.success(t('profile.defaultAddressUpdated'));
     } catch (err) {
-      toast.error('Update Failed', err instanceof Error ? err.message : 'Unable to set default.');
+      toast.error(t('profile.updateFailed'), translateApiError(err, t('profile.unableToSetDefault'), t));
     }
   };
 
@@ -294,7 +319,7 @@ export const ProfilePage: React.FC = () => {
     if (demoMode) {
       dispatch({ type: 'DELETE_CUSTOMER_ADDRESS', payload: deleteTargetId });
       setDeleteTargetId(null);
-      toast.info('Address Deleted');
+      toast.info(t('profile.addressDeleted'));
       return;
     }
     try {
@@ -302,9 +327,9 @@ export const ProfilePage: React.FC = () => {
       const refreshed = await addressesApi.list();
       setApiAddresses(refreshed.map(mapAddressDto));
       setDeleteTargetId(null);
-      toast.info('Address Deleted');
+      toast.info(t('profile.addressDeleted'));
     } catch (err) {
-      toast.error('Delete Failed', err instanceof Error ? err.message : 'Unable to delete address.');
+      toast.error(t('profile.deleteFailed'), translateApiError(err, t('profile.unableToDeleteAddress'), t));
     }
   };
 
@@ -319,7 +344,10 @@ export const ProfilePage: React.FC = () => {
   if (!demoMode && error) {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+        <ErrorState
+          message={error === '__FAILED_TO_LOAD__' ? t('profile.failedToLoad') : error}
+          onRetry={() => setRetryTick((t) => t + 1)}
+        />
       </div>
     );
   }
@@ -330,20 +358,20 @@ export const ProfilePage: React.FC = () => {
       <div>
         <nav className="flex items-center gap-1.5 text-xs text-muted mb-2 font-mono">
           <Link to="/" className="hover:text-forest transition-colors">
-            Home
+            {t('profile.home')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-muted/60" />
           <Link to="/account" className="hover:text-forest transition-colors">
-            Account
+            {t('profile.account')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-muted/60" />
-          <span className="font-semibold text-ink">Profile &amp; Addresses</span>
+          <span className="font-semibold text-ink">{t('profile.breadcrumb')}</span>
         </nav>
         <h1 className="font-heading text-3xl sm:text-4xl font-normal text-ink">
-          Profile &amp; Delivery Addresses
+          {t('profile.heading')}
         </h1>
         <p className="text-sm text-muted mt-1">
-          Manage personal contact details and saved doorstep addresses.
+          {t('profile.subheading')}
         </p>
       </div>
 
@@ -351,23 +379,23 @@ export const ProfilePage: React.FC = () => {
       <section className="bg-white rounded-card border border-line p-6 space-y-6">
         <div>
           <h3 className="font-heading text-lg font-normal text-ink">
-            Personal Details
+            {t('profile.personalDetails')}
           </h3>
           <p className="text-xs text-muted mt-0.5">
-            Used for delivery updates, receipts, and order coordination.
+            {t('profile.personalDetailsDesc')}
           </p>
         </div>
 
         <form onSubmit={handleSubmitProfile(onSaveProfile)} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
-              label="Full Name"
+              label={t('profile.fullName')}
               {...registerProfile('name')}
               error={profileErrors.name?.message}
               required
             />
             <Input
-              label="Mobile Number"
+              label={t('profile.mobileNumber')}
               {...registerProfile('mobile')}
               error={profileErrors.mobile?.message}
               required
@@ -375,8 +403,8 @@ export const ProfilePage: React.FC = () => {
           </div>
 
           <Input
-            label="Email Address (Optional)"
-            placeholder="For invoice and order receipts"
+            label={t('profile.emailOptional')}
+            placeholder={t('profile.emailPlaceholder')}
             {...registerProfile('email')}
             error={profileErrors.email?.message}
           />
@@ -397,7 +425,7 @@ export const ProfilePage: React.FC = () => {
               size="sm"
               disabled={!isProfileDirty}
             >
-              Save Profile Changes
+              {t('profile.saveProfile')}
             </Button>
           </div>
         </form>
@@ -408,10 +436,10 @@ export const ProfilePage: React.FC = () => {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-heading text-lg font-normal text-ink">
-              Saved Addresses
+              {t('profile.savedAddresses')}
             </h3>
             <p className="text-xs text-muted mt-0.5">
-              Select or edit delivery locations for morning dispatches.
+              {t('profile.savedAddressesDesc')}
             </p>
           </div>
           <Button
@@ -420,7 +448,7 @@ export const ProfilePage: React.FC = () => {
             onClick={handleOpenAddAddress}
             icon={<Plus className="w-3.5 h-3.5" />}
           >
-            Add Address
+            {t('profile.addAddress')}
           </Button>
         </div>
 
@@ -439,7 +467,7 @@ export const ProfilePage: React.FC = () => {
                   <span className="font-semibold text-ink text-sm">{addr.name}</span>
                   {addr.isDefault && (
                     <span className="text-[10px] bg-forest text-white px-2 py-0.5 rounded-full font-mono uppercase tracking-wider">
-                      Default
+                      {t('profile.defaultBadge')}
                     </span>
                   )}
                 </div>
@@ -447,11 +475,11 @@ export const ProfilePage: React.FC = () => {
                   {addr.line}, {addr.locality}, {addr.city} – {addr.pinCode}
                 </p>
                 <p className="text-ink font-mono text-[11px] pt-1">
-                  Ph: {addr.mobile}
+                  {t('profile.phonePrefix', { phone: addr.mobile })}
                 </p>
                 {addr.deliveryNote && (
                   <p className="text-[11px] text-muted italic">
-                    Note: {addr.deliveryNote}
+                    {t('profile.notePrefix', { note: addr.deliveryNote })}
                   </p>
                 )}
               </div>
@@ -462,11 +490,11 @@ export const ProfilePage: React.FC = () => {
                     onClick={() => handleSetDefault(addr.id)}
                     className="text-forest text-xs font-semibold hover:underline"
                   >
-                    Set as Default
+                    {t('profile.setAsDefault')}
                   </button>
                 ) : (
                   <div className="flex items-center gap-1 text-forest text-[11px] font-semibold">
-                    <Check className="w-3 h-3" /> Default destination
+                    <Check className="w-3 h-3" /> {t('profile.defaultDestination')}
                   </div>
                 )}
 
@@ -474,14 +502,14 @@ export const ProfilePage: React.FC = () => {
                   <button
                     onClick={() => handleOpenEditAddress(addr)}
                     className="p-1.5 rounded-[8px] text-muted hover:text-forest hover:bg-cream transition-colors"
-                    title="Edit address"
+                    title={t('profile.editAddressTitle')}
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => setDeleteTargetId(addr.id)}
                     className="p-1.5 rounded-[8px] text-muted hover:text-red hover:bg-red/10 transition-colors"
-                    title="Delete address"
+                    title={t('profile.deleteAddressTitle')}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -496,18 +524,18 @@ export const ProfilePage: React.FC = () => {
       <Modal
         isOpen={isAddressModalOpen}
         onClose={() => setIsAddressModalOpen(false)}
-        title={editingAddress ? 'Edit Delivery Address' : 'Add New Delivery Address'}
+        title={editingAddress ? t('profile.editModalTitle') : t('profile.addModalTitle')}
       >
         <form onSubmit={handleSubmitAddress(onSaveAddress)} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="Contact Name"
+              label={t('profile.contactName')}
               {...registerAddress('name')}
               error={addressErrors.name?.message}
               required
             />
             <Input
-              label="Contact Mobile"
+              label={t('profile.contactMobile')}
               {...registerAddress('mobile')}
               error={addressErrors.mobile?.message}
               required
@@ -515,7 +543,7 @@ export const ProfilePage: React.FC = () => {
           </div>
 
           <Input
-            label="Flat / House / Street Address"
+            label={t('profile.streetAddress')}
             {...registerAddress('line')}
             error={addressErrors.line?.message}
             required
@@ -523,19 +551,19 @@ export const ProfilePage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Input
-              label="Locality"
+              label={t('profile.locality')}
               {...registerAddress('locality')}
               error={addressErrors.locality?.message}
               required
             />
             <Input
-              label="City"
+              label={t('profile.city')}
               {...registerAddress('city')}
               error={addressErrors.city?.message}
               required
             />
             <Input
-              label="PIN Code"
+              label={t('profile.pinCode')}
               {...registerAddress('pinCode')}
               error={addressErrors.pinCode?.message}
               required
@@ -543,8 +571,8 @@ export const ProfilePage: React.FC = () => {
           </div>
 
           <Input
-            label="Delivery Instructions (Optional)"
-            placeholder="e.g. Leave with security guard, ring bell once"
+            label={t('profile.deliveryInstructions')}
+            placeholder={t('profile.deliveryInstructionsPlaceholder')}
             {...registerAddress('deliveryNote')}
           />
 
@@ -555,10 +583,10 @@ export const ProfilePage: React.FC = () => {
               size="sm"
               onClick={() => setIsAddressModalOpen(false)}
             >
-              Cancel
+              {t('profile.cancel')}
             </Button>
             <Button type="submit" variant="primary" size="sm">
-              Save Address
+              {t('profile.saveAddress')}
             </Button>
           </div>
         </form>
@@ -569,8 +597,8 @@ export const ProfilePage: React.FC = () => {
         isOpen={Boolean(deleteTargetId)}
         onClose={() => setDeleteTargetId(null)}
         onConfirm={handleConfirmDelete}
-        title="Delete Address?"
-        description="Are you sure you want to remove this delivery destination from your account?"
+        title={t('profile.deleteConfirmTitle')}
+        description={t('profile.deleteConfirmDesc')}
         isDestructive={true}
       />
 
@@ -580,10 +608,10 @@ export const ProfilePage: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <h2 className="font-heading text-lg font-medium text-ink">
-                Account Deletion
+                {t('profile.accountDeletionHeading')}
               </h2>
               <p className="text-xs text-muted leading-relaxed">
-                Submit a request to permanently delete your Annapurna account and personal data.
+                {t('profile.accountDeletionDesc')}
               </p>
             </div>
             <Button
@@ -602,7 +630,7 @@ export const ProfilePage: React.FC = () => {
                 setIsDeleteAccountModalOpen(true);
               }}
             >
-              Request account deletion
+              {t('profile.requestDeletionBtn')}
             </Button>
           </div>
 
@@ -621,13 +649,13 @@ export const ProfilePage: React.FC = () => {
               className="text-xs text-forest bg-mint/40 border border-forest/20 rounded-[8px] px-3 py-2 space-y-0.5"
             >
               <div className="font-semibold">
-                Deletion request submitted (Status: {deletionResult.status})
+                {t('profile.deletionSubmitted', { status: translateStatus(deletionResult.status, t) })}
               </div>
               <div className="text-[11px] text-muted">
-                Request ID: {deletionResult.request_id} • Submitted:{' '}
-                {new Date(deletionResult.submitted_at).toLocaleString()}
+                {t('profile.requestIdLabel', { id: deletionResult.request_id })} •{' '}
+                {t('profile.submittedLabel', { date: formatDateTime(deletionResult.submitted_at) })}
                 {deletionResult.resolved_at
-                  ? ` • Resolved: ${new Date(deletionResult.resolved_at).toLocaleString()}`
+                  ? ` • ${t('profile.resolvedLabel', { date: formatDateTime(deletionResult.resolved_at) })}`
                   : ''}
               </div>
             </div>
@@ -635,16 +663,18 @@ export const ProfilePage: React.FC = () => {
 
           {deletionRequests.length > 0 && (
             <div className="pt-2 border-t border-line space-y-2">
-              <p className="text-xs font-medium text-ink">Deletion Request History</p>
+              <p className="text-xs font-medium text-ink">{t('profile.deletionHistory')}</p>
               <div className="divide-y divide-line border border-line rounded-[8px]">
                 {deletionRequests.map((req) => (
                   <div key={req.request_id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
-                      <p className="font-medium text-ink capitalize">Status: {req.status}</p>
+                      <p className="font-medium text-ink capitalize">
+                        {t('profile.statusLabel', { status: translateStatus(req.status, t) })}
+                      </p>
                       <p className="text-[11px] text-muted">
-                        Submitted: {new Date(req.submitted_at).toLocaleString()}
+                        {t('profile.submittedLabel', { date: formatDateTime(req.submitted_at) })}
                         {req.resolved_at
-                          ? ` • Resolved: ${new Date(req.resolved_at).toLocaleString()}`
+                          ? ` • ${t('profile.resolvedLabel', { date: formatDateTime(req.resolved_at) })}`
                           : ''}
                       </p>
                     </div>
@@ -658,12 +688,12 @@ export const ProfilePage: React.FC = () => {
                           setSelectedDeletionDetail(detail);
                         } catch (err) {
                           setDeletionError(
-                            err instanceof Error ? err.message : 'Unable to load deletion request details.'
+                            translateApiError(err, t('profile.unableToLoadDeletionDetail'), t)
                           );
                         }
                       }}
                     >
-                      View details
+                      {t('profile.viewDetails')}
                     </Button>
                   </div>
                 ))}
@@ -674,17 +704,18 @@ export const ProfilePage: React.FC = () => {
           {selectedDeletionDetail && (
             <div className="text-xs bg-cream/60 border border-line rounded-[8px] p-3 space-y-1">
               <p className="font-medium text-ink">
-                Request <span className="font-mono">{selectedDeletionDetail.request_id}</span>
+                {i18n.language === 'hi' ? 'अनुरोध' : 'Request'}{' '}
+                <span className="font-mono">{selectedDeletionDetail.request_id}</span>
               </p>
               <p className="text-muted">
-                Status: <span className="font-medium text-ink capitalize">{selectedDeletionDetail.status}</span>
+                {t('profile.statusLabel', { status: translateStatus(selectedDeletionDetail.status, t) })}
               </p>
               <p className="text-muted">
-                Submitted: {new Date(selectedDeletionDetail.submitted_at).toLocaleString()}
+                {t('profile.submittedLabel', { date: formatDateTime(selectedDeletionDetail.submitted_at) })}
               </p>
               {selectedDeletionDetail.resolved_at && (
                 <p className="text-muted">
-                  Resolved: {new Date(selectedDeletionDetail.resolved_at).toLocaleString()}
+                  {t('profile.resolvedLabel', { date: formatDateTime(selectedDeletionDetail.resolved_at) })}
                 </p>
               )}
             </div>
@@ -709,24 +740,24 @@ export const ProfilePage: React.FC = () => {
             );
             setIsDeleteAccountModalOpen(false);
             toast.success(
-              'Deletion Requested',
-              `Request ${res.request_id} recorded (${res.status}).`
+              t('profile.deletionRequestedTitle'),
+              t('profile.deletionRequestedDesc', {
+                id: res.request_id,
+                status: translateStatus(res.status, t),
+              })
             );
           } catch (err) {
-            const msg =
-              err instanceof Error
-                ? err.message
-                : 'Unable to submit account deletion request.';
+            const msg = translateApiError(err, t('profile.unableToSubmitDeletion'), t);
             setDeletionError(msg);
             setIsDeleteAccountModalOpen(false);
-            toast.error('Request Failed', msg);
+            toast.error(t('profile.requestFailedTitle'), msg);
           } finally {
             setDeletionSubmitting(false);
           }
         }}
-        title="Request Account Deletion?"
-        description="This submits a formal deletion request for your account. Your local browser state will not be erased until processed."
-        confirmText="Submit Deletion Request"
+        title={t('profile.deletionModalTitle')}
+        description={t('profile.deletionModalDesc')}
+        confirmText={t('profile.deletionConfirmBtn')}
         isDestructive={true}
         isLoading={deletionSubmitting}
       />
