@@ -1,4 +1,6 @@
 import React from 'react';
+import { withTranslation, type WithTranslation } from 'react-i18next';
+import '../../i18n';
 import { Button } from '../ui/Button';
 import { AlertTriangle, RotateCw } from 'lucide-react';
 
@@ -7,11 +9,11 @@ interface ErrorBoundaryState {
 }
 
 /** Catches unexpected runtime or lazy-chunk render errors and displays a safe recovery UI. */
-export class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
+class ErrorBoundaryBase extends React.Component<
+  { children: React.ReactNode } & WithTranslation,
   ErrorBoundaryState
 > {
-  constructor(props: { children: React.ReactNode }) {
+  constructor(props: { children: React.ReactNode } & WithTranslation) {
     super(props);
     this.state = { hasError: false };
   }
@@ -21,6 +23,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   render() {
+    const { t } = this.props;
     if (this.state.hasError) {
       return (
         <div
@@ -31,10 +34,10 @@ export class ErrorBoundary extends React.Component<
             <AlertTriangle className="w-7 h-7" />
           </div>
           <h1 className="font-heading text-2xl font-medium text-ink">
-            Something went wrong
+            {t('shared.errorBoundary.title')}
           </h1>
           <p className="text-xs text-muted max-w-md leading-relaxed">
-            An unexpected error interrupted this view. Reload the page or return to the storefront.
+            {t('shared.errorBoundary.message')}
           </p>
           <div className="flex items-center gap-3 pt-2">
             <Button
@@ -44,7 +47,7 @@ export class ErrorBoundary extends React.Component<
               onClick={() => window.location.reload()}
               icon={<RotateCw className="w-4 h-4" />}
             >
-              Reload Page
+              {t('shared.errorBoundary.reload')}
             </Button>
             <Button
               type="button"
@@ -54,7 +57,7 @@ export class ErrorBoundary extends React.Component<
                 window.location.href = '/';
               }}
             >
-              Return Home
+              {t('shared.errorBoundary.returnHome')}
             </Button>
           </div>
         </div>
@@ -63,3 +66,5 @@ export class ErrorBoundary extends React.Component<
     return this.props.children;
   }
 }
+
+export const ErrorBoundary = withTranslation()(ErrorBoundaryBase);

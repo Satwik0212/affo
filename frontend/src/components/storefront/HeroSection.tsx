@@ -1,5 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import {
   ShoppingBag,
   Clock,
@@ -13,6 +15,7 @@ import {
 import { isDemoMode } from '../../lib/api/config';
 
 export const HeroSection: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -28,23 +31,23 @@ export const HeroSection: React.FC = () => {
 
   const trustIndicators = [
     {
-      title: 'Within 24 Hours',
-      desc: 'Farm-to-door morning harvest',
+      title: t('hero.trust.freshTitle'),
+      desc: t('hero.trust.freshDesc'),
       icon: Clock,
     },
     {
-      title: 'Ozone Clean',
-      desc: 'Triple-stage bubble wash',
+      title: t('hero.trust.ozoneTitle'),
+      desc: t('hero.trust.ozoneDesc'),
       icon: Sparkles,
     },
     {
-      title: 'Nitrate Tested',
-      desc: 'Batch residue screening',
+      title: t('hero.trust.nitrateTitle'),
+      desc: t('hero.trust.nitrateDesc'),
       icon: FlaskConical,
     },
     {
-      title: 'HACCP Hygiene',
-      desc: 'HACCP checks (in progress)',
+      title: t('hero.trust.haccpTitle'),
+      desc: t('hero.trust.haccpDesc'),
       icon: ShieldCheck,
     },
   ];
@@ -96,16 +99,16 @@ export const HeroSection: React.FC = () => {
             <div className="flex items-center gap-3 text-white/95 w-fit">
               <span className="w-8 sm:w-12 h-px bg-white/60" />
               <span className="text-[12px] font-semibold uppercase tracking-[0.2em] font-sans drop-shadow-sm whitespace-nowrap">
-                Serving Health
+                {t('hero.eyebrow')}
               </span>
               <span className="w-8 sm:w-12 h-px bg-white/60" />
             </div>
 
             {/* C. Main Headline with Hand-drawn Green Curve Underneath */}
             <h1 className="font-heading text-4xl sm:text-5xl lg:text-[56px] xl:text-[62px] font-medium text-white leading-[1.08] tracking-tight drop-shadow-md">
-              Fresh from the farm. <br />
+              {t('hero.headlineLine1')} <br />
               <span className="relative inline-block text-white font-normal">
-                Clean to the core.
+                {t('hero.headlineLine2')}
                 {/* Organic Green Brush Stroke */}
                 <svg
                   className="absolute -bottom-2 sm:-bottom-3 left-0 w-full h-3 sm:h-4 text-leaf"
@@ -126,18 +129,16 @@ export const HeroSection: React.FC = () => {
             {/* D. Secondary Brand Slogan & Hindi Supporting Line */}
             <div className="space-y-1.5">
               <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.18em] text-lime-200 font-sans drop-shadow-sm">
-                Naturally • Scientifically • Responsibly
+                {t('hero.principles')}
               </p>
               <p className="font-hindi text-lg sm:text-xl text-amber-300 font-medium tracking-wide drop-shadow-sm">
-                अन्नपूर्णा – सबके लिए स्वस्थ भोजन
+                {t('hero.hindiTagline')}
               </p>
             </div>
 
             {/* E. Description */}
             <p className="text-[14px] sm:text-[15px] text-white/95 max-w-lg leading-relaxed font-sans font-normal drop-shadow-xs">
-              {demoMode
-                ? 'Seasonal fruits and vegetables, hand-picked and delivered to your door across Delhi NCR.'
-                : 'Seasonal fruits and vegetables, hand-picked from partner farms. Delivery availability and charges are checked at checkout.'}
+              {demoMode ? t('hero.demoDesc') : t('hero.apiDesc')}
             </p>
 
             {/* F. Action Buttons */}
@@ -149,7 +150,7 @@ export const HeroSection: React.FC = () => {
                 className="group inline-flex items-center gap-2 rounded-full bg-red hover:bg-red-hover text-white text-sm sm:text-base font-semibold px-6 sm:px-7 py-3 sm:py-3.5 shadow-lg shadow-black/30 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 transition-transform duration-200 group-hover:scale-110" />
-                <span>Shop Now</span>
+                <span>{t('hero.shopNow')}</span>
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
               </button>
 
@@ -159,7 +160,7 @@ export const HeroSection: React.FC = () => {
                 className="group inline-flex items-center gap-2 rounded-full border border-white/60 hover:border-white bg-black/25 hover:bg-black/40 backdrop-blur-xs text-white text-sm sm:text-base font-medium px-5 sm:px-6 py-3 sm:py-3.5 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer shadow-md"
               >
                 <Sprout className="w-4 h-4 sm:w-5 sm:h-5 text-lime-300 transition-transform duration-200 group-hover:rotate-12" />
-                <span>Our Process</span>
+                <span>{t('hero.ourProcess')}</span>
               </a>
             </div>
         </div>

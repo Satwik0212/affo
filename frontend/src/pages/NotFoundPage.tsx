@@ -1,9 +1,12 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../i18n';
 import { Button } from '../components/ui/Button';
 import { Store, ArrowLeft, Home, Compass } from 'lucide-react';
 
 export const NotFoundPage: React.FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   return (
@@ -13,15 +16,15 @@ export const NotFoundPage: React.FC = () => {
       </div>
 
       <span className="text-xs font-bold text-leaf uppercase tracking-widest bg-mint px-3 py-1 rounded-full border border-primary/25 mb-3">
-        Page Not Found (404)
+        {t('shared.notFound.badge')}
       </span>
 
       <h1 className="font-heading text-4xl sm:text-5xl font-extrabold text-app-text tracking-tight">
-        Looks Like This Trail Led Off-Farm!
+        {t('shared.notFound.title')}
       </h1>
 
       <p className="text-sm text-muted max-w-md mt-3 leading-relaxed">
-        The page you are looking for doesn&apos;t exist, was moved, or has an invalid reference ID.
+        {t('shared.notFound.message')}
       </p>
 
       <div className="flex flex-wrap items-center justify-center gap-3 mt-8">
@@ -31,7 +34,7 @@ export const NotFoundPage: React.FC = () => {
           onClick={() => navigate(-1)}
           icon={<ArrowLeft className="w-4 h-4" />}
         >
-          Go Back
+          {t('shared.notFound.goBack')}
         </Button>
         <Button
           variant="primary"
@@ -39,7 +42,7 @@ export const NotFoundPage: React.FC = () => {
           onClick={() => navigate('/')}
           icon={<Home className="w-4 h-4" />}
         >
-          Return Home
+          {t('shared.notFound.returnHome')}
         </Button>
         <Button
           variant="secondary"
@@ -47,10 +50,9 @@ export const NotFoundPage: React.FC = () => {
           onClick={() => navigate('/shop')}
           icon={<Compass className="w-4 h-4" />}
         >
-          Browse Fresh Harvest
+          {t('shared.notFound.browseHarvest')}
         </Button>
       </div>
     </div>
   );
 };
-

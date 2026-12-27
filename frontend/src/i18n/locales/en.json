@@ -93,5 +93,384 @@
     "cart": "Cart",
     "wallet": "Wallet",
     "account": "Account"
+  },
+  "common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "retry": "Try Again",
+    "loading": "Loading...",
+    "add": "ADD",
+    "options": "Options",
+    "viewOptions": "View options",
+    "soldOut": "Sold out",
+    "unavailable": "Unavailable",
+    "lowStock": "Low stock",
+    "onlyLeft": "Only {{count}} left",
+    "offBadge": "{{percent}}% OFF",
+    "quickPreview": "Quick preview"
+  },
+  "hero": {
+    "eyebrow": "Serving Health",
+    "headlineLine1": "Fresh from the farm.",
+    "headlineLine2": "Clean to the core.",
+    "principles": "Naturally • Scientifically • Responsibly",
+    "hindiTagline": "अन्नपूर्णा – सबके लिए स्वस्थ भोजन",
+    "demoDesc": "Seasonal fruits and vegetables, hand-picked and delivered to your door across Delhi NCR.",
+    "apiDesc": "Seasonal fruits and vegetables, hand-picked from partner farms. Delivery availability and charges are checked at checkout.",
+    "shopNow": "Shop Now",
+    "ourProcess": "Our Process",
+    "trust": {
+      "freshTitle": "Within 24 Hours",
+      "freshDesc": "Farm-to-door morning harvest",
+      "ozoneTitle": "Ozone Clean",
+      "ozoneDesc": "Triple-stage bubble wash",
+      "nitrateTitle": "Nitrate Tested",
+      "nitrateDesc": "Batch residue screening",
+      "haccpTitle": "HACCP Hygiene",
+      "haccpDesc": "HACCP checks (in progress)"
+    }
+  },
+  "categories": {
+    "eyebrow": "Farm Categories",
+    "heading": "Categories",
+    "subheading": "Daily harvested organic fruits, farm vegetables, and seasonal produce delivered fresh within 24 hours.",
+    "hoverHint": "Hover any category to preview harvest details",
+    "wideAction": "Browse {{name}}",
+    "spotlightLabel": "Category Spotlight • {{badge}}",
+    "readyDispatch": "Ready for morning dispatch",
+    "exploreCategory": "Explore {{name}}",
+    "viewAllProduce": "View all produce",
+    "pluckedDaily": "Plucked fresh daily",
+    "browseCategory": "Browse {{name}}",
+    "collapsePreview": "Collapse preview",
+    "fallbackBadge": "Fresh Harvest",
+    "fallbackDesc": "Browse fresh {{name}} directly from partner farms.",
+    "fallbackHighlights": ["Farm fresh", "Quality checked", "Direct dispatch"],
+    "items": {
+      "fruits": {
+        "name": "Fresh Fruits",
+        "shortName": "Fruits",
+        "badge": "Regional Orchards",
+        "title": "Fresh Orchard Fruits",
+        "description": "Kinnaur apples, Nagpur sweet oranges, Robusta bananas, and seasonal stone fruits plucked ripe from partner trees.",
+        "highlights": ["Plucked tree-ripe", "Cold-water bubble rinsed", "Zero wax coating"]
+      },
+      "vegetables": {
+        "name": "Farm Vegetables",
+        "shortName": "Vegetables",
+        "badge": "Daily Soil Harvest",
+        "title": "Daily Farm Vegetables",
+        "description": "Living spinach, desi tomatoes, crunchy bell peppers, and root vegetables harvested at dawn across Haryana & Punjab.",
+        "highlights": ["Harvested at 4 AM", "Ozone bubble cleaned", "Field temperature dispatch"]
+      },
+      "organics": {
+        "name": "Certified Organics",
+        "shortName": "Organics",
+        "badge": "100% Certified",
+        "title": "Certified Pure Organics",
+        "description": "Vedic bilona A2 cow ghee, cold-pressed golden mustard oil, raw wild honey, and heirloom stone-ground grains.",
+        "highlights": ["Chemical-free soil", "Traditional bilona churning", "Zero preservatives"]
+      },
+      "exotics": {
+        "name": "Hydroponic Exotics",
+        "shortName": "Exotics",
+        "badge": "Polyhouse Grown",
+        "title": "Hydroponic & Exotics",
+        "description": "Living butterhead lettuce with root balls, buttery Hass avocados, baby zucchini, and fresh culinary herbs.",
+        "highlights": ["Clean nutrient-film farming", "Intact root systems", "Zero soil residue"]
+      },
+      "juices": {
+        "name": "Cold-Pressed Juices",
+        "shortName": "Juices",
+        "badge": "Raw & Unheated",
+        "title": "Cold-Pressed Elixirs",
+        "description": "Freshly extracted Amla booster shots, citrus cleansers, and wild turmeric tonics bottled cold with zero added water or sugar.",
+        "highlights": ["Hydraulic cold-pressed", "Unpasteurized & raw", "Zero water or sugar"]
+      },
+      "salads-dips": {
+        "name": "Salads & Dips",
+        "shortName": "Salads & Dips",
+        "badge": "Kitchen Ready",
+        "title": "Ready-to-Eat Salads & Dips",
+        "description": "Pre-washed crisp artisan salad bowls, stone-ground village chutneys, and nourishing seed dressings.",
+        "highlights": ["Ready to consume", "Triple-washed greens", "Stone-ground dressings"]
+      }
+    }
+  },
+  "usp": {
+    "ariaLabel": "Our Quality Standards",
+    "eyebrow": "Our Quality Promise",
+    "heading": "Clean, tested & delivered within 24 hours",
+    "subheading": "Click any card to view how we handle your harvest",
+    "ozonationHeading": "What Ozonated Water Helps Reduce on Fruits & Vegetables",
+    "nitrateTableHeading": "Benefits vs. Risks: Normal vs. Excess Nitrate",
+    "nitrateLevelCol": "Level",
+    "nitrateEffectCol": "Effect on the Body",
+    "nitrateRisksHeading": "Key Risks of Excess Nitrate / Nitrite",
+    "close": "Close",
+    "shopFreshHarvest": "Shop Fresh Harvest",
+    "cards": {
+      "fresh-24h": {
+        "tag": "Farm to Door",
+        "title": "Fresh",
+        "subtitle": "Harvested & delivered within 24 hours",
+        "detailTitle": "Fresh — Delivered Within 24 Hours",
+        "detailSummary": "Produce is harvested in the morning and routed quickly through our cold-sorting hub so it reaches your kitchen at peak freshness.",
+        "highlights": [
+          "Early-morning harvest from partner farms",
+          "Same-day sorting, grading, and hygienic packing",
+          "Delivered in your chosen Asia/Kolkata time slot within 24 hours"
+        ]
+      },
+      "ozone-clean": {
+        "tag": "Triple-Stage Wash",
+        "title": "Ozone Clean",
+        "subtitle": "Triple-stage chilled ozone bubble wash",
+        "detailTitle": "Ozone Clean — Triple-Stage Wash",
+        "detailSummary": "Ozonated water infuses clean tap water with dissolved ozone for gentle bubble washing of fresh fruits and vegetables. It helps clean produce surfaces thoroughly and extends freshness without leaving harsh chemical residues.",
+        "highlightsHeading": "Our 3-Stage Washing Process",
+        "highlights": [
+          "Pre-rinse in filtered chilled water to remove soil and field debris",
+          "Food-grade dissolved ozone bubble wash stage for fruits and vegetables",
+          "Clean air-drying in sanitized crates before hygienic packing"
+        ],
+        "benefits": {
+          "pesticide": {
+            "title": "Pesticide Residues",
+            "description": "Helps break down common surface pesticide compounds such as organophosphates and carbamates, reaching crevices a plain water rinse often misses."
+          },
+          "bacteria": {
+            "title": "Bacteria & Pathogens",
+            "description": "Helps reduce common surface bacteria and pathogens such as E. coli, Salmonella, and Listeria on fresh produce."
+          },
+          "molds": {
+            "title": "Molds & Fungi",
+            "description": "Targets surface mold spores and fungi that cause early spoilage and can be sources of mycotoxins on fresh fruits and vegetables."
+          },
+          "waxes": {
+            "title": "Waxes & Surface Coatings",
+            "description": "Helps break down and wash away food-grade waxes and surface coatings commonly applied to conventionally grown produce."
+          }
+        }
+      },
+      "nitrate-tested": {
+        "tag": "Residue Screening",
+        "title": "Nitrate Tested",
+        "subtitle": "Batch-checked for safe nitrate levels",
+        "detailTitle": "Nitrate & Residue Screening",
+        "detailSummary": "Incoming fruit and vegetable batches are sampled and screened before dispatch. Natural nitrates can support health in normal amounts, while excess levels from heavy fertilizer use or poor storage can turn harmful.",
+        "highlightsHeading": "How We Screen Produce",
+        "highlights": [
+          "Batch-level nitrate and surface residue screening before dispatch",
+          "Non-compliant lots held back from customer orders",
+          "Focused on safer everyday fruits and vegetables for families"
+        ],
+        "comparison": {
+          "goodLevel": "Normal Natural Levels (Benefits)",
+          "goodEffect": "Natural nitrates in fresh vegetables convert to Nitric Oxide in the body, which helps relax blood vessels, support healthy blood pressure (BP), and promote heart health.",
+          "riskLevel": "Excess Levels (Risks)",
+          "riskEffect": "When farms overuse urea or chemical fertilizers, or produce is stale and poorly stored, nitrate can convert into nitrite."
+        },
+        "risks": {
+          "blueBabyTitle": "Blue Baby Syndrome (Methemoglobinemia)",
+          "blueBabyDesc": "In infants (especially under 6 months), excess nitrate reduces the blood’s ability to carry oxygen, which can cause bluish skin.",
+          "cancerTitle": "Long-Term Cancer Risk",
+          "cancerDesc": "Excess nitrite can combine with certain compounds in the stomach to form nitrosamines, which are linked to a higher long-term risk of stomach and intestinal cancers."
+        }
+      },
+      "haccp-hygiene": {
+        "tag": "In Progress",
+        "title": "HACCP",
+        "subtitle": "HACCP-aligned hygiene & quality checks",
+        "detailTitle": "HACCP-Aligned Quality & Hygiene",
+        "detailSummary": "Our handling workflow follows Hazard Analysis and Critical Control Points (HACCP) hygiene practices, with formal certification currently in progress.",
+        "highlights": [
+          "Sanitized packing stations and gloved produce handling",
+          "Temperature and freshness checkpoints across sorting",
+          "Formal HACCP certification process currently underway"
+        ]
+      }
+    }
+  },
+  "process": {
+    "eyebrow": "Our process",
+    "heading": "From farm to your door",
+    "subheading": "We harvest solely against active daily demand. Zero warehouse holding means produce stays full of natural moisture, taste, and living nutrition.",
+    "howWeClean": "How we clean",
+    "browseHarvest": "Browse today's harvest",
+    "prevStep": "Previous process step",
+    "nextStep": "Next process step",
+    "stepLabel": "Step {{step}}",
+    "stepBadge": "STEP {{step}}",
+    "steps": {
+      "01": {
+        "title": "Responsible Sourcing",
+        "timeframe": "Day -1 • 4:00 PM Field Harvest",
+        "desc": "Cultivated by regional partner growers practicing compost nourishment and clean well-water irrigation across Himachal, Punjab, and Rajasthan.",
+        "highlights": ["Verified Partner Orchards", "Living Compost Soil", "Zero Chemical Ripeners"]
+      },
+      "02": {
+        "title": "Batch Quality & Ozone Wash",
+        "timeframe": "11:00 PM • Quality Sorting",
+        "desc": "Produce undergoes cold-water bubble rinsing to eliminate surface dust. Every morning batch is verified for freshness standards.",
+        "highlights": ["Cold-Water Bubble Rinse", "Zero Synthetic Wax", "Batch Quality Screening"]
+      },
+      "03": {
+        "title": "Breathable Crate Packing",
+        "timeframe": "3:30 AM • Dispatch Packing",
+        "desc": "Hand-sorted directly into returnable breathable crates and compostable containers, eliminating single-use plastic wrap.",
+        "highlights": ["Returnable Crates", "Compostable Liners", "Zero Moisture Loss"]
+      },
+      "04": {
+        "title": "Morning Dispatch (6–9 AM)",
+        "timeframe": "6:00 – 9:00 AM • At Your Door",
+        "desc": "Dispatched in temperature-controlled morning delivery vehicles so your family receives garden-crisp vegetables before the morning rush.",
+        "highlights": ["Morning Dispatch Fleet", "Scheduled Morning Slot", "Contactless Hand-off"]
+      }
+    }
+  },
+  "home": {
+    "collectionEyebrow": "From our collection",
+    "collectionHeading": "Seasonal harvest picks",
+    "tabs": {
+      "bestSellers": "Best sellers",
+      "newArrivals": "New arrivals",
+      "offers": "Special offers"
+    },
+    "exploreAll": "Explore all {{count}} items",
+    "seasonalEyebrow": "Seasonal harvest",
+    "seasonalAlt": "Cold winter harvest",
+    "seasonalHeading": "Himachal apples & winter greens, plucked fresh this morning.",
+    "seasonalDesc": "Harvested and delivered within 24 hours. Order before cutoff for your next delivery slot.",
+    "seasonalCta": "Order seasonal basket",
+    "whyEyebrow": "Why Annapurna",
+    "whyHeading": "Food grown with patience, not chemicals",
+    "whySubheading": "Everything we deliver is sourced from selected regional farm lots and handled hygienically.",
+    "pillars": {
+      "sourcingTitle": "Clean Farm Sourcing",
+      "sourcingDesc": "Selected from regional partner growers focused on fresh, seasonal fruits and vegetables.",
+      "screenedTitle": "Batch Screened",
+      "screenedDesc": "Incoming lots undergo chilled ozone bubble washing and batch-level nitrate screening.",
+      "freshTitle": "Within 24 Hours",
+      "freshDesc": "Harvested and routed directly through cold sorting to avoid lengthy wholesale delays."
+    },
+    "partnerOrchards": "Our partner orchards & growers",
+    "walletEyebrow": "Convenient checkout",
+    "walletHeading": "Your wallet, ready for checkout.",
+    "walletDesc": "Store balance for 1-click morning orders. Simple refunds and referral credits credited instantly.",
+    "walletCta": "View wallet balance",
+    "referEyebrow": "Community programme",
+    "referHeading": "Share Annapurna. Earn rewards.",
+    "referDesc": "Invite neighbors with your personal code. Both receive ₹{{amount}} in wallet credits after their first order.",
+    "referCta": "Get referral link",
+    "testimonialsEyebrow": "Community feedback",
+    "testimonialsHeading": "Delivered across Delhi NCR",
+    "newsletterHeading": "Weekly harvest bulletin",
+    "newsletterDesc": "Receive updates on seasonal produce, fresh orchard arrivals, and recipe ideas.",
+    "newsletterSuccess": "Thank you. You are on the morning harvest list.",
+    "newsletterPlaceholder": "Enter your email",
+    "newsletterSubmit": "Subscribe",
+    "preFooterSlogan": "Serving Health • Naturally • Scientifically • Responsibly",
+    "preFooterHeading": "Ready for cleaner, fresher morning produce?",
+    "preFooterDesc": "Every batch of fruits and vegetables goes through triple-stage ozone bubble washing and batch-level nitrate screening, with pin-code delivery availability and charges checked transparently at checkout.",
+    "preFooterPillOzone": "Triple-Stage Ozone Wash",
+    "preFooterPillNitrate": "Batch Nitrate Screening",
+    "preFooterPillFresh": "Within 24h • Cash on Delivery",
+    "preFooterShopCta": "Shop Fresh Harvest →",
+    "preFooterCleanCta": "See How We Clean"
+  },
+  "productCard": {
+    "addedTitle": "Added to basket",
+    "signInRequired": "Sign in required",
+    "signInToAdd": "Please sign in to add items to your basket.",
+    "signInToUpdate": "Please sign in to update your basket.",
+    "addFailed": "Could not add item",
+    "updateFailed": "Could not update quantity",
+    "tryAgain": "Please try again.",
+    "directHarvestStandard": "Direct Harvest Standard",
+    "directHarvestDesc": "Ozone bubble washed and screened for safe morning delivery.",
+    "currentlyOutOfStock": "Currently out of stock",
+    "cartUnavailableApi": "Cart unavailable in API mode",
+    "inYourBasket": "In your basket",
+    "addToBasket": "Add to basket ({{price}})",
+    "farmProduceFallback": "Farm Produce"
+  },
+  "footer": {
+    "demoDesc": "Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers and delivered to your doorstep across Delhi NCR.",
+    "apiDesc": "Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers. Delivery availability and charges are checked at checkout.",
+    "servingHealth": "Serving Health",
+    "principles": "Naturally • Scientifically • Responsibly",
+    "hindiLine": "अन्नपूर्णा – सबके लिए स्वस्थ और शुद्ध भोजन",
+    "produceHeading": "Produce",
+    "allHarvests": "All Harvests",
+    "freshFruits": "Fresh Fruits",
+    "farmVegetables": "Farm Vegetables",
+    "pureOrganics": "Pure Organics",
+    "hydroponicsExotics": "Hydroponics & Exotics",
+    "coldPressedJuices": "Cold-Pressed Juices",
+    "careHeading": "Customer Care",
+    "trackOrder": "Track Existing Order",
+    "wallet": "Annapurna Wallet",
+    "referEarn": "Refer Friends & Earn",
+    "howWeClean": "How We Clean & News Reports",
+    "addresses": "Delivery Addresses",
+    "deliveryTimings": "Delivery Timings: 6:00 AM – 9:00 AM",
+    "contactHeading": "Contact & Hubs",
+    "contactPlaceholder": "Support contact details and registered business credentials will appear once finalized.",
+    "fssaiPrefix": "FSSAI Lic. {{lic}}",
+    "copyright": "© {{year}} Annapurna Farm Fresh & Organics. All rights reserved.",
+    "demoGuide": "Demo Guide",
+    "upi": "UPI",
+    "cards": "Cards",
+    "netBanking": "NetBanking",
+    "cod": "Cash on Delivery"
+  },
+  "shared": {
+    "errorState": {
+      "defaultTitle": "Something went wrong",
+      "defaultMessage": "We encountered an error while loading this content. Please try again.",
+      "tryAgain": "Try Again"
+    },
+    "confirmDialog": {
+      "confirm": "Confirm",
+      "cancel": "Cancel"
+    },
+    "errorBoundary": {
+      "title": "Something went wrong",
+      "message": "An unexpected error interrupted this view. Reload the page or return to the storefront.",
+      "reload": "Reload Page",
+      "returnHome": "Return Home"
+    },
+    "notFound": {
+      "badge": "Page Not Found (404)",
+      "title": "Looks Like This Trail Led Off-Farm!",
+      "message": "The page you are looking for doesn't exist, was moved, or has an invalid reference ID.",
+      "goBack": "Go Back",
+      "returnHome": "Return Home",
+      "browseHarvest": "Browse Fresh Harvest"
+    },
+    "help": {
+      "triggerTitle": "Customer Support",
+      "triggerAria": "Open support drawer",
+      "title": "Customer Support",
+      "subtitle": "Assistance with produce, morning orders & delivery",
+      "careLine": "Customer Care Line",
+      "orderSupport": "Order Support",
+      "orderSupportDesc": "Track active orders and download receipts from your Order History. Direct helpline and support messaging will be enabled once contact channels are configured.",
+      "faqHeading": "Frequently Asked Questions",
+      "faq1Q": "How do I check delivery availability?",
+      "faq1DemoA": "Morning delivery slots run from 6:00 AM to 9:00 AM across Delhi NCR.",
+      "faq1ApiA": "Enter your 6-digit PIN code in the header or during checkout to verify serviceability and available delivery slots.",
+      "faq2Q": "Where can I view my order updates?",
+      "faq2A": "Visit your Orders & Tracking page to check live order status, cancel eligible orders, or download your order receipt.",
+      "sendHeading": "Send a Support Message",
+      "namePlaceholder": "Your name",
+      "contactPlaceholder": "Phone or email",
+      "messagePlaceholder": "How can we help?",
+      "sendButton": "Send Message",
+      "demoToastTitle": "Support Assistant",
+      "demoToastDesc": "Demo mode: helpline active between 6:00 AM and 8:00 PM."
+    }
   }
 }

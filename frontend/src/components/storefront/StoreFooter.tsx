@@ -1,10 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { isDemoMode } from '../../lib/api/config';
 import { getApprovedBusinessInfo, businessInfo } from '../../config/business';
 import { Mail, Phone, MapPin } from 'lucide-react';
 
 export const StoreFooter: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const approvedBusiness = demoMode ? businessInfo : getApprovedBusinessInfo();
   return (
@@ -25,19 +28,17 @@ export const StoreFooter: React.FC = () => {
               />
             </Link>
             <p className="text-sm text-white/85 max-w-sm leading-relaxed">
-              {demoMode
-                ? 'Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers and delivered to your doorstep across Delhi NCR.'
-                : 'Seasonal fruits and cold-pressed kitchen essentials, harvested from regional partner growers. Delivery availability and charges are checked at checkout.'}
+              {demoMode ? t('footer.demoDesc') : t('footer.apiDesc')}
             </p>
             <div className="space-y-1 pt-1">
               <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-white">
-                Serving Health
+                {t('footer.servingHealth')}
               </p>
               <p className="text-[13px] font-medium uppercase tracking-[0.14em] text-lime">
-                Naturally • Scientifically • Responsibly
+                {t('footer.principles')}
               </p>
               <p className="font-hindi text-[13px] text-lime/90 font-medium pt-0.5">
-                अन्नपूर्णा – सबके लिए स्वस्थ और शुद्ध भोजन
+                {t('footer.hindiLine')}
               </p>
             </div>
           </div>
@@ -45,37 +46,37 @@ export const StoreFooter: React.FC = () => {
           {/* Column 2: Shop Produce (2 cols) */}
           <div className="lg:col-span-2 space-y-3">
             <h4 className="text-[13px] font-semibold uppercase tracking-wider text-white">
-              Produce
+              {t('footer.produceHeading')}
             </h4>
             <ul className="space-y-2.5 text-sm text-white/85">
               <li>
                 <Link to="/shop" className="hover:text-white transition-colors">
-                  All Harvests
+                  {t('footer.allHarvests')}
                 </Link>
               </li>
               <li>
                 <Link to="/category/fruits" className="hover:text-white transition-colors">
-                  Fresh Fruits
+                  {t('footer.freshFruits')}
                 </Link>
               </li>
               <li>
                 <Link to="/category/vegetables" className="hover:text-white transition-colors">
-                  Farm Vegetables
+                  {t('footer.farmVegetables')}
                 </Link>
               </li>
               <li>
                 <Link to="/category/organics" className="hover:text-white transition-colors">
-                  Pure Organics
+                  {t('footer.pureOrganics')}
                 </Link>
               </li>
               <li>
                 <Link to="/category/exotics" className="hover:text-white transition-colors">
-                  Hydroponics &amp; Exotics
+                  {t('footer.hydroponicsExotics')}
                 </Link>
               </li>
               <li>
                 <Link to="/category/juices-beverages" className="hover:text-white transition-colors">
-                  Cold-Pressed Juices
+                  {t('footer.coldPressedJuices')}
                 </Link>
               </li>
             </ul>
@@ -84,41 +85,41 @@ export const StoreFooter: React.FC = () => {
           {/* Column 3: Company & Service (3 cols) */}
           <div className="lg:col-span-3 space-y-3">
             <h4 className="text-[13px] font-semibold uppercase tracking-wider text-white">
-              Customer Care
+              {t('footer.careHeading')}
             </h4>
             <ul className="space-y-2.5 text-sm text-white/85">
               <li>
                 <Link to="/orders" className="hover:text-white transition-colors">
-                  Track Existing Order
+                  {t('footer.trackOrder')}
                 </Link>
               </li>
               {demoMode && (
                 <>
                   <li>
                     <Link to="/wallet" className="hover:text-white transition-colors">
-                      Annapurna Wallet
+                      {t('footer.wallet')}
                     </Link>
                   </li>
                   <li>
                     <Link to="/referrals" className="hover:text-white transition-colors">
-                      Refer Friends &amp; Earn
+                      {t('footer.referEarn')}
                     </Link>
                   </li>
                 </>
               )}
               <li>
                 <Link to="/#news-reports" className="hover:text-white transition-colors">
-                  How We Clean &amp; News Reports
+                  {t('footer.howWeClean')}
                 </Link>
               </li>
               <li>
                 <Link to="/profile" className="hover:text-white transition-colors">
-                  Delivery Addresses
+                  {t('footer.addresses')}
                 </Link>
               </li>
               {demoMode && (
                 <li>
-                  <span className="text-white/40">Delivery Timings: 6:00 AM – 9:00 AM</span>
+                  <span className="text-white/40">{t('footer.deliveryTimings')}</span>
                 </li>
               )}
             </ul>
@@ -127,7 +128,7 @@ export const StoreFooter: React.FC = () => {
           {/* Column 4: Contact & Hubs (3 cols) */}
           <div className="lg:col-span-3 space-y-3">
             <h4 className="text-[13px] font-semibold uppercase tracking-wider text-white">
-              Contact &amp; Hubs
+              {t('footer.contactHeading')}
             </h4>
             {approvedBusiness ? (
               <div className="space-y-2.5 text-sm text-white/85">
@@ -144,12 +145,12 @@ export const StoreFooter: React.FC = () => {
                   <span className="text-white/85">{approvedBusiness.supportPhone}</span>
                 </div>
                 <div className="pt-1 text-[13px] text-white/75 font-mono">
-                  FSSAI Lic. {approvedBusiness.fssaiNumber.split(' ')[0]}
+                  {t('footer.fssaiPrefix', { lic: approvedBusiness.fssaiNumber.split(' ')[0] })}
                 </div>
               </div>
             ) : (
               <p className="text-sm text-white/85 leading-relaxed">
-                Support contact details and registered business credentials will appear once finalized.
+                {t('footer.contactPlaceholder')}
               </p>
             )}
           </div>
@@ -158,7 +159,7 @@ export const StoreFooter: React.FC = () => {
         {/* BOTTOM BAR: Copyright, Payment Icons & Owner Demo */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[13px] text-white/80 gap-4">
           <div>
-            &copy; {new Date().getFullYear()} Annapurna Farm Fresh &amp; Organics. All rights reserved.
+            {t('footer.copyright', { year: new Date().getFullYear() })}
           </div>
 
           <div className="flex items-center gap-4 sm:gap-6">
@@ -167,23 +168,23 @@ export const StoreFooter: React.FC = () => {
                 onClick={() => window.dispatchEvent(new CustomEvent('annapurna:open-demo-guide'))}
                 className="text-[13px] text-white/80 hover:text-white transition-colors"
               >
-                Demo Guide
+                {t('footer.demoGuide')}
               </button>
             )}
 
             <div className="text-[13px] text-white/80 hidden md:flex items-center gap-2">
               {demoMode ? (
                 <>
-                  <span>UPI</span>
+                  <span>{t('footer.upi')}</span>
                   <span>•</span>
-                  <span>Cards</span>
+                  <span>{t('footer.cards')}</span>
                   <span>•</span>
-                  <span>NetBanking</span>
+                  <span>{t('footer.netBanking')}</span>
                   <span>•</span>
-                  <span>Cash on Delivery</span>
+                  <span>{t('footer.cod')}</span>
                 </>
               ) : (
-                <span>Cash on Delivery</span>
+                <span>{t('footer.cod')}</span>
               )}
             </div>
           </div>
