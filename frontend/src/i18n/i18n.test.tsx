@@ -72,7 +72,7 @@ describe('i18n foundation, StoreHeader & MobileBottomTabBar', () => {
     fireEvent.click(hindiBtn);
 
     await waitFor(() => {
-      expect(screen.getByText('सभी उत्पाद')).toBeInTheDocument();
+      expect(screen.getByText('सभी सामान')).toBeInTheDocument();
       expect(screen.getByText('हमारी प्रक्रिया')).toBeInTheDocument();
       expect(screen.getByText('समाचार रिपोर्ट')).toBeInTheDocument();
       expect(screen.getByText('होम')).toBeInTheDocument();

@@ -9,7 +9,7 @@
   "header": {
     "marquee": {
       "freeDelivery": "₹{{amount}} से अधिक के ऑर्डर पर मुफ्त डिलीवरी",
-      "deliveryAtCheckout": "डिलीवरी उपलब्धता और शुल्क चेकआउट पर देखे जाते हैं",
+      "deliveryAtCheckout": "डिलीवरी और चार्ज की जानकारी चेकआउट पर मिलेगी",
       "servingHealth": "सेहत की सेवा",
       "principles": "प्राकृतिक • वैज्ञानिक • ज़िम्मेदार",
       "referEarn": "दोस्त को रेफर करें और ₹{{amount}} कमाएं",
@@ -17,7 +17,7 @@
     },
     "nav": {
       "toggleNavigation": "मेनू खोलें या बंद करें",
-      "shopAll": "सभी उत्पाद",
+      "shopAll": "सभी सामान",
       "fruits": "फल",
       "vegetables": "सब्ज़ियां",
       "organics": "ऑर्गेनिक",
@@ -59,7 +59,7 @@
       "ariaLabel": "ग्राहक सूचनाएं",
       "unreadAria": "{{count}} अपठित सूचनाएं",
       "headerCount": "सूचनाएं ({{count}})",
-      "markAllRead": "सभी पढ़ा हुआ करें",
+      "markAllRead": "सब पढ़े हुए करें",
       "signInPrompt": "अपने ऑर्डर और खाते की सूचनाएं देखने के लिए साइन इन करें।",
       "signIn": "साइन इन करें",
       "empty": "अभी कोई सूचना नहीं है।",
