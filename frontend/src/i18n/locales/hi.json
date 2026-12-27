@@ -75,7 +75,8 @@
       "ordersTracking": "ऑर्डर और ट्रैकिंग",
       "walletLabel": "वॉलेट ({{amount}})",
       "referEarn": "रेफर करें और कमाएं",
-      "profileAddresses": "प्रोफ़ाइल और पते"
+      "profileAddresses": "प्रोफ़ाइल और पते",
+      "signOut": "लॉगआउट"
     },
     "wallet": {
       "title": "अन्नपूर्णा वॉलेट",

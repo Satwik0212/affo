@@ -75,7 +75,8 @@
       "ordersTracking": "Orders & Tracking",
       "walletLabel": "Wallet ({{amount}})",
       "referEarn": "Refer & Earn",
-      "profileAddresses": "Profile & Addresses"
+      "profileAddresses": "Profile & Addresses",
+      "signOut": "Logout"
     },
     "wallet": {
       "title": "Annapurna Wallet",

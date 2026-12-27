@@ -29,6 +29,7 @@ import {
   ChevronDown,
   Menu,
   X,
+  LogOut,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../ui/Input';
@@ -718,6 +719,29 @@ export const StoreHeader: React.FC = () => {
                     >
                       {t('header.account.profileAddresses')}
                     </Link>
+                    {!demoMode && apiCustomer && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await authApi.logout();
+                          } catch {
+                            // Clear local header state even if session already expired
+                          }
+                          setApiCustomer(null);
+                          setApiCartCount(0);
+                          setApiCartTotal(0);
+                          setApiNotifications([]);
+                          setApiUnreadCount(0);
+                          setIsAccountOpen(false);
+                          navigate('/login', { replace: true });
+                        }}
+                        className="w-full text-left flex items-center gap-2 px-3 py-2 mt-1 pt-2 border-t border-line rounded-b-[8px] hover:bg-red/5 text-red font-medium cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>{t('header.account.signOut')}</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
