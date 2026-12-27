@@ -193,34 +193,13 @@ export const HomePage: React.FC = () => {
   return (
     <div className="space-y-20 sm:space-y-24 pb-16">
       {/* ============================================================ */}
-      {/* 1. HERO + BRAND MARQUEE + CATEGORIES (Gap closed completely)  */}
+      {/* 1. HERO + CATEGORIES                                         */}
       {/* ============================================================ */}
       <div>
-        <div className="bg-cream border-b border-line">
-          {/* Full-width Immersive Visual Hero */}
-          <HeroSection />
+        <HeroSection />
 
-          {/* Attached Marquee ribbon directly under Hero without gap */}
-          <section className="py-3.5 sm:py-4 border-t border-line overflow-hidden">
-            <Marquee speed="slow" pauseOnHover={false} gap="gap-10" fadeColor="from-cream">
-              <div className="flex items-center gap-10 font-heading text-xl sm:text-2xl text-forest font-medium whitespace-nowrap">
-                <span>Fresh Within 24 Hours</span>
-                <Leaf className="w-4 h-4 stroke-[1.5] text-leaf shrink-0" />
-                <span>Ozone Clean</span>
-                <Leaf className="w-4 h-4 stroke-[1.5] text-leaf shrink-0" />
-                <span>Nitrate Tested</span>
-                <Leaf className="w-4 h-4 stroke-[1.5] text-leaf shrink-0" />
-                <span>HACCP Hygiene</span>
-                <Leaf className="w-4 h-4 stroke-[1.5] text-leaf shrink-0" />
-                <span className="font-hindi text-xl sm:text-2xl">अन्नपूर्णा</span>
-                <Leaf className="w-4 h-4 stroke-[1.5] text-leaf shrink-0" />
-              </div>
-            </Marquee>
-          </section>
-        </div>
-
-        {/* 2. CATEGORY SPOTLIGHT (Smooth scroll reveal attached below marquee) */}
-        <motion.div {...sectionReveal} className="pt-2 sm:pt-3">
+        {/* 2. CATEGORY SPOTLIGHT */}
+        <motion.div {...sectionReveal} className="pt-8 sm:pt-10">
           <CategorySpotlightSection categories={catalogueCategories} />
         </motion.div>
       </div>
@@ -346,8 +325,8 @@ export const HomePage: React.FC = () => {
             <h3 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-medium max-w-lg mt-2 leading-tight">
               Himachal apples &amp; winter greens, plucked fresh this morning.
             </h3>
-            <p className="text-xs sm:text-sm text-white/80 max-w-md mt-3 leading-relaxed">
-              Harvested under 18 hours before dispatch. Order by 9 PM for tomorrow morning delivery.
+            <p className="text-[14px] sm:text-[15px] text-white/90 max-w-md mt-3 leading-relaxed">
+              Harvested and delivered within 24 hours. Order before cutoff for your next delivery slot.
             </p>
             <div className="pt-5">
               <Button
@@ -376,7 +355,7 @@ export const HomePage: React.FC = () => {
       >
         <div className="rounded-card border border-line bg-cream p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-1.5 max-w-2xl">
-            <span className="text-[11px] font-semibold uppercase tracking-eyebrow text-forest">
+            <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-forest">
               Food-Safety Awareness
             </span>
             <h2 className="font-heading text-xl sm:text-2xl font-medium text-ink">
@@ -397,7 +376,7 @@ export const HomePage: React.FC = () => {
       </motion.section>
 
       {/* ============================================================ */}
-      {/* 7. DARK SECTION (Forest-Deep): "Why Annapurna" + Partner Marquee */}
+      {/* 7. DARK SECTION (Forest-Deep): "Why Annapurna"               */}
       {/* ============================================================ */}
       <motion.section
         {...sectionReveal}
@@ -411,56 +390,58 @@ export const HomePage: React.FC = () => {
             <h2 className="font-heading text-3xl sm:text-4xl font-medium mt-1">
               Food grown with patience, not chemicals
             </h2>
-            <p className="text-xs sm:text-sm text-white/70 mt-2">
-              Everything we deliver connects back to verified orchards and certified growers.
+            <p className="text-[14px] sm:text-[15px] text-white/85 mt-2">
+              Everything we deliver is sourced from selected regional farm lots and handled hygienically.
             </p>
           </div>
 
           {/* 3 Columns */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pb-12 border-b border-white/10">
+          <div className={`grid grid-cols-1 md:grid-cols-3 gap-8 ${demoMode ? 'pb-12 border-b border-white/10' : ''}`}>
             <div className="space-y-2">
               <Leaf className="w-5 h-5 stroke-[1.5] text-lime" />
-              <h3 className="font-heading text-lg font-medium text-white">Living Organic Soil</h3>
-              <p className="text-xs text-white/70 leading-relaxed">
-                Nourished through vermicompost and traditional crop rotation, preserving natural micronutrients.
+              <h3 className="font-heading text-lg font-medium text-white">Clean Farm Sourcing</h3>
+              <p className="text-[14px] text-white/85 leading-relaxed">
+                Selected from regional partner growers focused on fresh, seasonal fruits and vegetables.
               </p>
             </div>
 
             <div className="space-y-2">
               <ShieldCheck className="w-5 h-5 stroke-[1.5] text-lime" />
-              <h3 className="font-heading text-lg font-medium text-white">Batch Verified</h3>
-              <p className="text-xs text-white/70 leading-relaxed">
-                Tested for agrochemical residue limits before cold collection. Clean food for your home.
+              <h3 className="font-heading text-lg font-medium text-white">Batch Screened</h3>
+              <p className="text-[14px] text-white/85 leading-relaxed">
+                Incoming lots undergo chilled ozone bubble washing and batch-level nitrate screening.
               </p>
             </div>
 
             <div className="space-y-2">
               <Clock className="w-5 h-5 stroke-[1.5] text-lime" />
-              <h3 className="font-heading text-lg font-medium text-white">Under 18h From Field</h3>
-              <p className="text-xs text-white/70 leading-relaxed">
-                Harvested at dawn and dispatched directly to avoid lengthy wholesale distribution delays.
+              <h3 className="font-heading text-lg font-medium text-white">Within 24 Hours</h3>
+              <p className="text-[14px] text-white/85 leading-relaxed">
+                Harvested and routed directly through cold sorting to avoid lengthy wholesale delays.
               </p>
             </div>
           </div>
 
-          {/* Partner Farms Marquee */}
-          <div className="pt-8">
-            <div className="text-[11px] uppercase tracking-wider text-white/50 mb-4 text-center sm:text-left">
-              Our partner orchards &amp; growers
-            </div>
-            <Marquee speed="slow" pauseOnHover={true} gap="gap-8" fadeColor="from-forest-deep">
-              <div className="flex items-center gap-8 text-xs text-white/80 font-medium">
-                {partnerFarms.map((farm, idx) => (
-                  <span
-                    key={idx}
-                    className="px-3.5 py-1.5 rounded-[8px] bg-white/5 border border-white/10"
-                  >
-                    {farm}
-                  </span>
-                ))}
+          {/* Partner Farms Marquee (demo mode only) */}
+          {demoMode && (
+            <div className="pt-8">
+              <div className="text-[12px] uppercase tracking-wider text-white/70 mb-4 text-center sm:text-left">
+                Our partner orchards &amp; growers
               </div>
-            </Marquee>
-          </div>
+              <Marquee speed="slow" pauseOnHover={true} gap="gap-8" fadeColor="from-forest-deep">
+                <div className="flex items-center gap-8 text-[13px] text-white/90 font-medium">
+                  {partnerFarms.map((farm, idx) => (
+                    <span
+                      key={idx}
+                      className="px-3.5 py-1.5 rounded-[8px] bg-white/5 border border-white/10"
+                    >
+                      {farm}
+                    </span>
+                  ))}
+                </div>
+              </Marquee>
+            </div>
+          )}
         </div>
       </motion.section>
 
@@ -594,50 +575,48 @@ export const HomePage: React.FC = () => {
       )}
 
       {/* ============================================================ */}
-      {/* 11. COMPACT NEWSLETTER STRIP                                 */}
+      {/* 11. COMPACT NEWSLETTER STRIP (demo mode only)                */}
       {/* ============================================================ */}
-      <motion.section
-        {...sectionReveal}
-        className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
-      >
-        <div className="bg-white rounded-card border border-line p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="space-y-1 text-center md:text-left">
-            <h3 className="font-heading text-xl sm:text-2xl font-medium text-ink">
-              Weekly harvest bulletin
-            </h3>
-            <p className="text-xs sm:text-sm text-muted">
-              Receive updates on seasonal produce, fresh orchard arrivals, and recipe ideas.
-            </p>
-          </div>
+      {demoMode && (
+        <motion.section
+          {...sectionReveal}
+          className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
+        >
+          <div className="bg-white rounded-card border border-line p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-1 text-center md:text-left">
+              <h3 className="font-heading text-xl sm:text-2xl font-medium text-ink">
+                Weekly harvest bulletin
+              </h3>
+              <p className="text-[14px] text-ink/75">
+                Receive updates on seasonal produce, fresh orchard arrivals, and recipe ideas.
+              </p>
+            </div>
 
-          <div className="w-full md:w-auto">
-            {!demoMode ? (
-              <div className="text-xs text-muted bg-cream px-4 py-3 rounded-[10px] border border-line">
-                Newsletter signups are currently unavailable.
-              </div>
-            ) : newsletterSubscribed ? (
-              <div className="flex items-center gap-2 text-xs font-semibold text-forest bg-mint px-4 py-3 rounded-[10px] border border-line">
-                <Check className="w-4 h-4 stroke-[2]" />
-                <span>Thank you. You are on the morning harvest list.</span>
-              </div>
-            ) : (
-              <form onSubmit={handleNewsletterSubmit} className="flex items-center gap-2 max-w-sm w-full">
-                <input
-                  type="email"
-                  required
-                  value={newsletterEmail}
-                  onChange={(e) => setNewsletterEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  className="bg-cream text-ink text-xs px-4 py-2.5 rounded-[10px] border border-line focus:outline-none focus:border-forest w-full h-11"
-                />
-                <Button type="submit" variant="primary" size="sm" className="shrink-0 h-11">
-                  Subscribe
-                </Button>
-              </form>
-            )}
+            <div className="w-full md:w-auto">
+              {newsletterSubscribed ? (
+                <div className="flex items-center gap-2 text-[13px] font-semibold text-forest bg-mint px-4 py-3 rounded-[10px] border border-line">
+                  <Check className="w-4 h-4 stroke-[2]" />
+                  <span>Thank you. You are on the morning harvest list.</span>
+                </div>
+              ) : (
+                <form onSubmit={handleNewsletterSubmit} className="flex items-center gap-2 max-w-sm w-full">
+                  <input
+                    type="email"
+                    required
+                    value={newsletterEmail}
+                    onChange={(e) => setNewsletterEmail(e.target.value)}
+                    placeholder="Enter your email"
+                    className="bg-cream text-ink text-[13px] px-4 py-2.5 rounded-[10px] border border-line focus:outline-none focus:border-forest w-full h-11"
+                  />
+                  <Button type="submit" variant="primary" size="sm" className="shrink-0 h-11">
+                    Subscribe
+                  </Button>
+                </form>
+              )}
+            </div>
           </div>
-        </div>
-      </motion.section>
+        </motion.section>
+      )}
     </div>
   );
 };

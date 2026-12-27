@@ -33,7 +33,7 @@ export const StoreFooter: React.FC = () => {
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white">
                 Serving Health
               </p>
-              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-lime/90">
+              <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-lime/90">
                 Naturally • Scientifically • Responsibly
               </p>
               <p className="font-hindi text-xs text-lime/80 font-medium pt-0.5">
@@ -171,7 +171,7 @@ export const StoreFooter: React.FC = () => {
               </button>
             )}
 
-            <div className="text-[11px] text-white/40 hidden md:flex items-center gap-2">
+            <div className="text-[12px] text-white/60 hidden md:flex items-center gap-2">
               {demoMode ? (
                 <>
                   <span>UPI</span>

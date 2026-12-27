@@ -50,7 +50,7 @@ export const HeroSection: React.FC = () => {
   ];
 
   return (
-    <div className="relative w-full overflow-hidden bg-forest-deep">
+    <div className="relative w-full overflow-hidden bg-forest-deep flex flex-col justify-between lg:min-h-[calc(100svh-7.75rem)]">
       {/* ============================================================ */}
       {/* 1. CINEMATIC AUTOPLAY BACKGROUND VIDEO                       */}
       {/* ============================================================ */}
@@ -89,38 +89,13 @@ export const HeroSection: React.FC = () => {
       {/* ============================================================ */}
       {/* 2. HERO CONTENT CONTAINER                                    */}
       {/* ============================================================ */}
-      <div className="relative max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 pt-8 sm:pt-12 lg:pt-16 pb-14 sm:pb-20 lg:pb-28">
+      <div className="relative max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 pt-8 sm:pt-12 lg:pt-14 pb-10 sm:pb-14 lg:pb-16 flex-1 flex items-center">
         <div className="max-w-2xl lg:max-w-3xl space-y-4 sm:space-y-5 text-left z-10">
-            
-            {/* A. Brand Logo: Direct transparent brand identity with random organic cloud glow */}
-            <div className="relative inline-block transition-transform duration-300 hover:scale-[1.02]">
-              {/* Layer 1: Random organic amorphous glow */}
-              <div
-                className="absolute -inset-3 bg-white/90 blur-lg pointer-events-none shadow-sm"
-                style={{
-                  borderRadius: '42% 58% 70% 30% / 45% 35% 65% 55%',
-                  transform: 'scale(1.06) rotate(3deg)',
-                }}
-              />
-              {/* Layer 2: Counter-rotated organic blob to create a truly random, non-defined cloud shape */}
-              <div
-                className="absolute -inset-2 bg-white/85 blur-md pointer-events-none"
-                style={{
-                  borderRadius: '58% 42% 35% 65% / 40% 65% 35% 60%',
-                  transform: 'scale(1.02) rotate(-7deg)',
-                }}
-              />
-              <img
-                src="/brand/hero-logo.png"
-                alt="Annapurna Farm Fresh & Organics"
-                className="relative z-10 w-56 sm:w-64 lg:w-72 h-auto object-contain filter drop-shadow-[0_2px_10px_rgba(0,0,0,0.4)] brightness-105"
-              />
-            </div>
 
             {/* B. Eyebrow Text with Decorative Separator Lines */}
             <div className="flex items-center gap-3 text-white/95 w-fit">
               <span className="w-8 sm:w-12 h-px bg-white/60" />
-              <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] font-sans drop-shadow-sm whitespace-nowrap">
+              <span className="text-[12px] font-semibold uppercase tracking-[0.2em] font-sans drop-shadow-sm whitespace-nowrap">
                 Serving Health
               </span>
               <span className="w-8 sm:w-12 h-px bg-white/60" />
@@ -159,7 +134,7 @@ export const HeroSection: React.FC = () => {
             </div>
 
             {/* E. Description */}
-            <p className="text-sm sm:text-base text-white/90 max-w-lg leading-relaxed font-sans font-normal drop-shadow-xs">
+            <p className="text-[14px] sm:text-[15px] text-white/95 max-w-lg leading-relaxed font-sans font-normal drop-shadow-xs">
               {demoMode
                 ? 'Seasonal fruits and vegetables, hand-picked and delivered to your door across Delhi NCR.'
                 : 'Seasonal fruits and vegetables, hand-picked from partner farms. Delivery availability and charges are checked at checkout.'}
@@ -209,10 +184,10 @@ export const HeroSection: React.FC = () => {
                     <Icon className="w-4 h-4 sm:w-4.5 sm:h-4.5 stroke-[1.75]" />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-xs sm:text-[13px] font-medium text-white leading-tight font-heading tracking-wide">
+                    <h4 className="text-[13px] sm:text-[14px] font-medium text-white leading-tight font-heading tracking-wide">
                       {item.title}
                     </h4>
-                    <p className="text-[10.5px] sm:text-[11px] text-white/70 leading-normal mt-0.5 font-sans truncate">
+                    <p className="text-[12px] text-white/85 leading-normal mt-0.5 font-sans truncate">
                       {item.desc}
                     </p>
                   </div>

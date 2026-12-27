@@ -100,7 +100,9 @@ describe('HomePage API mode (F01)', () => {
     expect(screen.queryByText(/View wallet balance/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Get referral link/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Community feedback/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Newsletter signups are currently unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Weekly harvest bulletin/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Under 18h/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kangra Valley Orchards/i)).not.toBeInTheDocument();
 
     // USP showcase cards
     const uspRegion = screen.getByRole('region', { name: 'Our Quality Standards' });

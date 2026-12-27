@@ -25,11 +25,11 @@ describe('UspShowcaseSection educational modals (Batch 2)', () => {
     expect(within(dialog).getByText('Bacteria & Pathogens')).toBeInTheDocument();
     expect(within(dialog).getByText('Molds & Fungi')).toBeInTheDocument();
     expect(within(dialog).getByText('Waxes & Surface Coatings')).toBeInTheDocument();
-    expect(within(dialog).getByText(/helps reduce up to 99\.9%/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Helps reduce common surface bacteria/i)).toBeInTheDocument();
 
     const text = dialog.textContent ?? '';
     expect(text).not.toMatch(/\b(meat|fish|poultry|eggs?)\b/i);
-    expect(text).not.toMatch(/\bkills\s+99\.9%/i);
+    expect(text).not.toMatch(/99\.9%/i);
   });
 
   it('shows the simple-English Nitrate Good vs Excess table and key health risks', () => {

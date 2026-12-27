@@ -65,7 +65,7 @@ const USP_CARDS: UspCard[] = [
     id: 'ozone-clean',
     tag: 'Triple-Stage Wash',
     title: 'Ozone Clean',
-    subtitle: 'Helps reduce up to 99.9% surface microbes',
+    subtitle: 'Triple-stage chilled ozone bubble wash',
     image: '/images/hero/fresh-vegetable-basket.jpg',
     alt: 'Clean ozone-washed fresh fruits and vegetables',
     icon: Sparkles,
@@ -82,7 +82,7 @@ const USP_CARDS: UspCard[] = [
       {
         title: 'Bacteria & Pathogens',
         description:
-          'Helps reduce up to 99.9% of common surface bacteria and pathogens such as E. coli, Salmonella, and Listeria on fresh produce.',
+          'Helps reduce common surface bacteria and pathogens such as E. coli, Salmonella, and Listeria on fresh produce.',
         icon: ShieldCheck,
       },
       {
@@ -186,7 +186,7 @@ export const UspShowcaseSection: React.FC = () => {
             Clean, tested &amp; delivered within 24 hours
           </h2>
         </div>
-        <p className="font-sans text-xs sm:text-sm text-muted">
+        <p className="font-sans text-[14px] text-ink/75">
           Click any card to view how we handle your harvest
         </p>
       </div>
@@ -214,7 +214,7 @@ export const UspShowcaseSection: React.FC = () => {
 
               <div className="relative h-full p-3.5 sm:p-5 flex flex-col justify-between text-white">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 px-2.5 py-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-white">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 px-2.5 py-1 text-[12px] font-semibold uppercase tracking-wider text-white">
                     {card.tag}
                   </span>
                   <span
@@ -233,7 +233,7 @@ export const UspShowcaseSection: React.FC = () => {
                     <h3 className="font-heading text-base sm:text-xl font-medium leading-tight text-white">
                       {card.title}
                     </h3>
-                    <p className="font-sans text-xs sm:text-sm text-white/90 leading-snug mt-0.5">
+                    <p className="font-sans text-[13px] sm:text-[14px] text-white/95 leading-snug mt-0.5">
                       {card.subtitle}
                     </p>
                   </div>
