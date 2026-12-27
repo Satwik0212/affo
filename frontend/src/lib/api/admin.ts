@@ -576,4 +576,16 @@ export const adminApi = {
       {}
     );
   },
+
+  getImageKitUploadAuth(): Promise<{
+    token: string;
+    expire: number;
+    signature: string;
+    public_key: string;
+    url_endpoint: string;
+    folder: string;
+  }> {
+    if (isDemoMode()) return assertApiMode('adminApi.getImageKitUploadAuth');
+    return apiClient.post('/admin/media/imagekit-auth', {});
+  },
 };

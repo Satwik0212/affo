@@ -389,4 +389,108 @@ describe('ProductForm API mode validation', () => {
       );
     });
   });
+
+  it('uploads valid image via ImageKit, rejects invalid/oversized files, and surfaces upload errors without blob URLs', async () => {
+    vi.spyOn(catalogueApi, 'getCategories').mockResolvedValue({
+      items: [{ id: 'cat-uuid-1', slug: 'vegetables', name: 'Fresh Vegetables' }],
+      next_cursor: null,
+    });
+    const authSpy = vi.spyOn(adminApi, 'getImageKitUploadAuth').mockResolvedValue({
+      token: 'tok-123',
+      expire: 1800000000,
+      signature: 'sig-abc',
+      public_key: 'pub-key',
+      url_endpoint: 'https://ik.imagekit.io/annapurna',
+      folder: '/annapurna/products',
+    });
+    const createSpy = vi.spyOn(catalogueApi, 'createAdminProduct').mockResolvedValue({
+      id: 'prod-ik',
+      slug: 'ik-okra',
+      name: 'Fresh Okra',
+      description: 'Tender green okra pods.',
+      category: { id: 'cat-uuid-1', slug: 'vegetables', name: 'Fresh Vegetables' },
+      images: [{ url: 'https://ik.imagekit.io/annapurna/okra.jpg', alt: 'Fresh Okra' }],
+      variants: [],
+    });
+
+    class MockXHR {
+      status = 200;
+      responseText = JSON.stringify({ url: 'https://ik.imagekit.io/annapurna/okra.jpg' });
+      upload: { onprogress?: (ev: { lengthComputable: boolean; loaded: number; total: number }) => void } = {};
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      open = vi.fn();
+      send = vi.fn(() => {
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 });
+        this.onload?.();
+      });
+    }
+    vi.stubGlobal('XMLHttpRequest', MockXHR);
+
+    const { container } = render(
+      <MemoryRouter>
+        <ProductForm isEditing={false} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('option', { name: 'Fresh Vegetables' })).toHaveValue('cat-uuid-1');
+    });
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+
+    // 1. Reject non-image file without calling backend
+    const txtFile = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    fireEvent.change(fileInput, { target: { files: [txtFile] } });
+    await waitFor(() => {
+      expect(screen.getByText(/Unsupported file type/i)).toBeInTheDocument();
+    });
+    expect(authSpy).not.toHaveBeenCalled();
+
+    // 2. Reject oversized (> 5 MB) image file without calling backend
+    const bigFile = new File([new Uint8Array(6 * 1024 * 1024)], 'huge.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [bigFile] } });
+    await waitFor(() => {
+      expect(screen.getByText(/Maximum allowed size is 5 MB/i)).toBeInTheDocument();
+    });
+    expect(authSpy).not.toHaveBeenCalled();
+
+    // 3. Valid JPEG upload -> receives HTTPS ImageKit URL and saves with product
+    const validFile = new File(['img-bytes'], 'okra.jpg', { type: 'image/jpeg' });
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+    await waitFor(() => {
+      expect(authSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByPlaceholderText(/https:\/\/\.\.\. or/i)).toHaveValue(
+        'https://ik.imagekit.io/annapurna/okra.jpg'
+      );
+    });
+
+    fireEvent.change(screen.getByPlaceholderText(/Organic Seedless Watermelon/i), {
+      target: { value: 'Fresh Okra' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Cultivation notes/i), {
+      target: { value: 'Tender green okra pods.' },
+    });
+    fireEvent.submit(container.querySelector('form')!);
+
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          image_url: 'https://ik.imagekit.io/annapurna/okra.jpg',
+        })
+      );
+    });
+
+    // 4. Upload auth failure (e.g. 503 unconfigured) surfaces error and never sets blob: URL
+    authSpy.mockRejectedValueOnce(new Error('ImageKit upload is not configured.'));
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+    await waitFor(() => {
+      expect(screen.getByText(/ImageKit upload is not configured/i)).toBeInTheDocument();
+    });
+    expect(
+      (screen.getByPlaceholderText(/https:\/\/\.\.\. or/i) as HTMLInputElement).value
+    ).not.toMatch(/^blob:/);
+
+    vi.unstubAllGlobals();
+  });
 });

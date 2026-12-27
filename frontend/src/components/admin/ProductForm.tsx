@@ -8,6 +8,7 @@ import { useAppStore } from '../../store/AppStoreContext';
 import { adminApi } from '../../lib/api/admin';
 import { catalogueApi } from '../../lib/api/catalogue';
 import { isDemoMode } from '../../lib/api/config';
+import { uploadImageToImageKit } from '../../lib/imagekit';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { ProductCard } from '../storefront/ProductCard';
@@ -66,6 +67,8 @@ export const ProductForm: React.FC<ProductFormProps> = ({
     initialProduct?.image || (demoMode ? '/images/products/apple.jpg' : '')
   );
   const [imageError, setImageError] = useState<string | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   const availableCategories = demoMode ? categories : apiCategories;
 
@@ -122,17 +125,33 @@ export const ProductForm: React.FC<ProductFormProps> = ({
 
   const formValues = watch();
 
-  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!demoMode) {
-      setImageError('Local browser file uploads (blob: URLs) are not supported in API mode. Enter an HTTPS or /images/ URL instead.');
-      toast.error('Unsupported in API Mode', 'Enter an HTTPS or /images/ image URL instead of uploading a local file.');
-      return;
-    }
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
+    e.target.value = '';
+    if (!file) return;
+
+    if (demoMode) {
       const localUrl = URL.createObjectURL(file);
       setImageError(null);
       setImagePreview(localUrl);
+      return;
+    }
+
+    setImageError(null);
+    setImageUploading(true);
+    setUploadProgress(0);
+    try {
+      const uploadedUrl = await uploadImageToImageKit(file, (pct) => {
+        setUploadProgress(pct);
+      });
+      setImagePreview(uploadedUrl);
+      toast.success('Image Uploaded', 'ImageKit HTTPS URL attached to product.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Image upload failed.';
+      setImageError(msg);
+      toast.error('Image Upload Failed', msg);
+    } finally {
+      setImageUploading(false);
     }
   };
 
@@ -483,7 +502,23 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                     </p>
                   </div>
                 ) : (
-                  <div className="flex-1 space-y-1.5">
+                  <div className="flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-white border border-line hover:border-forest text-xs font-medium text-ink cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5 text-forest" />
+                        <span>{imageUploading ? `Uploading (${uploadProgress ?? 0}%)...` : 'Upload Image via ImageKit'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/avif"
+                          onChange={handleImageFileChange}
+                          disabled={imageUploading}
+                          className="hidden"
+                        />
+                      </label>
+                      <span className="text-[11px] text-muted font-mono">
+                        JPEG/PNG/WebP/AVIF, max 5 MB
+                      </span>
+                    </div>
                     <input
                       type="text"
                       inputMode="url"
@@ -503,7 +538,7 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                       className="w-full bg-white text-ink rounded-[8px] border border-line px-3 py-2 text-xs focus:outline-none focus:border-forest"
                     />
                     <p className="text-[11px] text-muted font-mono">
-                      Provide a hosted HTTPS or /images/ path (local blob: uploads are disabled in API mode).
+                      Upload directly to ImageKit or paste an existing HTTPS or /images/ URL.
                     </p>
                     {imageError && (
                       <p className="text-xs text-red font-mono">{imageError}</p>
