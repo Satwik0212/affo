@@ -109,3 +109,20 @@
 .safe-bottom {
   padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
 }
+
+/* Product Card Hover Description Overlay (disabled on touch devices) */
+.product-hover-desc {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .product-hover-desc {
+    display: block;
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+
+  .group:hover .product-hover-desc {
+    opacity: 1;
+  }
+}

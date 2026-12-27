@@ -54,7 +54,7 @@ export const GridSkeleton: React.FC<{ count?: number }> = ({ count = 6 }) => {
       role="status"
       aria-busy="true"
       aria-label="Loading products"
-      className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"
+      className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6"
     >
       {Array.from({ length: count }).map((_, idx) => (
         <ProductCardSkeleton key={idx} />

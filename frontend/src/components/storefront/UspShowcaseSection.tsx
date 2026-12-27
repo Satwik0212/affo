@@ -191,7 +191,7 @@ export const UspShowcaseSection: React.FC = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar pb-1">
         {USP_CARDS.map((card) => {
           const Icon = card.icon;
           return (
@@ -199,7 +199,7 @@ export const UspShowcaseSection: React.FC = () => {
               key={card.id}
               type="button"
               onClick={() => setActiveCard(card)}
-              className="group relative aspect-[4/4.3] sm:aspect-[4/4.5] rounded-[16px] overflow-hidden border border-line bg-forest-deep shadow-soft text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
+              className="group relative w-[75vw] max-w-[290px] sm:w-auto sm:max-w-none shrink-0 snap-start aspect-[4/4.2] sm:aspect-[4/4.5] rounded-[16px] overflow-hidden border border-line bg-forest-deep shadow-soft text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
             >
               <img
                 src={card.image}

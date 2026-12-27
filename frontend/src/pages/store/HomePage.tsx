@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { isDemoMode } from '../../lib/api/config';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
@@ -12,6 +12,7 @@ import { CategorySpotlightSection } from '../../components/storefront/CategorySp
 import { SeasonalRecipesSection } from '../../components/storefront/SeasonalRecipesSection';
 import { HarvestBeltSection } from '../../components/storefront/HarvestBeltSection';
 import { ProcessTimelineSection } from '../../components/storefront/ProcessTimelineSection';
+import { FoodSafetyTabsSection } from '../../components/storefront/FoodSafetyTabsSection';
 import { UspShowcaseSection } from '../../components/storefront/UspShowcaseSection';
 import { Button } from '../../components/ui/Button';
 import { Marquee } from '../../components/ui/Marquee';
@@ -30,6 +31,17 @@ import {
 export const HomePage: React.FC = () => {
   const demoMode = isDemoMode();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const rawId = location.hash.slice(1);
+    const targetId = rawId === 'ozone-wash' || rawId === 'nitrate-guide' ? 'news-reports' : rawId;
+    const timer = window.setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [location.hash]);
   const {
     products: catalogueProducts,
     categories: catalogueCategories,
@@ -266,7 +278,7 @@ export const HomePage: React.FC = () => {
         ) : catalogueError ? (
           <ErrorState message={catalogueError} onRetry={retryCatalogue} />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
             {tabProducts.map((product) => {
               const meta = catalogueMetaById.get(product.id);
               return (
@@ -285,15 +297,17 @@ export const HomePage: React.FC = () => {
           </div>
         )}
 
-        <div className="text-center mt-10">
-          <Button
-            variant="outline"
-            size="md"
-            onClick={() => navigate('/shop')}
-          >
-            Explore all {activeProducts.length} items
-          </Button>
-        </div>
+        {!catalogueLoading && !catalogueError && activeProducts.length > 0 && (
+          <div className="text-center mt-10">
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => navigate('/shop')}
+            >
+              Explore all {activeProducts.length} items
+            </Button>
+          </div>
+        )}
       </motion.section>
 
       {/* ============================================================ */}
@@ -347,33 +361,9 @@ export const HomePage: React.FC = () => {
       <ProcessTimelineSection />
 
       {/* ============================================================ */}
-      {/* 6B. COMPACT FOOD-SAFETY & NEWS REPORTS TEASER                */}
+      {/* 6B. INLINE FOOD-SAFETY & NEWS REPORTS (3-TAB SECTION)        */}
       {/* ============================================================ */}
-      <motion.section
-        {...sectionReveal}
-        className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
-      >
-        <div className="rounded-card border border-line bg-cream p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="space-y-1.5 max-w-2xl">
-            <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-forest">
-              Food-Safety Awareness
-            </span>
-            <h2 className="font-heading text-xl sm:text-2xl font-medium text-ink">
-              Why ozone cleaning &amp; nitrate screening matter
-            </h2>
-            <p className="font-sans text-xs sm:text-sm text-muted leading-relaxed">
-              Read our simple guide on ozonated water washing, normal vs. excess nitrates, and published local food-safety news clippings.
-            </p>
-          </div>
-          <Link
-            to="/how-we-clean"
-            className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-white hover:bg-mint/50 border border-line text-forest-deep text-xs sm:text-sm font-semibold px-4 h-10 shrink-0 transition-colors"
-          >
-            <span>View guide &amp; news reports</span>
-            <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-      </motion.section>
+      <FoodSafetyTabsSection />
 
       {/* ============================================================ */}
       {/* 7. DARK SECTION (Forest-Deep): "Why Annapurna"               */}
@@ -617,6 +607,60 @@ export const HomePage: React.FC = () => {
           </div>
         </motion.section>
       )}
+      {/* ============================================================ */}
+      {/* 12. PRE-FOOTER ORDERING CONFIDENCE & CTA BAND                */}
+      {/* ============================================================ */}
+      <motion.section
+        {...sectionReveal}
+        className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
+      >
+        <div className="rounded-card border border-line bg-cream p-6 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8 shadow-soft">
+          <div className="space-y-3 max-w-2xl">
+            <span className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-forest">
+              <span>Serving Health</span>
+              <span aria-hidden="true">•</span>
+              <span>Naturally • Scientifically • Responsibly</span>
+            </span>
+            <h2 className="font-heading text-2xl sm:text-3xl font-medium text-ink leading-tight">
+              Ready for cleaner, fresher morning produce?
+            </h2>
+            <p className="font-sans text-sm text-ink/80 leading-relaxed">
+              Every batch of fruits and vegetables goes through triple-stage ozone bubble washing and batch-level nitrate screening, with pin-code delivery availability and charges checked transparently at checkout.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-line px-3 py-1 text-[12px] font-medium text-ink">
+                <ShieldCheck className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
+                Triple-Stage Ozone Wash
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-line px-3 py-1 text-[12px] font-medium text-ink">
+                <Leaf className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
+                Batch Nitrate Screening
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-line px-3 py-1 text-[12px] font-medium text-ink">
+                <Clock className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
+                Within 24h • Cash on Delivery
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={() => navigate('/shop')}
+            >
+              Shop Fresh Harvest →
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => navigate('/#ozone-wash')}
+            >
+              See How We Clean
+            </Button>
+          </div>
+        </div>
+      </motion.section>
     </div>
   );
 };
