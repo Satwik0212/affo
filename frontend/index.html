@@ -27,6 +27,11 @@
   </head>
   <body class="bg-cream text-app-text font-sans antialiased selection:bg-mint-dark selection:text-primary-dark">
     <div id="root"></div>
+    <script>
+      if (typeof window !== 'undefined' && window.location && window.location.protocol === 'https:') {
+        fetch('/api/v1/health', { cache: 'no-store', credentials: 'same-origin' }).catch(function () {});
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
