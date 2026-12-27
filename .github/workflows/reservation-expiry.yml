@@ -1,0 +1,49 @@
+name: Staging Reservation Expiry
+
+on:
+  schedule:
+    # GitHub scheduled workflows are best-effort and may run a few minutes late.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reservation-expiry-staging
+  cancel-in-progress: false
+
+jobs:
+  expire-reservations:
+    name: Expire stale staging reservations
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+      APP_ENV: staging
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Install backend dependencies
+        run: python -m pip install --upgrade pip && pip install .
+
+      - name: Verify staging database secret is configured
+        run: |
+          if [ -z "${DATABASE_URL}" ]; then
+            echo "STAGING_DATABASE_URL secret is not configured."
+            exit 1
+          fi
+
+      - name: Run reservation expiry pass
+        run: python -m workers.reservation_expiry --once
