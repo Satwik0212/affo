@@ -1,0 +1,97 @@
+{
+  "language": {
+    "label": "Language",
+    "switchToHindi": "Switch to Hindi",
+    "switchToEnglish": "Switch to English",
+    "enShort": "EN",
+    "hiShort": "हिं"
+  },
+  "header": {
+    "marquee": {
+      "freeDelivery": "Free delivery above ₹{{amount}}",
+      "deliveryAtCheckout": "Delivery availability and charges are checked at checkout",
+      "servingHealth": "Serving Health",
+      "principles": "Naturally • Scientifically • Responsibly",
+      "referEarn": "Refer a friend and earn ₹{{amount}}",
+      "promoCode": "Code ANNA10 for 10% off"
+    },
+    "nav": {
+      "toggleNavigation": "Toggle navigation",
+      "shopAll": "Shop All",
+      "fruits": "Fruits",
+      "vegetables": "Vegetables",
+      "organics": "Organics",
+      "exotics": "Exotics",
+      "juices": "Juices",
+      "offers": "Offers",
+      "ourProcess": "Our Process",
+      "newsReports": "News Reports"
+    },
+    "search": {
+      "placeholder": "Search produce...",
+      "title": "Search catalog",
+      "ariaLabel": "Search",
+      "quickMatches": "Quick Matches",
+      "options": "Options"
+    },
+    "pincode": {
+      "checkPrompt": "Check Pincode",
+      "demoHub": "{{pin}} (NCR Service Hub)",
+      "changeTitle": "Change delivery area",
+      "mobileLabel": "Delivery Pincode:",
+      "modalTitle": "Check Delivery Serviceability",
+      "demoDesc": "Enter your 6-digit postal code to check early morning sunrise delivery slots across Delhi NCR.",
+      "apiDesc": "Enter your 6-digit PIN code to check delivery serviceability.",
+      "inputPlaceholder": "e.g. 560038",
+      "invalidPin": "Please enter a valid 6-digit PIN code.",
+      "unavailable": "Delivery is currently unavailable for PIN {{pin}}.",
+      "checkFailed": "Unable to check PIN serviceability right now.",
+      "serviceablePrefix": "Serviceable: {{pin}}",
+      "minOrder": "Min order: {{amount}}",
+      "deliveryFee": "Delivery fee: {{amount}}",
+      "retry": "Retry",
+      "done": "Done",
+      "cancel": "Cancel",
+      "submit": "Check PIN"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "ariaLabel": "Customer notifications",
+      "unreadAria": "{{count}} unread notifications",
+      "headerCount": "Notifications ({{count}})",
+      "markAllRead": "Mark all read",
+      "signInPrompt": "Sign in to view your order and account notifications.",
+      "signIn": "Sign in",
+      "empty": "No notifications yet.",
+      "markRead": "Mark read",
+      "loading": "Loading...",
+      "loadMore": "Load more"
+    },
+    "account": {
+      "title": "My Account",
+      "ariaLabel": "Account",
+      "signInRegister": "Sign in / Register",
+      "dashboard": "Dashboard",
+      "ordersTracking": "Orders & Tracking",
+      "walletLabel": "Wallet ({{amount}})",
+      "referEarn": "Refer & Earn",
+      "profileAddresses": "Profile & Addresses"
+    },
+    "wallet": {
+      "title": "Annapurna Wallet",
+      "ariaLabel": "Wallet"
+    },
+    "cart": {
+      "title": "View cart",
+      "ariaLabel": "Cart with {{count}} items"
+    }
+  },
+  "mobileNav": {
+    "ariaLabel": "Mobile navigation",
+    "home": "Home",
+    "shop": "Shop",
+    "cart": "Cart",
+    "wallet": "Wallet",
+    "account": "Account"
+  }
+}

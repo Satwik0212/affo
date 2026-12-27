@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
+import i18n, { getSavedStorefrontLanguage, syncDocumentLanguage } from '../../i18n';
 import { StoreHeader } from './StoreHeader';
 import { StoreFooter } from './StoreFooter';
 import { MobileBottomTabBar } from './MobileBottomTabBar';
@@ -11,6 +12,11 @@ import { PageTransition } from '../common/PageTransition';
 export const StorefrontLayout: React.FC = () => {
   useEffect(() => {
     document.documentElement.classList.add('storefront-scale');
+    const lang = getSavedStorefrontLanguage();
+    syncDocumentLanguage(lang);
+    if (i18n.language !== lang) {
+      void i18n.changeLanguage(lang);
+    }
     return () => {
       document.documentElement.classList.remove('storefront-scale');
     };

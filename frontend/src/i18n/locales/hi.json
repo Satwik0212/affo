@@ -1,0 +1,97 @@
+{
+  "language": {
+    "label": "भाषा",
+    "switchToHindi": "हिंदी में बदलें",
+    "switchToEnglish": "अंग्रेज़ी में बदलें",
+    "enShort": "EN",
+    "hiShort": "हिं"
+  },
+  "header": {
+    "marquee": {
+      "freeDelivery": "₹{{amount}} से अधिक के ऑर्डर पर मुफ्त डिलीवरी",
+      "deliveryAtCheckout": "डिलीवरी उपलब्धता और शुल्क चेकआउट पर देखे जाते हैं",
+      "servingHealth": "सेहत की सेवा",
+      "principles": "प्राकृतिक • वैज्ञानिक • ज़िम्मेदार",
+      "referEarn": "दोस्त को रेफर करें और ₹{{amount}} कमाएं",
+      "promoCode": "10% छूट के लिए कोड ANNA10 लगाएं"
+    },
+    "nav": {
+      "toggleNavigation": "मेनू खोलें या बंद करें",
+      "shopAll": "सभी उत्पाद",
+      "fruits": "फल",
+      "vegetables": "सब्ज़ियां",
+      "organics": "ऑर्गेनिक",
+      "exotics": "एक्सॉटिक्स",
+      "juices": "जूस",
+      "offers": "ऑफर",
+      "ourProcess": "हमारी प्रक्रिया",
+      "newsReports": "समाचार रिपोर्ट"
+    },
+    "search": {
+      "placeholder": "सब्ज़ी-फल खोजें...",
+      "title": "उत्पाद खोजें",
+      "ariaLabel": "खोजें",
+      "quickMatches": "मिलते उत्पाद",
+      "options": "विकल्प"
+    },
+    "pincode": {
+      "checkPrompt": "पिनकोड जांचें",
+      "demoHub": "{{pin}} (एनसीआर सर्विस हब)",
+      "changeTitle": "डिलीवरी क्षेत्र बदलें",
+      "mobileLabel": "डिलीवरी पिनकोड:",
+      "modalTitle": "डिलीवरी उपलब्धता जांचें",
+      "demoDesc": "सुबह की डिलीवरी स्लॉट देखने के लिए अपना 6-अंकों का पिनकोड डालें।",
+      "apiDesc": "डिलीवरी उपलब्धता जांचने के लिए अपना 6-अंकों का पिनकोड डालें।",
+      "inputPlaceholder": "जैसे 560038",
+      "invalidPin": "कृपया सही 6-अंकों का पिनकोड दर्ज करें।",
+      "unavailable": "पिन {{pin}} पर अभी डिलीवरी उपलब्ध नहीं है।",
+      "checkFailed": "अभी पिनकोड सेवा जांचना संभव नहीं है।",
+      "serviceablePrefix": "उपलब्ध: {{pin}}",
+      "minOrder": "न्यूनतम ऑर्डर: {{amount}}",
+      "deliveryFee": "डिलीवरी शुल्क: {{amount}}",
+      "retry": "फिर से प्रयास करें",
+      "done": "हो गया",
+      "cancel": "रद्द करें",
+      "submit": "पिन जांचें"
+    },
+    "notifications": {
+      "title": "सूचनाएं",
+      "ariaLabel": "ग्राहक सूचनाएं",
+      "unreadAria": "{{count}} अपठित सूचनाएं",
+      "headerCount": "सूचनाएं ({{count}})",
+      "markAllRead": "सभी पढ़ा हुआ करें",
+      "signInPrompt": "अपने ऑर्डर और खाते की सूचनाएं देखने के लिए साइन इन करें।",
+      "signIn": "साइन इन करें",
+      "empty": "अभी कोई सूचना नहीं है।",
+      "markRead": "पढ़ा हुआ करें",
+      "loading": "लोड हो रहा है...",
+      "loadMore": "और देखें"
+    },
+    "account": {
+      "title": "मेरा खाता",
+      "ariaLabel": "खाता",
+      "signInRegister": "साइन इन / रजिस्टर",
+      "dashboard": "डैशबोर्ड",
+      "ordersTracking": "ऑर्डर और ट्रैकिंग",
+      "walletLabel": "वॉलेट ({{amount}})",
+      "referEarn": "रेफर करें और कमाएं",
+      "profileAddresses": "प्रोफ़ाइल और पते"
+    },
+    "wallet": {
+      "title": "अन्नपूर्णा वॉलेट",
+      "ariaLabel": "वॉलेट"
+    },
+    "cart": {
+      "title": "कार्ट देखें",
+      "ariaLabel": "कार्ट में {{count}} आइटम हैं"
+    }
+  },
+  "mobileNav": {
+    "ariaLabel": "मोबाइल नेविगेशन",
+    "home": "होम",
+    "shop": "दुकान",
+    "cart": "कार्ट",
+    "wallet": "वॉलेट",
+    "account": "खाता"
+  }
+}

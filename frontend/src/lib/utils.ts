@@ -13,10 +13,10 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
-export function formatDate(dateString: string): string {
+export function formatDate(dateString: string, locale: string = 'en-IN'): string {
   try {
     const d = new Date(dateString);
-    return new Intl.DateTimeFormat('en-IN', {
+    return new Intl.DateTimeFormat(locale, {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -26,10 +26,10 @@ export function formatDate(dateString: string): string {
   }
 }
 
-export function formatDateTime(dateString: string): string {
+export function formatDateTime(dateString: string, locale: string = 'en-IN'): string {
   try {
     const d = new Date(dateString);
-    return new Intl.DateTimeFormat('en-IN', {
+    return new Intl.DateTimeFormat(locale, {
       day: 'numeric',
       month: 'short',
       year: 'numeric',

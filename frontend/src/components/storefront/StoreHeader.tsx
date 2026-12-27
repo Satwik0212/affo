@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { isHindiEnabled, setStorefrontLanguage } from '../../i18n';
 import { authApi, type AuthCustomer } from '../../lib/api/auth';
 import { catalogueApi } from '../../lib/api/catalogue';
 import { isDemoMode } from '../../lib/api/config';
@@ -35,6 +37,9 @@ import { pricingConfig } from '../../config/pricing';
 import { Marquee } from '../ui/Marquee';
 
 export const StoreHeader: React.FC = () => {
+  const { t, i18n: activeI18n } = useTranslation();
+  const hindiEnabled = isHindiEnabled();
+  const activeLang = activeI18n.language === 'hi' ? 'hi' : 'en';
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const location = useLocation();
@@ -61,7 +66,10 @@ export const StoreHeader: React.FC = () => {
   const [notifNextCursor, setNotifNextCursor] = useState<string | null>(null);
   const [notifLoadingMore, setNotifLoadingMore] = useState(false);
   const [isPincodeModalOpen, setIsPincodeModalOpen] = useState(false);
-  const [currentPincode, setCurrentPincode] = useState(demoMode ? '122002 (Gurugram)' : 'Check Pincode');
+  const [selectedPincodeLabel, setSelectedPincodeLabel] = useState<string | null>(
+    demoMode ? '122002 (Gurugram)' : null
+  );
+  const currentPincode = selectedPincodeLabel ?? t('header.pincode.checkPrompt');
   const [inputPincode, setInputPincode] = useState('');
   const [checkingPincode, setCheckingPincode] = useState(false);
   const [pincodeError, setPincodeError] = useState<string | null>(null);
@@ -240,12 +248,12 @@ export const StoreHeader: React.FC = () => {
     if (!/^\d{6}$/.test(trimmed)) {
       setPincodeResult(null);
       setPincodeCanRetry(false);
-      setPincodeError('Please enter a valid 6-digit PIN code.');
+      setPincodeError(t('header.pincode.invalidPin'));
       return;
     }
 
     if (demoMode) {
-      setCurrentPincode(`${trimmed} (NCR Service Hub)`);
+      setSelectedPincodeLabel(t('header.pincode.demoHub', { pin: trimmed }));
       setIsPincodeModalOpen(false);
       return;
     }
@@ -258,16 +266,16 @@ export const StoreHeader: React.FC = () => {
       setPincodeResult(res);
       if (res.serviceable) {
         const locationLabel = [res.city, res.state].filter(Boolean).join(', ');
-        setCurrentPincode(locationLabel ? `${res.pincode} (${locationLabel})` : res.pincode);
+        setSelectedPincodeLabel(locationLabel ? `${res.pincode} (${locationLabel})` : res.pincode);
       } else {
         setPincodeError(
-          `Delivery is currently unavailable for PIN ${res.pincode}.${res.notes ? ` ${res.notes}` : ''}`
+          `${t('header.pincode.unavailable', { pin: res.pincode })}${res.notes ? ` ${res.notes}` : ''}`
         );
       }
     } catch (err) {
       setPincodeResult(null);
       setPincodeError(
-        formatServiceabilityError(err, 'Unable to check PIN serviceability right now.')
+        formatServiceabilityError(err, t('header.pincode.checkFailed'))
       );
       setPincodeCanRetry(true);
     } finally {
@@ -283,24 +291,24 @@ export const StoreHeader: React.FC = () => {
   // Nav links per specification: Shop, categories (from API in API mode when available), Offers
   const navLinks = demoMode
     ? [
-        { label: 'Shop All', to: '/shop' },
-        { label: 'Fruits', to: '/category/fruits' },
-        { label: 'Vegetables', to: '/category/vegetables' },
-        { label: 'Organics', to: '/category/organics' },
-        { label: 'Exotics', to: '/category/exotics' },
-        { label: 'Juices', to: '/category/juices-beverages' },
-        { label: 'Offers', to: '/shop?onOffer=true' },
-        { label: 'Our Process', to: '/#our-process' },
-        { label: 'News Reports', to: '/#news-reports' },
+        { label: t('header.nav.shopAll'), to: '/shop' },
+        { label: t('header.nav.fruits'), to: '/category/fruits' },
+        { label: t('header.nav.vegetables'), to: '/category/vegetables' },
+        { label: t('header.nav.organics'), to: '/category/organics' },
+        { label: t('header.nav.exotics'), to: '/category/exotics' },
+        { label: t('header.nav.juices'), to: '/category/juices-beverages' },
+        { label: t('header.nav.offers'), to: '/shop?onOffer=true' },
+        { label: t('header.nav.ourProcess'), to: '/#our-process' },
+        { label: t('header.nav.newsReports'), to: '/#news-reports' },
       ]
     : [
-        { label: 'Shop All', to: '/shop' },
+        { label: t('header.nav.shopAll'), to: '/shop' },
         ...apiCategories.slice(0, 4).map((cat) => ({
           label: cat.name,
           to: `/category/${encodeURIComponent(cat.slug)}`,
         })),
-        { label: 'Our Process', to: '/#our-process' },
-        { label: 'News Reports', to: '/#news-reports' },
+        { label: t('header.nav.ourProcess'), to: '/#our-process' },
+        { label: t('header.nav.newsReports'), to: '/#news-reports' },
       ];
 
   return (
@@ -312,24 +320,24 @@ export const StoreHeader: React.FC = () => {
             <span className="flex items-center gap-12 font-medium tracking-wide">
               {demoMode ? (
                 <>
-                  <span>Free delivery above ₹{pricingConfig.freeDeliveryThreshold}</span>
+                  <span>{t('header.marquee.freeDelivery', { amount: pricingConfig.freeDeliveryThreshold })}</span>
                   <span className="text-white/30">•</span>
                 </>
               ) : (
                 <>
-                  <span>Delivery availability and charges are checked at checkout</span>
+                  <span>{t('header.marquee.deliveryAtCheckout')}</span>
                   <span className="text-white/30">•</span>
                 </>
               )}
-              <span>Serving Health</span>
+              <span>{t('header.marquee.servingHealth')}</span>
               <span className="text-white/30">•</span>
-              <span>Naturally • Scientifically • Responsibly</span>
+              <span>{t('header.marquee.principles')}</span>
               {demoMode && (
                 <>
                   <span className="text-white/30">•</span>
-                  <span>Refer a friend and earn ₹{pricingConfig.referralRewardAmount}</span>
+                  <span>{t('header.marquee.referEarn', { amount: pricingConfig.referralRewardAmount })}</span>
                   <span className="text-white/30">•</span>
-                  <span>Code ANNA10 for 10% off</span>
+                  <span>{t('header.marquee.promoCode')}</span>
                 </>
               )}
               <span className="text-white/30">•</span>
@@ -338,14 +346,14 @@ export const StoreHeader: React.FC = () => {
         </div>
 
         {/* 2. MAIN NAVBAR */}
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between h-20 sm:h-22">
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-6">
+          <div className="flex items-center justify-between h-18 sm:h-22 gap-1.5 sm:gap-2">
             {/* Left: Mobile Menu Button & Brand Logo */}
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-1.5 sm:gap-4 shrink-0">
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="lg:hidden p-2 text-ink hover:text-forest"
-                aria-label="Toggle navigation"
+                className="lg:hidden p-1.5 sm:p-2 text-ink hover:text-forest"
+                aria-label={t('header.nav.toggleNavigation')}
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
@@ -354,13 +362,13 @@ export const StoreHeader: React.FC = () => {
                 <img
                   src="/brand/logo-full.png"
                   alt="Annapurna Farm Fresh & Organics"
-                  className="h-14 sm:h-16 w-auto object-contain"
+                  className="h-11 sm:h-16 w-auto object-contain"
                 />
               </Link>
             </div>
 
             {/* Center: Clean Nav Links with subtle underline on hover */}
-            <nav className="hidden lg:flex items-center gap-7">
+            <nav className="hidden lg:flex items-center lg:gap-3.5 xl:gap-7">
               {navLinks.map((link) => {
                 const basePath = link.to.split('#')[0];
                 const isActive = link.to.startsWith('/#')
@@ -378,7 +386,7 @@ export const StoreHeader: React.FC = () => {
                         document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                       }
                     }}
-                    className={`text-[14px] font-medium transition-colors relative py-1 whitespace-nowrap ${
+                    className={`text-[13px] xl:text-[14px] font-medium transition-colors relative py-1 whitespace-nowrap ${
                       isActive
                         ? 'text-forest font-semibold'
                         : 'text-ink/85 hover:text-forest'
@@ -393,8 +401,8 @@ export const StoreHeader: React.FC = () => {
               })}
             </nav>
 
-            {/* Right: Search, Location, Account, Wallet, Cart */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            {/* Right: Search, Location, Language Switcher, Account, Wallet, Cart */}
+            <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2.5 shrink-0">
               {/* Expandable Search */}
               <div ref={searchRef} className="relative">
                 {isSearchExpanded ? (
@@ -408,7 +416,7 @@ export const StoreHeader: React.FC = () => {
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search produce..."
+                      placeholder={t('header.search.placeholder')}
                       className="bg-transparent text-xs text-ink placeholder:text-muted focus:outline-none w-full"
                     />
                     <button
@@ -423,8 +431,8 @@ export const StoreHeader: React.FC = () => {
                   <button
                     onClick={() => setIsSearchExpanded(true)}
                     className="p-2 text-ink hover:text-forest rounded-[10px] hover:bg-cream transition-colors"
-                    title="Search catalog"
-                    aria-label="Search"
+                    title={t('header.search.title')}
+                    aria-label={t('header.search.ariaLabel')}
                   >
                     <Search className="w-5 h-5 stroke-[1.5]" />
                   </button>
@@ -434,7 +442,7 @@ export const StoreHeader: React.FC = () => {
                 {isSearchExpanded && searchSuggestions.length > 0 && (
                   <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-line rounded-[12px] shadow-soft p-2 z-50">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-muted px-2 py-1">
-                      Quick Matches
+                      {t('header.search.quickMatches')}
                     </div>
                     {searchSuggestions.map((prod) => (
                       <Link
@@ -445,7 +453,7 @@ export const StoreHeader: React.FC = () => {
                       >
                         <span className="truncate">{prod.name}</span>
                         <span className="font-semibold tabular-nums text-forest ml-2">
-                          {prod.price !== undefined ? formatCurrency(prod.price) : 'Options'}
+                          {prod.price !== undefined ? formatCurrency(prod.price) : t('header.search.options')}
                         </span>
                       </Link>
                     ))}
@@ -456,8 +464,8 @@ export const StoreHeader: React.FC = () => {
               {/* Location Pill (Quiet, minimal) */}
               <button
                 onClick={() => setIsPincodeModalOpen(true)}
-                className="hidden md:flex items-center gap-1.5 px-3 py-1.5 text-xs text-muted hover:text-forest rounded-[10px] hover:bg-cream transition-colors"
-                title="Change delivery area"
+                className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-muted hover:text-forest rounded-[10px] hover:bg-cream transition-colors"
+                title={t('header.pincode.changeTitle')}
               >
                 <MapPin className="w-4 h-4 stroke-[1.5] text-forest" />
                 <span className="truncate max-w-[120px] font-medium text-ink">
@@ -466,13 +474,49 @@ export const StoreHeader: React.FC = () => {
                 <ChevronDown className="w-3 h-3 text-muted" />
               </button>
 
+              {/* Language Switcher (Only shown when VITE_ENABLE_HINDI=true) */}
+              {hindiEnabled && (
+                <div
+                  role="group"
+                  aria-label={t('language.label')}
+                  className="hidden sm:inline-flex items-center rounded-[8px] border border-line bg-cream p-0.5 text-[11px] font-semibold shrink-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => void setStorefrontLanguage('en')}
+                    aria-label={t('language.switchToEnglish')}
+                    aria-pressed={activeLang === 'en'}
+                    className={`px-2 py-1 rounded-[6px] transition-colors cursor-pointer ${
+                      activeLang === 'en'
+                        ? 'bg-forest text-white'
+                        : 'text-ink/75 hover:text-ink'
+                    }`}
+                  >
+                    {t('language.enShort')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void setStorefrontLanguage('hi')}
+                    aria-label={t('language.switchToHindi')}
+                    aria-pressed={activeLang === 'hi'}
+                    className={`px-2 py-1 rounded-[6px] transition-colors cursor-pointer ${
+                      activeLang === 'hi'
+                        ? 'bg-forest text-white'
+                        : 'text-ink/75 hover:text-ink'
+                    }`}
+                  >
+                    {t('language.hiShort')}
+                  </button>
+                </div>
+              )}
+
               {/* Wallet Link (demo mode only) */}
               {demoMode && (
                 <Link
                   to="/wallet"
                   className="p-2 text-ink hover:text-forest rounded-[10px] hover:bg-cream transition-colors"
-                  title="Annapurna Wallet"
-                  aria-label="Wallet"
+                  title={t('header.wallet.title')}
+                  aria-label={t('header.wallet.ariaLabel')}
                 >
                   <Wallet className="w-5 h-5 stroke-[1.5]" />
                 </Link>
@@ -485,13 +529,13 @@ export const StoreHeader: React.FC = () => {
                     type="button"
                     onClick={() => setIsNotifOpen((o) => !o)}
                     className="relative p-2 text-ink hover:text-forest rounded-[10px] hover:bg-cream transition-colors"
-                    title="Notifications"
-                    aria-label="Customer notifications"
+                    title={t('header.notifications.title')}
+                    aria-label={t('header.notifications.ariaLabel')}
                   >
                     <Bell className="w-5 h-5 stroke-[1.5]" />
                     {apiUnreadCount > 0 && (
                       <span
-                        aria-label={`${apiUnreadCount} unread notifications`}
+                        aria-label={t('header.notifications.unreadAria', { count: apiUnreadCount })}
                         className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-forest text-white text-[10px] font-mono flex items-center justify-center"
                       >
                         {apiUnreadCount}
@@ -503,7 +547,7 @@ export const StoreHeader: React.FC = () => {
                     <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-line rounded-[12px] shadow-soft p-2 z-50 text-xs space-y-2">
                       <div className="flex items-center justify-between px-2 py-1 border-b border-line">
                         <span className="font-semibold text-ink">
-                          Notifications ({apiUnreadCount})
+                          {t('header.notifications.headerCount', { count: apiUnreadCount })}
                         </span>
                         <button
                           type="button"
@@ -521,23 +565,23 @@ export const StoreHeader: React.FC = () => {
                           }}
                           className="text-[11px] font-medium text-forest hover:underline disabled:opacity-40"
                         >
-                          Mark all read
+                          {t('header.notifications.markAllRead')}
                         </button>
                       </div>
 
                       {!apiCustomer ? (
                         <div className="p-3 text-center text-muted space-y-2">
-                          <p>Sign in to view your order and account notifications.</p>
+                          <p>{t('header.notifications.signInPrompt')}</p>
                           <Link
                             to="/login"
                             onClick={() => setIsNotifOpen(false)}
                             className="inline-block font-semibold text-forest hover:underline"
                           >
-                            Sign in
+                            {t('header.notifications.signIn')}
                           </Link>
                         </div>
                       ) : apiNotifications.length === 0 ? (
-                        <div className="p-3 text-center text-muted">No notifications yet.</div>
+                        <div className="p-3 text-center text-muted">{t('header.notifications.empty')}</div>
                       ) : (
                         <div className="max-h-72 overflow-y-auto divide-y divide-line/60">
                           {apiNotifications.map((item) => (
@@ -563,7 +607,7 @@ export const StoreHeader: React.FC = () => {
                                     }}
                                     className="text-[11px] text-forest hover:underline shrink-0"
                                   >
-                                    Mark read
+                                    {t('header.notifications.markRead')}
                                   </button>
                                 )}
                               </div>
@@ -594,7 +638,7 @@ export const StoreHeader: React.FC = () => {
                             }}
                             className="text-[11px] font-medium text-forest hover:underline disabled:opacity-50"
                           >
-                            {notifLoadingMore ? 'Loading...' : 'Load more'}
+                            {notifLoadingMore ? t('header.notifications.loading') : t('header.notifications.loadMore')}
                           </button>
                         </div>
                       )}
@@ -608,8 +652,8 @@ export const StoreHeader: React.FC = () => {
                 <button
                   onClick={() => setIsAccountOpen(!isAccountOpen)}
                   className="p-2 text-ink hover:text-forest rounded-[10px] hover:bg-cream transition-colors"
-                  title="My Account"
-                  aria-label="Account"
+                  title={t('header.account.title')}
+                  aria-label={t('header.account.ariaLabel')}
                 >
                   <User className="w-5 h-5 stroke-[1.5]" />
                 </button>
@@ -632,7 +676,7 @@ export const StoreHeader: React.FC = () => {
                         onClick={() => setIsAccountOpen(false)}
                         className="block px-3 py-2 rounded-[8px] bg-cream font-semibold text-forest mb-1"
                       >
-                        Sign in / Register
+                        {t('header.account.signInRegister')}
                       </Link>
                     )}
                     <Link
@@ -640,14 +684,14 @@ export const StoreHeader: React.FC = () => {
                       onClick={() => setIsAccountOpen(false)}
                       className="block px-3 py-2 rounded-[8px] hover:bg-cream text-ink"
                     >
-                      Dashboard
+                      {t('header.account.dashboard')}
                     </Link>
                     <Link
                       to="/orders"
                       onClick={() => setIsAccountOpen(false)}
                       className="block px-3 py-2 rounded-[8px] hover:bg-cream text-ink"
                     >
-                      Orders &amp; Tracking
+                      {t('header.account.ordersTracking')}
                     </Link>
                     {demoMode && (
                       <>
@@ -656,14 +700,14 @@ export const StoreHeader: React.FC = () => {
                           onClick={() => setIsAccountOpen(false)}
                           className="block px-3 py-2 rounded-[8px] hover:bg-cream text-ink"
                         >
-                          {`Wallet (${formatCurrency(demoCustomer.walletBalance)})`}
+                          {t('header.account.walletLabel', { amount: formatCurrency(demoCustomer.walletBalance) })}
                         </Link>
                         <Link
                           to="/referrals"
                           onClick={() => setIsAccountOpen(false)}
                           className="block px-3 py-2 rounded-[8px] hover:bg-cream text-ink"
                         >
-                          Refer &amp; Earn
+                          {t('header.account.referEarn')}
                         </Link>
                       </>
                     )}
@@ -672,7 +716,7 @@ export const StoreHeader: React.FC = () => {
                       onClick={() => setIsAccountOpen(false)}
                       className="block px-3 py-2 rounded-[8px] hover:bg-cream text-ink"
                     >
-                      Profile &amp; Addresses
+                      {t('header.account.profileAddresses')}
                     </Link>
                   </div>
                 )}
@@ -681,16 +725,16 @@ export const StoreHeader: React.FC = () => {
               {/* Cart Button */}
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="relative flex items-center gap-2 bg-cream hover:bg-mint/60 border border-line px-3.5 py-2 rounded-[10px] text-ink transition-colors"
-                title="View cart"
-                aria-label={`Cart with ${cartCount} items`}
+                className="relative flex items-center gap-1.5 sm:gap-2 bg-cream hover:bg-mint/60 border border-line px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-[10px] text-ink transition-colors"
+                title={t('header.cart.title')}
+                aria-label={t('header.cart.ariaLabel', { count: cartCount })}
               >
                 <ShoppingBag className="w-4 h-4 stroke-[1.5] text-forest" />
                 <span className="text-xs font-semibold tabular-nums">
                   {cartCount}
                 </span>
                 {cartCount > 0 && (
-                  <span className="hidden sm:inline text-xs text-muted tabular-nums">
+                  <span className="hidden xl:inline text-xs text-muted tabular-nums">
                     • {formatCurrency(cartTotal)}
                   </span>
                 )}
@@ -713,8 +757,39 @@ export const StoreHeader: React.FC = () => {
                 </Link>
               ))}
             </div>
+            {hindiEnabled && (
+              <div className="flex items-center justify-between text-xs text-muted pb-2 border-b border-line">
+                <span>{t('language.label')}:</span>
+                <div
+                  role="group"
+                  aria-label={t('language.label')}
+                  className="inline-flex items-center rounded-[8px] border border-line bg-cream p-0.5 text-[11px] font-semibold"
+                >
+                  <button
+                    type="button"
+                    onClick={() => void setStorefrontLanguage('en')}
+                    aria-pressed={activeLang === 'en'}
+                    className={`px-2.5 py-1 rounded-[6px] transition-colors cursor-pointer ${
+                      activeLang === 'en' ? 'bg-forest text-white' : 'text-ink/75'
+                    }`}
+                  >
+                    {t('language.enShort')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void setStorefrontLanguage('hi')}
+                    aria-pressed={activeLang === 'hi'}
+                    className={`px-2.5 py-1 rounded-[6px] transition-colors cursor-pointer ${
+                      activeLang === 'hi' ? 'bg-forest text-white' : 'text-ink/75'
+                    }`}
+                  >
+                    {t('language.hiShort')}
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between text-xs text-muted pt-1">
-              <span>Delivery Pincode:</span>
+              <span>{t('header.pincode.mobileLabel')}</span>
               <button
                 onClick={() => {
                   setMobileMenuOpen(false);
@@ -736,14 +811,12 @@ export const StoreHeader: React.FC = () => {
       <Modal
         isOpen={isPincodeModalOpen}
         onClose={() => setIsPincodeModalOpen(false)}
-        title="Check Delivery Serviceability"
+        title={t('header.pincode.modalTitle')}
         maxWidth="sm"
       >
         <form onSubmit={handlePincodeSubmit} className="space-y-4">
           <p className="text-xs text-muted leading-relaxed">
-            {demoMode
-              ? 'Enter your 6-digit postal code to check early morning sunrise delivery slots across Delhi NCR.'
-              : 'Enter your 6-digit PIN code to check delivery serviceability.'}
+            {demoMode ? t('header.pincode.demoDesc') : t('header.pincode.apiDesc')}
           </p>
           <Input
             value={inputPincode}
@@ -753,7 +826,7 @@ export const StoreHeader: React.FC = () => {
               setPincodeCanRetry(false);
               setInputPincode(e.target.value.replace(/\D/g, '').slice(0, 6));
             }}
-            placeholder="e.g. 560038"
+            placeholder={t('header.pincode.inputPlaceholder')}
             maxLength={6}
             error={pincodeError ?? undefined}
             autoFocus
@@ -764,7 +837,7 @@ export const StoreHeader: React.FC = () => {
               className="p-3 rounded-lg border border-forest/20 bg-mint/30 text-forest text-xs space-y-1"
             >
               <p className="font-semibold">
-                Serviceable: {pincodeResult.pincode}
+                {t('header.pincode.serviceablePrefix', { pin: pincodeResult.pincode })}
                 {[pincodeResult.city, pincodeResult.state].filter(Boolean).length > 0
                   ? ` — ${[pincodeResult.city, pincodeResult.state].filter(Boolean).join(', ')}`
                   : ''}
@@ -774,10 +847,10 @@ export const StoreHeader: React.FC = () => {
                 <p className="text-[11px] text-ink/80">
                   {[
                     pincodeResult.min_order_minor != null
-                      ? `Min order: ${formatCurrency(pincodeResult.min_order_minor / 100)}`
+                      ? t('header.pincode.minOrder', { amount: formatCurrency(pincodeResult.min_order_minor / 100) })
                       : null,
                     pincodeResult.delivery_fee_minor != null
-                      ? `Delivery fee: ${formatCurrency(pincodeResult.delivery_fee_minor / 100)}`
+                      ? t('header.pincode.deliveryFee', { amount: formatCurrency(pincodeResult.delivery_fee_minor / 100) })
                       : null,
                   ]
                     .filter(Boolean)
@@ -798,7 +871,7 @@ export const StoreHeader: React.FC = () => {
                 onClick={() => void runPincodeCheck(inputPincode)}
                 disabled={checkingPincode}
               >
-                Retry
+                {t('header.pincode.retry')}
               </Button>
             )}
             <Button
@@ -807,10 +880,10 @@ export const StoreHeader: React.FC = () => {
               size="sm"
               onClick={() => setIsPincodeModalOpen(false)}
             >
-              {pincodeResult?.serviceable ? 'Done' : 'Cancel'}
+              {pincodeResult?.serviceable ? t('header.pincode.done') : t('header.pincode.cancel')}
             </Button>
             <Button type="submit" variant="primary" size="sm" isLoading={checkingPincode}>
-              Check PIN
+              {t('header.pincode.submit')}
             </Button>
           </div>
         </form>

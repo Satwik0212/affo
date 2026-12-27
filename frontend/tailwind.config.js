@@ -73,8 +73,8 @@ export default {
         'chart-5': '#85A827',
       },
       fontFamily: {
-        heading: ['Fraunces', 'serif'],
-        sans: ['DM Sans', 'sans-serif'],
+        heading: ['Fraunces', 'Tiro Devanagari Hindi', 'Noto Sans Devanagari', 'serif'],
+        sans: ['DM Sans', 'Noto Sans Devanagari', 'sans-serif'],
         hindi: ['Noto Sans Devanagari', 'Tiro Devanagari Hindi', 'sans-serif'],
       },
       letterSpacing: {
