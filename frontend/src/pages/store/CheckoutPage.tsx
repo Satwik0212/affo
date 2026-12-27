@@ -1067,13 +1067,13 @@ interface CheckoutAddressItem {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Input
                           label={t('checkout.recipientName')}
-                          placeholder="e.g. Shalini Mehra"
+                          placeholder={t('checkoutPlaceholders.recipientName')}
                           error={errors.name?.message}
                           {...register('name')}
                         />
                         <Input
                           label={t('checkout.recipientMobile')}
-                          placeholder="e.g. 9811023456"
+                          placeholder={t('checkoutPlaceholders.recipientMobile')}
                           error={errors.mobile?.message}
                           {...register('mobile')}
                         />
@@ -1081,7 +1081,7 @@ interface CheckoutAddressItem {
 
                       <Input
                         label={t('checkout.flatLine')}
-                        placeholder="e.g. Flat 402, Tower B, Silver Oaks"
+                        placeholder={t('checkoutPlaceholders.flatLine')}
                         error={errors.line?.message}
                         {...register('line')}
                       />
@@ -1089,19 +1089,19 @@ interface CheckoutAddressItem {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <Input
                           label={t('checkout.areaLocality')}
-                          placeholder="e.g. DLF Phase 5"
+                          placeholder={t('checkoutPlaceholders.areaLocality')}
                           error={errors.locality?.message}
                           {...register('locality')}
                         />
                         <Input
                           label={t('checkout.city')}
-                          placeholder="e.g. Gurugram"
+                          placeholder={t('checkoutPlaceholders.city')}
                           error={errors.city?.message}
                           {...register('city')}
                         />
                         <Input
                           label={t('checkout.pinCode')}
-                          placeholder="e.g. 122002"
+                          placeholder={t('checkoutPlaceholders.pinCode')}
                           error={errors.pinCode?.message}
                           {...register('pinCode')}
                         />
@@ -1109,7 +1109,7 @@ interface CheckoutAddressItem {
 
                       <Input
                         label={t('checkout.deliveryNote')}
-                        placeholder="e.g. Please ring bell or place near wooden shoe cabinet"
+                        placeholder={t('checkoutPlaceholders.deliveryNote')}
                         {...register('deliveryNote')}
                       />
 
@@ -1404,7 +1404,7 @@ interface CheckoutAddressItem {
                             type="text"
                             value={upiIdInput}
                             onChange={(e) => setUpiIdInput(e.target.value)}
-                            placeholder="e.g. mobile@upi or username@okhdfcbank"
+                            placeholder={t('checkoutPlaceholders.upiId')}
                             className="w-full bg-white border border-line rounded-lg px-3.5 py-2 text-xs font-mono text-ink placeholder:text-muted focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/20"
                           />
                           <p className="text-[11px] text-muted">
@@ -1473,7 +1473,7 @@ interface CheckoutAddressItem {
                                 type="text"
                                 value={cardExpiryInput}
                                 onChange={(e) => setCardExpiryInput(e.target.value)}
-                                placeholder="MM/YY"
+                                placeholder={t('checkoutPlaceholders.expiry')}
                                 className="w-full bg-white border border-line rounded-lg px-3.5 py-2 text-xs font-mono text-ink focus:outline-none focus:border-forest"
                               />
                             </div>

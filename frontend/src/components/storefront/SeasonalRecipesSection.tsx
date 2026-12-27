@@ -1,5 +1,8 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
+import { translateApiError } from '../../i18n/formatters';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import SushiConveyorMenu, { ConveyorDish } from '../ui/sushi-conveyor-menu';
 import { isDemoMode } from '../../lib/api/config';
@@ -129,6 +132,7 @@ export interface SeasonalRecipesSectionProps {
 export const SeasonalRecipesSection: React.FC<SeasonalRecipesSectionProps> = ({
   apiProducts = [],
 }) => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const { addToCart } = useAppStore();
@@ -144,8 +148,8 @@ export const SeasonalRecipesSection: React.FC<SeasonalRecipesSectionProps> = ({
       });
 
       toast.success(
-        'Recipe Bundle Added!',
-        `Added all ${ingredientIds.length} farm ingredients for "${dish.name}" to your basket.`
+        t('seasonalRecipes.bundleAddedTitle'),
+        t('seasonalRecipes.bundleAddedDesc', { count: ingredientIds.length, name: dish.name })
       );
       return;
     }
@@ -158,8 +162,8 @@ export const SeasonalRecipesSection: React.FC<SeasonalRecipesSectionProps> = ({
 
     if (matchedVariants.length === 0) {
       toast.info(
-        'Bundle Unavailable',
-        'Select individual farm ingredients directly from the live shop.'
+        t('seasonalRecipes.bundleUnavailableTitle'),
+        t('seasonalRecipes.bundleUnavailableDesc')
       );
       navigate('/shop');
       return;
@@ -168,16 +172,16 @@ export const SeasonalRecipesSection: React.FC<SeasonalRecipesSectionProps> = ({
     try {
       await Promise.all(matchedVariants.map((v) => ordersApi.upsertCartItem(v.id, 1)));
       toast.success(
-        'Ingredients Added!',
-        `Added ${matchedVariants.length} available ingredient(s) for "${dish.name}" to your basket.`
+        t('seasonalRecipes.ingredientsAddedTitle'),
+        t('seasonalRecipes.ingredientsAddedDesc', { count: matchedVariants.length, name: dish.name })
       );
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
-        toast.info('Sign in required', 'Please sign in to add recipe ingredients to your basket.');
+        toast.info(t('seasonalRecipes.signInRequired'), t('seasonalRecipes.signInToAdd'));
         navigate('/login');
         return;
       }
-      toast.error('Failed to add bundle', err instanceof Error ? err.message : 'Unable to update cart');
+      toast.error(t('seasonalRecipes.failedToAddBundle'), translateApiError(err, t('seasonalRecipes.unableToUpdateCart'), t));
     }
   };
 
@@ -187,20 +191,20 @@ export const SeasonalRecipesSection: React.FC<SeasonalRecipesSectionProps> = ({
       <div className="w-full scale-[1.05] origin-top transition-transform duration-300">
         <SushiConveyorMenu
           items={SEASONAL_RECIPES}
-          heading="Seasonal Recipes"
+          heading={t('seasonalRecipes.heading')}
           direction="ltr"
           layoutMode="stacked"
           speed={24}
           autoplay={true}
           interval={3000}
-          caption="Tap any dish to inspect farm ingredients and add the entire recipe bundle to your basket."
+          caption={t('seasonalRecipes.caption')}
           onAdd={handleAddRecipeBundle}
           labels={{
-            add: 'Add Recipe Ingredients to Basket',
-            close: 'Close',
-            previous: 'Previous recipe',
-            next: 'Next recipe',
-            pause: 'Pause conveyor belt',
+            add: t('seasonalRecipes.addLabel'),
+            close: t('seasonalRecipes.closeLabel'),
+            previous: t('seasonalRecipes.previousLabel'),
+            next: t('seasonalRecipes.nextLabel'),
+            pause: t('seasonalRecipes.pauseLabel'),
           }}
           action={
             <div className="flex flex-col sm:flex-row items-center gap-3.5">
@@ -208,12 +212,12 @@ export const SeasonalRecipesSection: React.FC<SeasonalRecipesSectionProps> = ({
                 to="/shop"
                 className="inline-flex items-center gap-2 rounded-btn bg-forest px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:bg-forest-deep"
               >
-                <span>Explore all produce</span>
+                <span>{t('seasonalRecipes.exploreAll')}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <span className="text-xs font-medium text-muted flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-marigold" />
-                Bundles contain 100% farm-sourced fresh ingredients
+                {t('seasonalRecipes.bundleNote')}
               </span>
             </div>
           }

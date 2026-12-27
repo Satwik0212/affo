@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { motion, useSpring, useTransform } from 'framer-motion';
 import { useAppStore } from '../../store/AppStoreContext';
 import { isDemoMode } from '../../lib/api/config';
@@ -26,13 +28,14 @@ const AnimatedBalance: React.FC<{ value: number }> = ({ value }) => {
 };
 
 const ApiWalletUnavailablePage: React.FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   return (
     <div className="max-w-lg mx-auto px-4 py-16 text-center">
       <EmptyState
-        title="Annapurna Wallet is currently unavailable"
-        description="Wallet top-ups and ledger credits are deferred for a future release. You can place orders directly using Cash on Delivery."
-        actionLabel="Browse Produce"
+        title={t('walletPage.unavailableTitle')}
+        description={t('walletPage.unavailableDesc')}
+        actionLabel={t('walletPage.browseProduce')}
         onAction={() => navigate('/shop')}
       />
     </div>
@@ -40,6 +43,7 @@ const ApiWalletUnavailablePage: React.FC = () => {
 };
 
 const DemoWalletPage: React.FC = () => {
+  const { t } = useTranslation();
   const { currentCustomer, walletTransactions } = useAppStore();
   const [typeFilter, setTypeFilter] = useState<'all' | WalletTransactionType>('all');
   const [isTopupModalOpen, setIsTopupModalOpen] = useState(false);
@@ -59,20 +63,20 @@ const DemoWalletPage: React.FC = () => {
       <div>
         <nav className="flex items-center gap-1.5 text-xs text-muted mb-2">
           <Link to="/" className="hover:text-forest transition-colors">
-            Home
+            {t('walletPage.home')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5" />
           <Link to="/account" className="hover:text-forest transition-colors">
-            Account
+            {t('walletPage.account')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5" />
-          <span className="font-semibold text-ink">Wallet</span>
+          <span className="font-semibold text-ink">{t('walletPage.breadcrumb')}</span>
         </nav>
         <h1 className="font-heading text-3xl font-medium text-ink">
-          Annapurna Wallet
+          {t('walletPage.heading')}
         </h1>
         <p className="text-xs text-muted mt-1">
-          Stored balance and ledger transactions
+          {t('walletPage.subheading')}
         </p>
       </div>
 
@@ -80,13 +84,13 @@ const DemoWalletPage: React.FC = () => {
       <div className="bg-mint rounded-card p-6 sm:p-8 border border-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div className="space-y-1">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Available Balance
+            {t('walletPage.availableBalance')}
           </span>
           <div className="font-heading text-4xl sm:text-5xl font-semibold text-ink tabular-nums tracking-tight">
             <AnimatedBalance value={currentCustomer.walletBalance} />
           </div>
           <p className="text-xs text-muted pt-1">
-            Deducted automatically at morning checkout when selected.
+            {t('walletPage.balanceNote')}
           </p>
         </div>
 
@@ -97,7 +101,7 @@ const DemoWalletPage: React.FC = () => {
             onClick={() => setIsTopupModalOpen(true)}
             icon={<Plus className="w-4 h-4" />}
           >
-            Add money
+            {t('walletPage.addMoney')}
           </Button>
         </div>
       </div>
@@ -106,22 +110,22 @@ const DemoWalletPage: React.FC = () => {
       <div className="bg-white rounded-card border border-line p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-line">
           <h2 className="font-heading text-base font-medium text-ink">
-            Transactions ({customerTxs.length})
+            {t('walletPage.transactionsCount', { count: customerTxs.length })}
           </h2>
 
           {/* Filter Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-            {(['all', 'credit', 'debit', 'reward', 'refund'] as const).map((t) => (
+            {(['all', 'credit', 'debit', 'reward', 'refund'] as const).map((filterKey) => (
               <button
-                key={t}
-                onClick={() => setTypeFilter(t)}
+                key={filterKey}
+                onClick={() => setTypeFilter(filterKey)}
                 className={`px-3 py-1 rounded-full text-xs font-medium capitalize shrink-0 transition-colors ${
-                  typeFilter === t
+                  typeFilter === filterKey
                     ? 'bg-forest text-white'
                     : 'bg-cream text-ink border border-line hover:border-forest'
                 }`}
               >
-                {t}
+                {t(`walletPage.filters.${filterKey}`)}
               </button>
             ))}
           </div>
@@ -129,8 +133,8 @@ const DemoWalletPage: React.FC = () => {
 
         {filteredTxs.length === 0 ? (
           <EmptyState
-            title="No transactions found"
-            description="You don't have any ledger transactions matching this filter."
+            title={t('walletPage.emptyTitle')}
+            description={t('walletPage.emptyDesc')}
           />
         ) : (
           <div className="divide-y divide-line">
@@ -153,7 +157,7 @@ const DemoWalletPage: React.FC = () => {
                       {isCredit ? '+' : '-'}{formatCurrency(tx.amount)}
                     </span>
                     <span className="text-[10px] uppercase font-mono tracking-wider text-muted">
-                      {tx.type}
+                      {t(`walletPage.filters.${tx.type}`, { defaultValue: tx.type })}
                     </span>
                   </div>
                 </div>
@@ -167,7 +171,7 @@ const DemoWalletPage: React.FC = () => {
       <Modal
         isOpen={isTopupModalOpen}
         onClose={() => setIsTopupModalOpen(false)}
-        title="Wallet Top-Up"
+        title={t('walletPage.modalTitle')}
         maxWidth="sm"
       >
         <div className="space-y-4 text-center">
@@ -176,10 +180,10 @@ const DemoWalletPage: React.FC = () => {
           </div>
           <div className="space-y-1">
             <h4 className="font-heading font-medium text-base text-ink">
-              Top-up policy
+              {t('walletPage.policyTitle')}
             </h4>
             <p className="text-xs text-muted leading-relaxed">
-              Wallet top-up rules to be confirmed. Demo only.
+              {t('walletPage.policyDesc')}
             </p>
           </div>
 
@@ -189,7 +193,7 @@ const DemoWalletPage: React.FC = () => {
             fullWidth
             onClick={() => setIsTopupModalOpen(false)}
           >
-            Close
+            {t('walletPage.close')}
           </Button>
         </div>
       </Modal>

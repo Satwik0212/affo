@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { useAppStore } from '../../store/AppStoreContext';
 import { isDemoMode } from '../../lib/api/config';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -16,13 +18,14 @@ import {
 } from 'lucide-react';
 
 const ApiReferralsUnavailablePage: React.FC = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   return (
     <div className="max-w-lg mx-auto px-4 py-16 text-center">
       <EmptyState
-        title="Referral programme is currently unavailable"
-        description="Referral rewards and invite credits are deferred for a future release. Explore fresh harvests directly in the store."
-        actionLabel="Browse Produce"
+        title={t('referralsPage.unavailableTitle')}
+        description={t('referralsPage.unavailableDesc')}
+        actionLabel={t('referralsPage.browseProduce')}
         onAction={() => navigate('/shop')}
       />
     </div>
@@ -30,6 +33,7 @@ const ApiReferralsUnavailablePage: React.FC = () => {
 };
 
 const DemoReferralsPage: React.FC = () => {
+  const { t } = useTranslation();
   const { currentCustomer, referrals, dispatch } = useAppStore();
   const toast = useToast();
   const [friendNameInput, setFriendNameInput] = useState('');
@@ -46,20 +50,26 @@ const DemoReferralsPage: React.FC = () => {
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(currentCustomer.referralCode);
-    toast.success('Referral Code Copied', `Code ${currentCustomer.referralCode} ready to paste.`);
+    toast.success(
+      t('referralsPage.codeCopiedTitle'),
+      t('referralsPage.codeCopiedDesc', { code: currentCustomer.referralCode })
+    );
   };
 
   const handleShare = () => {
-    const text = `Join Annapurna Farm Fresh & Organics using my invite code ${currentCustomer.referralCode} and get ₹${pricingConfig.referredRewardAmount} bonus in your wallet!`;
+    const text = t('referralsPage.shareText', {
+      code: currentCustomer.referralCode,
+      amount: pricingConfig.referredRewardAmount,
+    });
     if (navigator.share) {
       navigator.share({
-        title: 'Annapurna Farm Fresh Invite',
+        title: t('referralsPage.shareTitle'),
         text,
         url: window.location.origin,
       }).catch(() => {});
     } else {
       navigator.clipboard.writeText(text);
-      toast.info('Share message copied to clipboard');
+      toast.info(t('referralsPage.shareCopied'));
     }
   };
 
@@ -71,8 +81,8 @@ const DemoReferralsPage: React.FC = () => {
     });
     setFriendNameInput('');
     toast.success(
-      'Friend Joined & Ordered',
-      `Simulated referral order complete. ₹${pricingConfig.referralRewardAmount} credited to your Annapurna wallet.`
+      t('referralsPage.friendJoinedTitle'),
+      t('referralsPage.friendJoinedDesc', { amount: pricingConfig.referralRewardAmount })
     );
   };
 
@@ -82,20 +92,20 @@ const DemoReferralsPage: React.FC = () => {
       <div>
         <nav className="flex items-center gap-1.5 text-xs text-muted mb-2 font-mono">
           <Link to="/" className="hover:text-forest transition-colors">
-            Home
+            {t('referralsPage.home')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-muted/60" />
           <Link to="/account" className="hover:text-forest transition-colors">
-            Account
+            {t('referralsPage.account')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-muted/60" />
-          <span className="font-semibold text-ink">Refer &amp; Earn</span>
+          <span className="font-semibold text-ink">{t('referralsPage.breadcrumb')}</span>
         </nav>
         <h1 className="font-heading text-3xl sm:text-4xl font-normal text-ink">
-          Share Clean Produce
+          {t('referralsPage.heading')}
         </h1>
         <p className="text-sm text-muted mt-1">
-          Invite friends to Annapurna. Give ₹{pricingConfig.referredRewardAmount} on their first harvest order, earn ₹{pricingConfig.referralRewardAmount} in your wallet.
+          {t('referralsPage.subheading', { amount: pricingConfig.referredRewardAmount })}
         </p>
       </div>
 
@@ -104,7 +114,7 @@ const DemoReferralsPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
           <div className="md:col-span-7 space-y-4">
             <span className="inline-block text-[11px] font-mono uppercase tracking-wider text-muted">
-              Your Referral Code
+              {t('referralsPage.yourCode')}
             </span>
             <div className="flex flex-wrap items-center gap-3">
               <div className="px-5 py-3 rounded-[10px] bg-cream border border-line font-mono text-xl font-bold text-forest tracking-wider select-all">
@@ -116,7 +126,7 @@ const DemoReferralsPage: React.FC = () => {
                 onClick={handleCopyCode}
                 icon={<Copy className="w-4 h-4" />}
               >
-                Copy Code
+                {t('referralsPage.copyCode')}
               </Button>
               <Button
                 variant="outline"
@@ -124,11 +134,11 @@ const DemoReferralsPage: React.FC = () => {
                 onClick={handleShare}
                 icon={<Share2 className="w-4 h-4" />}
               >
-                Share Link
+                {t('referralsPage.shareLink')}
               </Button>
             </div>
             <p className="text-xs text-muted">
-              Friends get ₹{pricingConfig.referredRewardAmount} welcome credit applied automatically at checkout when using your code.
+              {t('referralsPage.welcomeCreditNote', { amount: pricingConfig.referredRewardAmount })}
             </p>
           </div>
 
@@ -139,7 +149,7 @@ const DemoReferralsPage: React.FC = () => {
                 {formatCurrency(totalEarned)}
               </p>
               <p className="text-[11px] font-mono uppercase tracking-wider text-muted mt-0.5">
-                Earned to Wallet
+                {t('referralsPage.earnedToWallet')}
               </p>
             </div>
             <div className="p-3 bg-white rounded-[10px] border border-line/60">
@@ -147,7 +157,7 @@ const DemoReferralsPage: React.FC = () => {
                 {completedCount}
               </p>
               <p className="text-[11px] font-mono uppercase tracking-wider text-muted mt-0.5">
-                Friends Joined
+                {t('referralsPage.friendsJoined')}
               </p>
             </div>
           </div>
@@ -159,27 +169,27 @@ const DemoReferralsPage: React.FC = () => {
             <div className="w-7 h-7 rounded-full bg-forest text-white text-xs font-mono font-semibold flex items-center justify-center mb-2">
               1
             </div>
-            <h4 className="text-sm font-semibold text-ink">Share your code</h4>
+            <h4 className="text-sm font-semibold text-ink">{t('referralsPage.step1Title')}</h4>
             <p className="text-xs text-muted leading-relaxed">
-              Send your personal invite code to friends, family, or neighbors via WhatsApp or link.
+              {t('referralsPage.step1Desc')}
             </p>
           </div>
           <div className="space-y-1">
             <div className="w-7 h-7 rounded-full bg-forest text-white text-xs font-mono font-semibold flex items-center justify-center mb-2">
               2
             </div>
-            <h4 className="text-sm font-semibold text-ink">They place an order</h4>
+            <h4 className="text-sm font-semibold text-ink">{t('referralsPage.step2Title')}</h4>
             <p className="text-xs text-muted leading-relaxed">
-              They receive ₹{pricingConfig.referredRewardAmount} off their inaugural farm harvest basket.
+              {t('referralsPage.step2Desc', { amount: pricingConfig.referredRewardAmount })}
             </p>
           </div>
           <div className="space-y-1">
             <div className="w-7 h-7 rounded-full bg-forest text-white text-xs font-mono font-semibold flex items-center justify-center mb-2">
               3
             </div>
-            <h4 className="text-sm font-semibold text-ink">You receive credit</h4>
+            <h4 className="text-sm font-semibold text-ink">{t('referralsPage.step3Title')}</h4>
             <p className="text-xs text-muted leading-relaxed">
-              ₹{pricingConfig.referralRewardAmount} is credited instantly to your Annapurna wallet upon delivery.
+              {t('referralsPage.step3Desc', { amount: pricingConfig.referralRewardAmount })}
             </p>
           </div>
         </div>
@@ -189,10 +199,10 @@ const DemoReferralsPage: React.FC = () => {
       <div className="bg-cream/40 rounded-card border border-line p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h4 className="text-xs font-mono font-semibold uppercase tracking-wider text-forest">
-            Demo Simulator
+            {t('referralsPage.simulatorTitle')}
           </h4>
           <p className="text-xs text-muted mt-0.5">
-            Simulate a friend joining with your code to test wallet credits and admin updates.
+            {t('referralsPage.simulatorDesc')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -200,7 +210,7 @@ const DemoReferralsPage: React.FC = () => {
             type="text"
             value={friendNameInput}
             onChange={(e) => setFriendNameInput(e.target.value)}
-            placeholder="Friend name (optional)"
+            placeholder={t('referralsPage.friendPlaceholder')}
             className="w-44 bg-white border border-line rounded-[10px] px-3 py-2 text-xs text-ink focus:outline-none focus:border-forest"
           />
           <Button
@@ -209,7 +219,7 @@ const DemoReferralsPage: React.FC = () => {
             onClick={handleSimulateFriend}
             icon={<UserPlus className="w-3.5 h-3.5" />}
           >
-            Simulate Join
+            {t('referralsPage.simulateJoin')}
           </Button>
         </div>
       </div>
@@ -218,18 +228,20 @@ const DemoReferralsPage: React.FC = () => {
       <div className="bg-white rounded-card border border-line p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-heading text-lg font-normal text-ink">
-            Referral Activity
+            {t('referralsPage.activityHeading')}
           </h3>
           <span className="text-xs font-mono text-muted">
-            {customerReferrals.length} {customerReferrals.length === 1 ? 'invite' : 'invites'}
+            {customerReferrals.length === 1
+              ? t('referralsPage.inviteSingular', { count: customerReferrals.length })
+              : t('referralsPage.invitePlural', { count: customerReferrals.length })}
           </span>
         </div>
 
         {customerReferrals.length === 0 ? (
           <div className="text-center py-12 text-muted">
-            <p className="text-sm">No referrals yet.</p>
+            <p className="text-sm">{t('referralsPage.emptyTitle')}</p>
             <p className="text-xs text-muted/80 mt-1">
-              Share your code above or use the simulator to test rewards.
+              {t('referralsPage.emptyDesc')}
             </p>
           </div>
         ) : (
@@ -238,10 +250,10 @@ const DemoReferralsPage: React.FC = () => {
               <div key={ref.id} className="py-3.5 flex items-center justify-between text-xs">
                 <div>
                   <p className="font-semibold text-ink text-sm">
-                    {ref.referredCustomerName || 'New Neighbor'}
+                    {ref.referredCustomerName || t('referralsPage.newNeighbor')}
                   </p>
                   <p className="text-xs text-muted mt-0.5">
-                    Invited {formatDate(ref.createdAt)}
+                    {t('referralsPage.invitedOn', { date: formatDate(ref.createdAt) })}
                   </p>
                 </div>
 
