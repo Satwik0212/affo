@@ -4,6 +4,7 @@ import { AnimatePresence } from 'framer-motion';
 import { StorefrontLayout } from './components/storefront/StorefrontLayout';
 import { AdminLayout } from './components/admin/AdminLayout';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { ColdStartBanner } from './components/common/ColdStartBanner';
 import { ScrollToTop } from './components/common/ScrollToTop';
 import { getConfigError } from './lib/api/config';
 import { ToastProvider } from './components/ui/Toast';
@@ -89,6 +90,7 @@ export const App: React.FC = () => {
 
       <AppStoreProvider>
         <ToastProvider>
+          <ColdStartBanner />
           <ErrorBoundary>
             <ScrollToTop />
             <Suspense fallback={<SuspenseLoader />}>

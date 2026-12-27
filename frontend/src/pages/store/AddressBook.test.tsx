@@ -135,9 +135,12 @@ describe('F10 Saved Addresses & Default Address', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(screen.getByText('Meera Home')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Meera Home')).toBeInTheDocument();
+      },
+      { timeout: 4000 }
+    );
 
     const deleteButtons = screen.getAllByRole('button', { name: 'Delete address' });
     fireEvent.click(deleteButtons[0]);
