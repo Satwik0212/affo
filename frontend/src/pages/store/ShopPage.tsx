@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { isDemoMode } from '../../lib/api/config';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
 import type { CatalogueProduct } from '../../lib/api/types';
@@ -28,6 +30,7 @@ import {
 const LAYOUT_PREF_KEY = 'ANNAPURNA_SHOP_LAYOUT';
 
 export const ShopPage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -237,10 +240,10 @@ export const ShopPage: React.FC = () => {
       <div className="space-y-1.5">
         <nav className="flex items-center gap-1.5 text-xs text-muted">
           <Link to="/" className="hover:text-forest transition-colors">
-            Home
+            {t('shop.home')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-muted/60" />
-          <span className="text-ink font-medium">Farm Market</span>
+          <span className="text-ink font-medium">{t('shop.farmMarket')}</span>
           {activeCategoryObj && (
             <>
               <ChevronRight className="w-3.5 h-3.5 text-muted/60" />
@@ -254,15 +257,14 @@ export const ShopPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-forest animate-pulse" />
               <span className="text-[11.5px] font-mono uppercase tracking-wider text-forest font-semibold">
-                Direct Daily Harvest
+                {t('shop.directDailyHarvest')}
               </span>
             </div>
             <h1 className="font-heading text-3xl sm:text-4xl lg:text-[42px] font-medium text-ink mt-1 tracking-tight">
-              {activeCategoryObj ? activeCategoryObj.name : 'Farm fresh produce'}
+              {activeCategoryObj ? activeCategoryObj.name : t('shop.defaultHeading')}
             </h1>
             <p className="text-xs sm:text-sm text-muted mt-1 max-w-xl leading-relaxed">
-              {activeCategoryObj?.description ||
-                'Plucked ripe at dawn across partner farms, ozone bubble rinsed, and dispatched sunrise fresh.'}
+              {activeCategoryObj?.description || t('shop.defaultSubheading')}
             </p>
           </div>
 
@@ -272,7 +274,7 @@ export const ShopPage: React.FC = () => {
               className="text-xs font-mono text-muted bg-white/80 border border-line/80 px-3 py-1.5 rounded-full shadow-2xs"
             >
               <strong className="text-forest font-semibold">{filteredProducts.length}</strong>{' '}
-              {filteredProducts.length === 1 ? 'item' : 'items'} available
+              {filteredProducts.length === 1 ? t('shop.itemAvailable') : t('shop.itemsAvailable')}
             </span>
           </div>
         </div>
@@ -292,7 +294,7 @@ export const ShopPage: React.FC = () => {
               type="text"
               value={queryParam}
               onChange={(e) => updateParam('q', e.target.value)}
-              placeholder="Search fruits, greens, herbs, honey..."
+              placeholder={t('shop.searchPlaceholder')}
               className="w-full bg-[#FAFBF7] border border-line/80 rounded-xl pl-10 pr-9 py-2 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15 transition-all"
             />
             {queryParam && (
@@ -300,8 +302,8 @@ export const ShopPage: React.FC = () => {
                 type="button"
                 onClick={() => updateParam('q', null)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink transition-colors"
-                title="Clear search"
-                aria-label="Clear search"
+                title={t('shop.clearSearch')}
+                aria-label={t('shop.clearSearch')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -319,7 +321,7 @@ export const ShopPage: React.FC = () => {
                   : 'bg-white text-ink border border-line hover:border-forest/50 hover:bg-cream'
               }`}
             >
-              All Produce ({activeProducts.length})
+              {t('shop.allProduce', { count: activeProducts.length })}
             </button>
             {categories.map((cat) => {
               const count = activeProducts.filter((p) => p.categoryId === cat.id).length;
@@ -356,7 +358,7 @@ export const ShopPage: React.FC = () => {
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Filters</span>
+              <span>{t('shop.filters')}</span>
               {hasActiveFilters && (
                 <span className="w-4 h-4 rounded-full bg-forest text-white text-[10px] font-bold flex items-center justify-center">
                   {activeFilterCount}
@@ -375,7 +377,7 @@ export const ShopPage: React.FC = () => {
               }`}
             >
               {inStockOnlyParam && <Check className="w-3 h-3 text-forest" />}
-              <span>In-stock only</span>
+              <span>{t('shop.inStockOnly')}</span>
             </button>
 
             {/* Quick Offers Switch (demo mode only) */}
@@ -390,7 +392,7 @@ export const ShopPage: React.FC = () => {
                 }`}
               >
                 {onOfferOnlyParam && <Check className="w-3 h-3 text-red" />}
-                <span>Harvest Offers</span>
+                <span>{t('shop.harvestOffers')}</span>
               </button>
             )}
           </div>
@@ -403,10 +405,10 @@ export const ShopPage: React.FC = () => {
                 onChange={(e) => updateParam('sort', e.target.value)}
                 className="appearance-none bg-white border border-line text-xs font-medium rounded-xl pl-3 pr-8 py-2 text-ink focus:outline-none focus:border-forest cursor-pointer shadow-2xs hover:border-forest/40"
               >
-                <option value="featured">Sort: Featured Harvest</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="price-desc">Price: High to Low</option>
-                {demoMode && <option value="offers">Biggest Discount</option>}
+                <option value="featured">{t('shop.sortFeatured')}</option>
+                <option value="price-asc">{t('shop.sortPriceAsc')}</option>
+                <option value="price-desc">{t('shop.sortPriceDesc')}</option>
+                {demoMode && <option value="offers">{t('shop.sortOffers')}</option>}
               </select>
               <ArrowUpDown className="w-3.5 h-3.5 text-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -421,8 +423,8 @@ export const ShopPage: React.FC = () => {
                     ? 'bg-mint text-forest font-bold shadow-2xs'
                     : 'text-muted hover:text-ink'
                 }`}
-                title="Comfortable grid view"
-                aria-label="Grid view"
+                title={t('shop.gridViewTitle')}
+                aria-label={t('shop.gridViewAria')}
               >
                 <LayoutGrid className="w-4 h-4 stroke-[1.75]" />
               </button>
@@ -434,8 +436,8 @@ export const ShopPage: React.FC = () => {
                     ? 'bg-mint text-forest font-bold shadow-2xs'
                     : 'text-muted hover:text-ink'
                 }`}
-                title="Dense view"
-                aria-label="Dense view"
+                title={t('shop.denseViewTitle')}
+                aria-label={t('shop.denseViewAria')}
               >
                 <Grid3X3 className="w-4 h-4 stroke-[1.75]" />
               </button>
@@ -447,8 +449,8 @@ export const ShopPage: React.FC = () => {
                     ? 'bg-mint text-forest font-bold shadow-2xs'
                     : 'text-muted hover:text-ink'
                 }`}
-                title="List view"
-                aria-label="List view"
+                title={t('shop.listViewTitle')}
+                aria-label={t('shop.listViewAria')}
               >
                 <List className="w-4 h-4 stroke-[1.75]" />
               </button>
@@ -460,11 +462,11 @@ export const ShopPage: React.FC = () => {
         {hasActiveFilters && (
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line/50">
             <span className="text-[11px] font-mono uppercase tracking-wider text-muted font-semibold">
-              Active filters:
+              {t('shop.activeFilters')}
             </span>
             {queryParam && (
               <span className="inline-flex items-center gap-1 text-xs bg-cream border border-line px-2.5 py-1 rounded-full text-ink">
-                <span>Keyword: "{queryParam}"</span>
+                <span>{t('shop.keywordChip', { query: queryParam })}</span>
                 <button
                   type="button"
                   onClick={() => updateParam('q', null)}
@@ -476,7 +478,7 @@ export const ShopPage: React.FC = () => {
             )}
             {categoryParam !== 'all' && activeCategoryObj && (
               <span className="inline-flex items-center gap-1 text-xs bg-cream border border-line px-2.5 py-1 rounded-full text-ink">
-                <span>Category: {activeCategoryObj.name}</span>
+                <span>{t('shop.categoryChip', { name: activeCategoryObj.name })}</span>
                 <button
                   type="button"
                   onClick={() => updateParam('category', 'all')}
@@ -488,7 +490,7 @@ export const ShopPage: React.FC = () => {
             )}
             {inStockOnlyParam && (
               <span className="inline-flex items-center gap-1 text-xs bg-cream border border-line px-2.5 py-1 rounded-full text-ink">
-                <span>In-stock</span>
+                <span>{t('shop.inStockChip')}</span>
                 <button
                   type="button"
                   onClick={() => updateParam('inStock', null)}
@@ -500,7 +502,7 @@ export const ShopPage: React.FC = () => {
             )}
             {demoMode && onOfferOnlyParam && (
               <span className="inline-flex items-center gap-1 text-xs bg-cream border border-line px-2.5 py-1 rounded-full text-ink">
-                <span>Special Offers</span>
+                <span>{t('shop.specialOffersChip')}</span>
                 <button
                   type="button"
                   onClick={() => updateParam('onOffer', null)}
@@ -512,7 +514,7 @@ export const ShopPage: React.FC = () => {
             )}
             {demoMode && maxPriceParam < 1000 && (
               <span className="inline-flex items-center gap-1 text-xs bg-cream border border-line px-2.5 py-1 rounded-full text-ink">
-                <span>Under ₹{maxPriceParam}</span>
+                <span>{t('shop.underPriceChip', { price: maxPriceParam })}</span>
                 <button
                   type="button"
                   onClick={() => updateParam('maxPrice', null)}
@@ -527,7 +529,7 @@ export const ShopPage: React.FC = () => {
               onClick={clearAllFilters}
               className="text-xs text-forest hover:underline font-semibold ml-1 flex items-center gap-1 cursor-pointer"
             >
-              <RotateCcw className="w-3 h-3" /> Clear all
+              <RotateCcw className="w-3 h-3" /> {t('shop.clearAll')}
             </button>
           </div>
         )}
@@ -544,9 +546,9 @@ export const ShopPage: React.FC = () => {
       ) : filteredProducts.length === 0 ? (
         <div className="py-12 bg-white/70 rounded-2xl border border-line/70">
           <EmptyState
-            title="No produce found matching your filters"
-            description="Try adjusting your keywords, price range, or clearing current filters."
-            actionLabel="Clear all filters"
+            title={t('shop.emptyTitle')}
+            description={t('shop.emptyDesc')}
+            actionLabel={t('shop.emptyAction')}
             onAction={clearAllFilters}
           />
         </div>
@@ -595,15 +597,14 @@ export const ShopPage: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-forest" />
                         <span className="text-[11px] font-mono uppercase tracking-wider text-forest font-semibold">
-                          Sunrise Farm Dispatch
+                          {t('shop.promoEyebrow')}
                         </span>
                       </div>
                       <h3 className="font-heading text-lg sm:text-xl font-medium text-ink">
-                        Orders placed by 9 PM arrive at your doorstep by 7 AM tomorrow.
+                        {t('shop.promoHeading')}
                       </h3>
                       <p className="text-xs text-muted">
-                        Zero warehouse holding. Free sunrise delivery automatically applied on orders over ₹
-                        {pricingConfig.freeDeliveryThreshold}.
+                        {t('shop.promoDesc', { threshold: pricingConfig.freeDeliveryThreshold })}
                       </p>
                     </div>
                     <Button
@@ -612,7 +613,7 @@ export const ShopPage: React.FC = () => {
                       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                       className="shrink-0"
                     >
-                      Browse top of catalog
+                      {t('shop.promoCta')}
                     </Button>
                   </div>
                 )}
@@ -639,7 +640,7 @@ export const ShopPage: React.FC = () => {
             isLoading={loadingMore}
             onClick={() => void loadMore()}
           >
-            Load more produce
+            {t('shop.loadMore')}
           </Button>
         </div>
       )}
@@ -650,13 +651,13 @@ export const ShopPage: React.FC = () => {
       <Drawer
         isOpen={filterDrawerOpen}
         onClose={() => setFilterDrawerOpen(false)}
-        title="Filter Harvest"
+        title={t('shop.drawerTitle')}
       >
         <div className="space-y-6 text-xs text-ink text-left">
           {/* Group 1: Category Filter */}
           <div className="space-y-2.5">
             <h4 className="font-semibold uppercase tracking-wider text-muted text-[11px] font-mono">
-              Harvest Category
+              {t('shop.harvestCategory')}
             </h4>
             <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
               <label className="flex items-center justify-between p-2 rounded-lg hover:bg-cream cursor-pointer">
@@ -668,7 +669,7 @@ export const ShopPage: React.FC = () => {
                     onChange={() => updateParam('category', 'all')}
                     className="accent-forest"
                   />
-                  <span>All Categories</span>
+                  <span>{t('shop.allCategories')}</span>
                 </span>
                 <span className="text-muted font-mono text-[11px]">{activeProducts.length}</span>
               </label>
@@ -699,7 +700,7 @@ export const ShopPage: React.FC = () => {
           {/* Group 2: Availability */}
           <div className="space-y-2.5 pt-4 border-t border-line/60">
             <h4 className="font-semibold uppercase tracking-wider text-muted text-[11px] font-mono">
-              Availability &amp; Offers
+              {t('shop.availabilityOffers')}
             </h4>
             <div className="space-y-2">
               <label className="flex items-center gap-2.5 cursor-pointer py-1">
@@ -709,7 +710,7 @@ export const ShopPage: React.FC = () => {
                   onChange={(e) => updateParam('inStock', e.target.checked ? 'true' : null)}
                   className="w-4 h-4 rounded text-forest accent-forest"
                 />
-                <span className="font-medium">In-stock produce only</span>
+                <span className="font-medium">{t('shop.inStockProduceOnly')}</span>
               </label>
               {demoMode && (
                 <label className="flex items-center gap-2.5 cursor-pointer py-1">
@@ -719,7 +720,7 @@ export const ShopPage: React.FC = () => {
                     onChange={(e) => updateParam('onOffer', e.target.checked ? 'true' : null)}
                     className="w-4 h-4 rounded text-forest accent-forest"
                   />
-                  <span className="font-medium">Harvest specials &amp; discounts only</span>
+                  <span className="font-medium">{t('shop.offersProduceOnly')}</span>
                 </label>
               )}
             </div>
@@ -730,7 +731,7 @@ export const ShopPage: React.FC = () => {
             <div className="space-y-3 pt-4 border-t border-line/60">
               <div className="flex items-center justify-between font-semibold">
                 <span className="uppercase tracking-wider text-muted text-[11px] font-mono">
-                  Maximum Price
+                  {t('shop.maxPrice')}
                 </span>
                 <span className="font-mono text-forest font-bold text-sm">₹{maxPriceParam}</span>
               </div>
@@ -761,7 +762,7 @@ export const ShopPage: React.FC = () => {
                 setFilterDrawerOpen(false);
               }}
             >
-              Reset All
+              {t('shop.resetAll')}
             </Button>
             <Button
               variant="primary"
@@ -769,7 +770,7 @@ export const ShopPage: React.FC = () => {
               fullWidth
               onClick={() => setFilterDrawerOpen(false)}
             >
-              Apply Filters ({filteredProducts.length})
+              {t('shop.applyFilters', { count: filteredProducts.length })}
             </Button>
           </div>
         </div>

@@ -472,5 +472,238 @@
       "demoToastTitle": "Support Assistant",
       "demoToastDesc": "Demo mode: helpline active between 6:00 AM and 8:00 PM."
     }
+  },
+  "foodSafety": {
+    "eyebrow": "Food-Safety Awareness • Serving Health • Naturally • Scientifically • Responsibly",
+    "heading": "Why ozone cleaning & nitrate screening matter",
+    "subheading": "Transparent food-safety practices — from triple-stage ozone bubble washing and batch nitrate screening to published local news clippings.",
+    "tabListAria": "Food safety and news report tabs",
+    "tabs": {
+      "news": "News Reports",
+      "ozone": "Ozone Wash",
+      "nitrate": "Nitrate Guide"
+    },
+    "newsDesc": "Recent local newspaper clippings showing why polluted irrigation water, chemical adulteration, and unscreened produce require careful handling. Click any clipping to read full-size.",
+    "prevClippings": "Previous news clippings",
+    "nextClippings": "Next news clippings",
+    "mobileCounter": "{{current}} of {{total}}",
+    "desktopCounter": "{{start}}–{{end}} of {{total}}",
+    "readClipping": "Read Clipping",
+    "disclaimer": "Note: Published newspaper clippings are shared strictly for public food-safety awareness and remain credited to their respective newspapers.",
+    "prevClipping": "Previous clipping",
+    "nextClipping": "Next clipping",
+    "previous": "Previous",
+    "next": "Next",
+    "close": "Close",
+    "clippings": {
+      "db-star-drain-water": {
+        "dateLabel": "20 Jan 2026",
+        "title": "Drain-Water Vegetable Farming & Contamination Risks",
+        "summary": "Investigative report on vegetables irrigated with polluted drain water in Bhangarh, warning about heavy metals, bacteria such as E. coli and Salmonella, viruses, and pesticide residues entering local markets."
+      },
+      "indore-prime-alert": {
+        "dateLabel": "Public Health Alert",
+        "title": "Polluted Irrigation Water Reaching Urban Markets",
+        "summary": "Report highlighting vegetable fields near urban drains along MR-4 and MR-10 where industrial effluents, heavy metals, and chemical residues pose long-term health concerns if sourcing and cleaning are ignored."
+      },
+      "neemuch-spice-raid": {
+        "dateLabel": "Food Safety Raid",
+        "title": "186 Quintals Seized: Banned Chemicals & Synthetic Colors",
+        "summary": "District food-safety raid seizing 186 quintals of food material and 60 kg of banned chemicals and synthetic color used to artificially brighten methi, ajwain, and coriander seeds."
+      },
+      "ai-organic-coating-machine": {
+        "dateLabel": "20 Sep 2025",
+        "title": "Patented AI Organic Coating & Sorting Machine (Research Feature)",
+        "summary": "Newspaper feature highlighting a patented automated cleaning, sorting, organic coating, and drying machine developed by four professors from Indore and Bhopal colleges to reduce post-harvest spoilage and extend freshness."
+      }
+    },
+    "ozoneStages": {
+      "01": {
+        "title": "Filtered Pre-Rinse",
+        "description": "Chilled, filtered water removes field soil, grit, and loose surface debris before deep washing."
+      },
+      "02": {
+        "title": "Dissolved Ozone Bubble Wash",
+        "description": "Food-grade ozone infused into clean water gently washes fruits and vegetables without harsh chemical residues."
+      },
+      "03": {
+        "title": "Sanitized Air-Dry & Pack",
+        "description": "Produce is air-dried and sorted into clean, sanitized crates ready for dispatch in your selected slot."
+      }
+    },
+    "ozoneBenefitsHeading": "What Ozonated Water Helps Reduce on Produce",
+    "ozoneBenefits": {
+      "pesticide": {
+        "title": "Pesticide Residues",
+        "description": "Helps break down common surface pesticide compounds such as organophosphates and carbamates, reaching crevices a plain water rinse often misses."
+      },
+      "bacteria": {
+        "title": "Bacteria & Pathogens",
+        "description": "Helps reduce up to 99.9% of common surface bacteria and pathogens such as E. coli, Salmonella, and Listeria on fresh fruits and vegetables."
+      },
+      "molds": {
+        "title": "Molds & Fungi",
+        "description": "Targets surface mold spores and fungi that cause early spoilage and can be sources of mycotoxins on fresh produce."
+      },
+      "waxes": {
+        "title": "Waxes & Surface Coatings",
+        "description": "Helps break down and wash away food-grade waxes and surface coatings commonly applied to conventionally grown fruits and vegetables."
+      }
+    },
+    "nitrateLevelCol": "Nitrate Level",
+    "nitrateEffectCol": "Effect on the Body",
+    "nitrateComparison": {
+      "goodLevel": "Normal Natural Levels (Benefits)",
+      "goodEffect": "Natural nitrates found in fresh vegetables convert into Nitric Oxide in the body, helping relax blood vessels, support healthy blood pressure (BP), and promote heart health.",
+      "riskLevel": "Excess Levels (Risks)",
+      "riskEffect": "When farms overuse urea or chemical fertilizers, or produce is stale and poorly stored, nitrate can convert into nitrite."
+    },
+    "nitrateRisksHeading": "Key Risks of Excess Nitrate / Nitrite",
+    "nitrateRisks": {
+      "blueBabyTitle": "Blue Baby Syndrome (Methemoglobinemia)",
+      "blueBabyDesc": "In infants (especially under 6 months), excess nitrate reduces the blood’s ability to carry oxygen, which can cause bluish skin.",
+      "cancerTitle": "Long-Term Cancer Risk",
+      "cancerDesc": "Excess nitrite can combine with certain compounds in the stomach to form nitrosamines, linked to a higher long-term risk of stomach and intestinal cancers."
+    },
+    "haccpBadge": "HACCP Certification — In Progress",
+    "haccpDesc": "Our packing stations follow sanitized, gloved handling and freshness checkpoints while our formal HACCP certification process is underway."
+  },
+  "shop": {
+    "home": "Home",
+    "farmMarket": "Farm Market",
+    "directDailyHarvest": "Direct Daily Harvest",
+    "defaultHeading": "Farm fresh produce",
+    "defaultSubheading": "Plucked ripe at dawn across partner farms, ozone bubble rinsed, and dispatched sunrise fresh.",
+    "itemAvailable": "{{count}} item available",
+    "itemsAvailable": "{{count}} items available",
+    "searchPlaceholder": "Search fruits, greens, herbs, honey...",
+    "clearSearch": "Clear search",
+    "allProduce": "All Produce ({{count}})",
+    "filters": "Filters",
+    "inStockOnly": "In-stock only",
+    "harvestOffers": "Harvest Offers",
+    "sortFeatured": "Sort: Featured Harvest",
+    "sortPriceAsc": "Price: Low to High",
+    "sortPriceDesc": "Price: High to Low",
+    "sortOffers": "Biggest Discount",
+    "gridViewTitle": "Comfortable grid view",
+    "gridViewAria": "Grid view",
+    "denseViewTitle": "Dense view",
+    "denseViewAria": "Dense view",
+    "listViewTitle": "List view",
+    "listViewAria": "List view",
+    "activeFilters": "Active filters:",
+    "keywordChip": "Keyword: \"{{query}}\"",
+    "categoryChip": "Category: {{name}}",
+    "inStockChip": "In-stock",
+    "specialOffersChip": "Special Offers",
+    "underPriceChip": "Under ₹{{price}}",
+    "clearAll": "Clear all",
+    "emptyTitle": "No produce found matching your filters",
+    "emptyDesc": "Try adjusting your keywords, price range, or clearing current filters.",
+    "emptyAction": "Clear all filters",
+    "promoEyebrow": "Sunrise Farm Dispatch",
+    "promoHeading": "Orders placed by 9 PM arrive at your doorstep by 7 AM tomorrow.",
+    "promoDesc": "Zero warehouse holding. Free sunrise delivery automatically applied on orders over ₹{{amount}}.",
+    "promoCta": "Browse top of catalog",
+    "loadMore": "Load more produce",
+    "drawerTitle": "Filter Harvest",
+    "harvestCategory": "Harvest Category",
+    "allCategories": "All Categories",
+    "availabilityOffers": "Availability & Offers",
+    "inStockProduceOnly": "In-stock produce only",
+    "offersProduceOnly": "Harvest specials & discounts only",
+    "maxPrice": "Maximum Price",
+    "resetAll": "Reset All",
+    "applyFilters": "Apply Filters ({{count}})"
+  },
+  "categoryPage": {
+    "notFoundTitle": "Category not found",
+    "notFoundDesc": "The harvest category you requested does not exist or has been updated.",
+    "browseAllProduce": "Browse All Produce",
+    "home": "Home",
+    "farmMarket": "Farm Market",
+    "allCategoriesBack": "All produce categories",
+    "defaultDesc": "Harvested directly from certified partner orchards and growers.",
+    "subcategories": "Subcategories:",
+    "searchPlaceholder": "Search in {{name}}...",
+    "clearSearch": "Clear search",
+    "allProduce": "All Produce",
+    "filters": "Filters",
+    "inStockOnly": "In-stock only",
+    "offersOnly": "Offers only",
+    "itemSingular": "item",
+    "itemPlural": "items",
+    "sortFeatured": "Sort: Featured",
+    "sortPriceAsc": "Price: Low to High",
+    "sortPriceDesc": "Price: High to Low",
+    "sortOffers": "Biggest Discount",
+    "gridView": "Grid view",
+    "denseView": "Dense view",
+    "listView": "List view",
+    "emptyTitle": "No produce currently matches these filters",
+    "emptyDesc": "Check back tomorrow for fresh morning harvest updates or clear active filters.",
+    "clearFilters": "Clear filters",
+    "loadMoreIn": "Load more in {{name}}",
+    "filterTitle": "Filter {{name}}",
+    "availability": "Availability",
+    "inStockProduceOnly": "In-stock produce only",
+    "specialOffersOnly": "Special offers only",
+    "maxPrice": "Maximum Price",
+    "reset": "Reset",
+    "apply": "Apply ({{count}})"
+  },
+  "productDetail": {
+    "home": "Home",
+    "shop": "Shop",
+    "produceFallback": "Produce",
+    "enlargeTitle": "Enlarge photo",
+    "enlargeAria": "Enlarge",
+    "shareTitle": "Share link",
+    "shareAria": "Share",
+    "harvestVideo": "Farm Harvest Video",
+    "soldOutBatch": "Sold out in today's batch",
+    "inStockMorning": "In stock for morning dispatch",
+    "packVariant": "Pack / Variant",
+    "unavailableSuffix": "(Unavailable)",
+    "quantity": "Quantity",
+    "subtotal": "Subtotal:",
+    "addToBasket": "Add to basket",
+    "buyNow": "Buy now",
+    "currentlyUnavailableTitle": "Produce currently unavailable",
+    "currentlyUnavailableDesc": "Harvest orders for this item are closed for today. Fresh inventory refreshes daily.",
+    "sunriseDeliveryTitle": "6:00 AM – 9:00 AM Sunrise Delivery",
+    "scheduledDeliveryTitle": "Scheduled Slot Delivery",
+    "demoDeliveryDesc": "Free delivery on orders over ₹499 across Delhi NCR.",
+    "apiDeliveryDesc": "Delivery availability and charges are checked at checkout.",
+    "coldChainTitle": "Cold-Chain Handled",
+    "coldChainDesc": "Rinsed in cold water and packed in breathable eco-crates.",
+    "qualityPromiseTitle": "Quality Promise",
+    "qualityPromiseDesc": "If produce does not meet expectations, notify us within 24 hours.",
+    "descOriginTab": "Description & Origin",
+    "originNote": "Cultivated using natural composting and well-water irrigation. Hand-sorted at regional partner orchards.",
+    "specsTab": "Product Specifications",
+    "packUnitLabel": "Pack Unit",
+    "categoryLabel": "Category",
+    "storageLabel": "Storage",
+    "storageValue": "Store in refrigerator (4–8°C)",
+    "reviewsTab": "Customer Notes",
+    "noReviewsYet": "Customer reviews are not yet available for this product.",
+    "youMayAlsoLike": "You may also like",
+    "moreIn": "More in {{name}}",
+    "addedToBasket": "Added to basket",
+    "signInRequired": "Sign in required",
+    "signInToAdd": "Please sign in to add items to your basket.",
+    "addFailed": "Could not add item",
+    "proceedFailed": "Could not proceed",
+    "tryAgain": "Please try again.",
+    "linkCopiedTitle": "Link copied",
+    "linkCopiedDesc": "Product link copied to clipboard.",
+    "notFoundTitle": "Produce not found",
+    "notFoundDesc": "We could not locate product ID \"{{id}}\". It may have been unlisted.",
+    "browseCurrentHarvest": "Browse Current Harvest",
+    "offBadge": "{{percent}}% OFF",
+    "pressEsc": "Press Escape to close",
+    "failedToLoad": "Failed to load product"
   }
 }

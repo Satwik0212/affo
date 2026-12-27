@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { useAppStore } from '../../store/AppStoreContext';
 import { catalogueApi } from '../../lib/api/catalogue';
 import { ApiClientError } from '../../lib/api/client';
@@ -29,6 +31,7 @@ import {
 } from 'lucide-react';
 
 export const ProductDetailPage: React.FC = () => {
+  const { t } = useTranslation();
   const { productId } = useParams<{ productId: string }>();
   const navigate = useNavigate();
   const { activeProducts, addToCart } = useAppStore();
@@ -82,7 +85,7 @@ export const ProductDetailPage: React.FC = () => {
           if (err instanceof ApiClientError && err.status === 404) {
             setNotFound(true);
           } else {
-            setError(err instanceof Error ? err.message : 'Failed to load product');
+            setError(err instanceof Error ? err.message : '__FAILED_TO_LOAD__');
           }
         }
       } finally {
@@ -109,7 +112,7 @@ export const ProductDetailPage: React.FC = () => {
     return (
       <div className="max-w-[1280px] mx-auto px-4 py-20">
         <ErrorState
-          message={error}
+          message={error === '__FAILED_TO_LOAD__' ? t('productDetail.failedToLoad') : error}
           onRetry={() => setRetryTick((t) => t + 1)}
         />
       </div>
@@ -120,9 +123,9 @@ export const ProductDetailPage: React.FC = () => {
     return (
       <div className="max-w-[1280px] mx-auto px-4 py-20 text-center">
         <EmptyState
-          title="Produce not found"
-          description={`We could not locate product ID "${productId}". It may have been unlisted.`}
-          actionLabel="Browse Current Harvest"
+          title={t('productDetail.notFoundTitle')}
+          description={t('productDetail.notFoundDesc', { id: productId ?? '' })}
+          actionLabel={t('productDetail.browseCurrentHarvest')}
           onAction={() => navigate('/shop')}
         />
       </div>
@@ -236,21 +239,21 @@ export const ProductDetailPage: React.FC = () => {
     if (isOutOfStock) return;
     if (isDemoMode()) {
       addToCart(product.id, quantity);
-      toast.success('Added to basket', `${quantity}x ${product.name} (${product.unitLabel})`);
+      toast.success(t('productDetail.addedToBasket'), `${quantity}x ${product.name} (${product.unitLabel})`);
       return;
     }
     if (!selectedVariant) return;
     setAddingToCart(true);
     try {
       await ordersApi.upsertCartItem(selectedVariant.id, quantity);
-      toast.success('Added to basket', `${quantity}x ${product.name} (${product.unitLabel})`);
+      toast.success(t('productDetail.addedToBasket'), `${quantity}x ${product.name} (${product.unitLabel})`);
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
-        toast.info('Sign in required', 'Please sign in to add items to your basket.');
+        toast.info(t('productDetail.signInRequired'), t('productDetail.signInToAdd'));
         navigate('/login');
         return;
       }
-      toast.error('Could not add item', err instanceof Error ? err.message : 'Please try again.');
+      toast.error(t('productDetail.addFailed'), err instanceof Error ? err.message : t('productDetail.tryAgain'));
     } finally {
       setAddingToCart(false);
     }
@@ -273,7 +276,7 @@ export const ProductDetailPage: React.FC = () => {
         navigate('/login');
         return;
       }
-      toast.error('Could not proceed', err instanceof Error ? err.message : 'Please try again.');
+      toast.error(t('productDetail.proceedFailed'), err instanceof Error ? err.message : t('productDetail.tryAgain'));
     } finally {
       setAddingToCart(false);
     }
@@ -288,7 +291,7 @@ export const ProductDetailPage: React.FC = () => {
       }).catch(() => {});
     } else {
       navigator.clipboard.writeText(window.location.href);
-      toast.info('Link copied', 'Product link copied to clipboard.');
+      toast.info(t('productDetail.linkCopiedTitle'), t('productDetail.linkCopiedDesc'));
     }
   };
 
@@ -297,11 +300,11 @@ export const ProductDetailPage: React.FC = () => {
       {/* Breadcrumbs */}
       <nav className="flex items-center gap-1.5 text-xs text-muted overflow-x-auto no-scrollbar">
         <Link to="/" className="hover:text-forest transition-colors shrink-0">
-          Home
+          {t('productDetail.home')}
         </Link>
         <ChevronRight className="w-3.5 h-3.5 shrink-0" />
         <Link to="/shop" className="hover:text-forest transition-colors shrink-0">
-          Shop
+          {t('productDetail.shop')}
         </Link>
         {category && (
           <>
@@ -335,7 +338,7 @@ export const ProductDetailPage: React.FC = () => {
 
             {discountPercent && (
               <span className="absolute top-4 left-4 bg-red text-white text-xs font-semibold px-2.5 py-1 rounded-[4px]">
-                {discountPercent}% OFF
+                {t('productDetail.offBadge', { percent: discountPercent })}
               </span>
             )}
 
@@ -343,16 +346,16 @@ export const ProductDetailPage: React.FC = () => {
               <button
                 onClick={() => setIsZoomModalOpen(true)}
                 className="p-2.5 rounded-[8px] bg-white text-ink border border-line shadow-xs hover:bg-cream transition-colors"
-                title="Enlarge photo"
-                aria-label="Enlarge"
+                title={t('productDetail.enlargeTitle')}
+                aria-label={t('productDetail.enlargeAria')}
               >
                 <ZoomIn className="w-4 h-4 stroke-[1.5]" />
               </button>
               <button
                 onClick={handleShare}
                 className="p-2.5 rounded-[8px] bg-white text-ink border border-line shadow-xs hover:bg-cream transition-colors"
-                title="Share link"
-                aria-label="Share"
+                title={t('productDetail.shareTitle')}
+                aria-label={t('productDetail.shareAria')}
               >
                 <Share2 className="w-4 h-4 stroke-[1.5]" />
               </button>
@@ -390,7 +393,7 @@ export const ProductDetailPage: React.FC = () => {
           {youtubeEmbedUrl && (
             <div className="rounded-card overflow-hidden border border-line bg-cream">
               <div className="px-3.5 py-2 border-b border-line text-xs font-medium text-ink">
-                Farm Harvest Video
+                {t('productDetail.harvestVideo')}
               </div>
               <div className="aspect-video w-full bg-black">
                 <iframe
@@ -414,7 +417,7 @@ export const ProductDetailPage: React.FC = () => {
                 to={category ? `/category/${category.slug}` : '/shop'}
                 className="text-[12px] font-semibold text-forest uppercase tracking-eyebrow hover:underline"
               >
-                {category?.name || 'Produce'}
+                {category?.name || t('productDetail.produceFallback')}
               </Link>
               <span className="text-muted">•</span>
               <span className="text-xs text-muted">{product.unitLabel}</span>
@@ -442,11 +445,11 @@ export const ProductDetailPage: React.FC = () => {
           <div>
             {isOutOfStock ? (
               <span className="text-xs font-semibold text-red bg-red/10 px-2.5 py-1 rounded-[6px]">
-                Sold out in today&apos;s batch
+                {t('productDetail.soldOutBatch')}
               </span>
             ) : (
               <span className="text-xs font-semibold text-forest bg-mint px-2.5 py-1 rounded-[6px]">
-                In stock for morning dispatch
+                {t('productDetail.inStockMorning')}
               </span>
             )}
           </div>
@@ -459,7 +462,7 @@ export const ProductDetailPage: React.FC = () => {
           {apiProduct.variants.length > 0 && (
             <div className="space-y-2 pt-1">
               <span className="text-xs font-semibold uppercase tracking-wider text-muted block">
-                Pack / Variant
+                {t('productDetail.packVariant')}
               </span>
               <div className="flex flex-wrap gap-2">
                 {apiProduct.variants.map((v) => {
@@ -476,7 +479,7 @@ export const ProductDetailPage: React.FC = () => {
                       } ${!v.available ? 'opacity-60' : ''}`}
                     >
                       {v.label || v.unit} — {formatCurrency(v.price.amount_minor / 100)}
-                      {!v.available ? ' (Unavailable)' : ''}
+                      {!v.available ? ` ${t('productDetail.unavailableSuffix')}` : ''}
                     </button>
                   );
                 })}
@@ -489,7 +492,7 @@ export const ProductDetailPage: React.FC = () => {
             <div className="space-y-4 pt-2">
               <div className="flex items-center gap-4">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Quantity
+                  {t('productDetail.quantity')}
                 </span>
                 <QuantityStepper
                   quantity={quantity}
@@ -498,7 +501,7 @@ export const ProductDetailPage: React.FC = () => {
                   size="md"
                 />
                 <span className="text-xs text-muted tabular-nums">
-                  Subtotal: <strong className="text-ink font-semibold">{formatCurrency(product.price * quantity)}</strong>
+                  {t('productDetail.subtotal')} <strong className="text-ink font-semibold">{formatCurrency(product.price * quantity)}</strong>
                 </span>
               </div>
 
@@ -512,7 +515,7 @@ export const ProductDetailPage: React.FC = () => {
                   icon={<Plus className="w-4 h-4" />}
                   className="flex-1"
                 >
-                  Add to basket
+                  {t('productDetail.addToBasket')}
                 </Button>
                 <Button
                   variant="secondary"
@@ -522,15 +525,15 @@ export const ProductDetailPage: React.FC = () => {
                   disabled={!selectedVariant?.available}
                   className="flex-1"
                 >
-                  Buy now
+                  {t('productDetail.buyNow')}
                 </Button>
               </div>
             </div>
           ) : (
             <div className="p-4 bg-cream rounded-[10px] border border-line text-xs text-muted">
-              <p className="font-semibold text-ink">Produce currently unavailable</p>
+              <p className="font-semibold text-ink">{t('productDetail.currentlyUnavailableTitle')}</p>
               <p className="mt-1">
-                Harvest orders for this item are closed for today. Fresh inventory refreshes daily.
+                {t('productDetail.currentlyUnavailableDesc')}
               </p>
             </div>
           )}
@@ -541,12 +544,12 @@ export const ProductDetailPage: React.FC = () => {
               <Truck className="w-4 h-4 stroke-[1.5] text-forest shrink-0 mt-0.5" />
               <div>
                 <span className="font-semibold text-ink">
-                  {isDemoMode() ? '6:00 AM – 9:00 AM Sunrise Delivery' : 'Scheduled Slot Delivery'}
+                  {isDemoMode() ? t('productDetail.sunriseDeliveryTitle') : t('productDetail.scheduledDeliveryTitle')}
                 </span>
                 <p className="text-muted text-[11px]">
                   {isDemoMode()
-                    ? 'Free delivery on orders over ₹499 across Delhi NCR.'
-                    : 'Delivery availability and charges are checked at checkout.'}
+                    ? t('productDetail.demoDeliveryDesc')
+                    : t('productDetail.apiDeliveryDesc')}
                 </p>
               </div>
             </div>
@@ -554,16 +557,16 @@ export const ProductDetailPage: React.FC = () => {
             <div className="flex items-start gap-3">
               <ShieldCheck className="w-4 h-4 stroke-[1.5] text-forest shrink-0 mt-0.5" />
               <div>
-                <span className="font-semibold text-ink">Cold-Chain Handled</span>
-                <p className="text-muted text-[11px]">Rinsed in cold water and packed in breathable eco-crates.</p>
+                <span className="font-semibold text-ink">{t('productDetail.coldChainTitle')}</span>
+                <p className="text-muted text-[11px]">{t('productDetail.coldChainDesc')}</p>
               </div>
             </div>
 
             <div className="flex items-start gap-3">
               <RotateCcw className="w-4 h-4 stroke-[1.5] text-forest shrink-0 mt-0.5" />
               <div>
-                <span className="font-semibold text-ink">Quality Promise</span>
-                <p className="text-muted text-[11px]">If produce does not meet expectations, notify us within 24 hours.</p>
+                <span className="font-semibold text-ink">{t('productDetail.qualityPromiseTitle')}</span>
+                <p className="text-muted text-[11px]">{t('productDetail.qualityPromiseDesc')}</p>
               </div>
             </div>
           </div>
@@ -576,14 +579,14 @@ export const ProductDetailPage: React.FC = () => {
                 onClick={() => setActiveTab(activeTab === 'desc' ? ('' as any) : 'desc')}
                 className="w-full p-3.5 flex items-center justify-between text-left text-xs font-semibold text-ink hover:bg-cream transition-colors"
               >
-                <span>Description &amp; Origin</span>
+                <span>{t('productDetail.descOriginTab')}</span>
                 <ChevronDown className={`w-4 h-4 transition-transform ${activeTab === 'desc' ? 'rotate-180' : ''}`} />
               </button>
               {activeTab === 'desc' && (
                 <div className="p-4 pt-0 text-xs text-muted leading-relaxed space-y-2 border-t border-line/60">
                   <p>{product.description}</p>
                   <p className="text-[11px] text-forest">
-                    Cultivated using natural composting and well-water irrigation. Hand-sorted at regional partner orchards.
+                    {t('productDetail.originNote')}
                   </p>
                 </div>
               )}
@@ -595,22 +598,22 @@ export const ProductDetailPage: React.FC = () => {
                 onClick={() => setActiveTab(activeTab === 'details' ? ('' as any) : 'details')}
                 className="w-full p-3.5 flex items-center justify-between text-left text-xs font-semibold text-ink hover:bg-cream transition-colors"
               >
-                <span>Product Specifications</span>
+                <span>{t('productDetail.specsTab')}</span>
                 <ChevronDown className={`w-4 h-4 transition-transform ${activeTab === 'details' ? 'rotate-180' : ''}`} />
               </button>
               {activeTab === 'details' && (
                 <div className="p-4 pt-0 text-xs text-muted space-y-2 border-t border-line/60">
                   <div className="flex justify-between py-1 border-b border-line/40">
-                    <span>Pack Unit</span>
+                    <span>{t('productDetail.packUnitLabel')}</span>
                     <span className="font-semibold text-ink">{product.unitLabel}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-line/40">
-                    <span>Category</span>
+                    <span>{t('productDetail.categoryLabel')}</span>
                     <span className="font-semibold text-ink">{category?.name}</span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span>Storage</span>
-                    <span className="font-semibold text-ink">Store in refrigerator (4–8°C)</span>
+                    <span>{t('productDetail.storageLabel')}</span>
+                    <span className="font-semibold text-ink">{t('productDetail.storageValue')}</span>
                   </div>
                 </div>
               )}
@@ -622,13 +625,13 @@ export const ProductDetailPage: React.FC = () => {
                 onClick={() => setActiveTab(activeTab === 'reviews' ? ('' as any) : 'reviews')}
                 className="w-full p-3.5 flex items-center justify-between text-left text-xs font-semibold text-ink hover:bg-cream transition-colors"
               >
-                <span>Customer Notes</span>
+                <span>{t('productDetail.reviewsTab')}</span>
                 <ChevronDown className={`w-4 h-4 transition-transform ${activeTab === 'reviews' ? 'rotate-180' : ''}`} />
               </button>
               {activeTab === 'reviews' && (
                 <div className="p-4 pt-0 text-xs text-muted space-y-2 border-t border-line/60">
                   <p className="pt-3 text-muted leading-relaxed">
-                    Customer reviews are not yet available for this product.
+                    {t('productDetail.noReviewsYet')}
                   </p>
                 </div>
               )}
@@ -642,14 +645,14 @@ export const ProductDetailPage: React.FC = () => {
         <section className="pt-8 border-t border-line space-y-6">
           <div className="flex items-center justify-between">
             <h3 className="font-heading text-xl sm:text-2xl font-medium text-ink">
-              You may also like
+              {t('productDetail.youMayAlsoLike')}
             </h3>
             {category && (
               <Link
                 to={`/category/${category.slug}`}
                 className="text-xs font-semibold text-forest hover:underline"
               >
-                More in {category.name}
+                {t('productDetail.moreIn', { name: category.name })}
               </Link>
             )}
           </div>
@@ -693,7 +696,7 @@ export const ProductDetailPage: React.FC = () => {
             <span className="font-semibold text-ink">
               {product.name}
             </span>
-            <span>Press Escape to close</span>
+            <span>{t('productDetail.pressEsc')}</span>
           </div>
         </div>
       </Modal>

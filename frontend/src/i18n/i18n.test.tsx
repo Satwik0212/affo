@@ -15,10 +15,12 @@ import { MobileBottomTabBar } from '../components/storefront/MobileBottomTabBar'
 import { HeroSection } from '../components/storefront/HeroSection';
 import { StoreFooter } from '../components/storefront/StoreFooter';
 import { UspShowcaseSection } from '../components/storefront/UspShowcaseSection';
+import { FoodSafetyTabsSection } from '../components/storefront/FoodSafetyTabsSection';
 import { ProductCard } from '../components/storefront/ProductCard';
 import { ErrorState } from '../components/ui/ErrorState';
 import { ToastProvider } from '../components/ui/Toast';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { ShopPage } from '../pages/store/ShopPage';
 
 vi.mock('../lib/api/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/api/config')>();
@@ -33,6 +35,8 @@ vi.mock('../store/AppStoreContext', () => ({
     cartCount: 2,
     cartTotal: 150,
     products: [],
+    activeProducts: [],
+    categories: [],
     customer: { name: 'Asha', mobile: '9999999999', walletBalance: 50 },
     cart: [],
     addToCart: vi.fn(),
@@ -159,5 +163,45 @@ describe('i18n foundation, StoreHeader & MobileBottomTabBar', () => {
     // Open USP modal in Hindi
     fireEvent.click(screen.getByRole('button', { name: /ओज़ोन क्लीन/i }));
     expect(screen.getByText('ओज़ोन क्लीन — तीन-चरणीय धुलाई')).toBeInTheDocument();
+  });
+
+  it('renders FoodSafetyTabsSection (all 3 tabs + lightbox, keeping newspaper names in English) and ShopPage in Hindi', async () => {
+    vi.stubEnv('VITE_ENABLE_HINDI', 'true');
+    await setStorefrontLanguage('hi');
+
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <FoodSafetyTabsSection />
+          <ShopPage />
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    // FoodSafetyTabsSection default tab: News Reports
+    expect(screen.getByText('ओज़ोन धुलाई और नाइट्रेट जांच क्यों ज़रूरी है')).toBeInTheDocument();
+    expect(screen.getAllByText(/Dainik Bhaskar — DB Star, Indore/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Indore Prime — Patrika Alert/i).length).toBeGreaterThan(0);
+
+    // Open lightbox from first clipping
+    const readBtns = screen.getAllByText('कटिंग पढ़ें');
+    fireEvent.click(readBtns[0]);
+    expect(screen.getByRole('button', { name: 'बंद करें' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'बंद करें' }));
+
+    // Switch to Ozone Wash tab
+    fireEvent.click(screen.getByRole('tab', { name: /ओज़ोन धुलाई/i }));
+    expect(screen.getByText('ओज़ोन बबल धुलाई')).toBeInTheDocument();
+    expect(screen.getByText(/99.9% तक कम करने में मदद करता है/)).toBeInTheDocument();
+
+    // Switch to Nitrate Guide tab
+    fireEvent.click(screen.getByRole('tab', { name: /नाइट्रेट गाइड/i }));
+    expect(screen.getByText('नाइट्रेट स्तर')).toBeInTheDocument();
+    expect(screen.getByText('ब्लू बेबी सिंड्रोम (Methemoglobinemia)')).toBeInTheDocument();
+
+    // ShopPage Hindi UI
+    expect(screen.getByText('खेत बाज़ार')).toBeInTheDocument();
+    expect(screen.getByText('खेत का ताज़ा सामान')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /फ़िल्टर/i })).toBeInTheDocument();
   });
 });
