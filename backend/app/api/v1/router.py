@@ -7,6 +7,7 @@ from app.api.v1.endpoints import (
     admin_audit,
     admin_customers,
     admin_delivery,
+    admin_exports,
     admin_inventory,
     admin_media,
     admin_notifications,
@@ -45,4 +46,5 @@ api_v1_router.include_router(admin_notifications.router)
 api_v1_router.include_router(notifications.router)
 api_v1_router.include_router(serviceability.router)
 api_v1_router.include_router(admin_delivery.router)
+api_v1_router.include_router(admin_exports.router)
 api_v1_router.include_router(admin_media.router)

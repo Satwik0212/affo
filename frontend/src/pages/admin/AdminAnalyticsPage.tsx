@@ -35,6 +35,7 @@ import {
   ADMIN_FIELD_CLASS,
   ADMIN_SELECT_CLASS,
 } from '../../components/admin/AdminPageUI';
+import { AdminExportsPanel } from '../../components/admin/AdminExportsPanel';
 import {
   AlertCircle,
   Download,
@@ -484,6 +485,12 @@ export const AdminAnalyticsPage: React.FC = () => {
             )}
           </div>
         </div>
+
+        <AdminExportsPanel
+          startDate={apiStartDate}
+          endDate={apiEndDate}
+          allTime={apiAllTime}
+        />
       </div>
     );
   }
