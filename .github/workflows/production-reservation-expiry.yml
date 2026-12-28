@@ -24,6 +24,7 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
       APP_ENV: production
+      CORS_ORIGINS: '["https://affo-topaz.vercel.app"]'
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
