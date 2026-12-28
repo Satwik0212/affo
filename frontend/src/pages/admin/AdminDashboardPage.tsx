@@ -30,6 +30,7 @@ import {
   Clock,
   Package,
   MapPin,
+  QrCode,
 } from 'lucide-react';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -128,6 +129,12 @@ export const AdminDashboardPage: React.FC = () => {
         description: 'Configure serviceable PIN codes, delivery fees, and time slots.',
         to: '/admin/delivery',
         icon: MapPin,
+      },
+      {
+        title: 'Payment & UPI QR',
+        description: 'Upload and manage the static UPI QR code shown at checkout.',
+        to: '/admin/settings',
+        icon: QrCode,
       },
     ];
 

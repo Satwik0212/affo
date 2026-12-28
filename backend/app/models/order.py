@@ -70,10 +70,27 @@ class Order(Base):
             r"cancellation_reason IS NULL OR cancellation_reason ~ '\S'",
             name="cancellation_reason_non_empty",
         ),
+        CheckConstraint(
+            r"upi_utr IS NULL OR upi_utr ~ '^\d{12}$'",
+            name="upi_utr_12_digits",
+        ),
+        CheckConstraint(
+            "upi_screenshot_url IS NULL OR upi_screenshot_url ~ '^https://'",
+            name="upi_screenshot_url_https",
+        ),
+        CheckConstraint(
+            "proof_submitted_at IS NULL OR upi_utr IS NOT NULL OR upi_screenshot_url IS NOT NULL",
+            name="proof_requires_utr_or_screenshot",
+        ),
         Index("ix_orders_user_id_created_at_id", "user_id", "created_at", "id"),
         Index("ix_orders_status_created_at_id", "status", "created_at", "id"),
         Index("ix_orders_quote_id", "quote_id"),
         Index("ix_orders_slot_id", "slot_id"),
+        Index(
+            "ix_orders_pending_payment_expiry",
+            "reservation_expires_at",
+            postgresql_where=text("status = 'pending_payment' AND proof_submitted_at IS NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -149,6 +166,26 @@ class Order(Base):
     address_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     cancellation_reason: Mapped[str | None] = mapped_column(
         String(500),
+        nullable=True,
+        default=None,
+    )
+    reservation_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        default=None,
+    )
+    upi_utr: Mapped[str | None] = mapped_column(
+        String(12),
+        nullable=True,
+        default=None,
+    )
+    upi_screenshot_url: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True,
+        default=None,
+    )
+    proof_submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
         nullable=True,
         default=None,
     )

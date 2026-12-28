@@ -29,6 +29,7 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  QrCode,
   Share2,
 } from 'lucide-react';
 
@@ -63,6 +64,8 @@ export const AdminOrderDetailPage: React.FC = () => {
   const [codActionError, setCodActionError] = useState<string | null>(null);
   const [isRefuseModalOpen, setIsRefuseModalOpen] = useState(false);
   const [refuseReason, setRefuseReason] = useState('');
+  const [isUpiRejectModalOpen, setIsUpiRejectModalOpen] = useState(false);
+  const [upiRejectReason, setUpiRejectReason] = useState('');
   const [dispatchLoading, setDispatchLoading] = useState(false);
   const [dispatchData, setDispatchData] = useState<AdminDeliveryDispatchMessageResponse | null>(null);
 
@@ -99,20 +102,27 @@ export const AdminOrderDetailPage: React.FC = () => {
     const nextStatus = API_NEXT_STATUS[apiOrder.status];
     const isCodOrder =
       apiOrder.payment_method === 'cod' || apiOrder.payment_status === 'cod_pending';
+    const isUpiQrOrder = apiOrder.payment_method === 'upi_qr';
     const canShowCodActions =
       isCodOrder &&
       apiOrder.payment_status !== 'captured' &&
       apiOrder.payment_status !== 'failed' &&
       apiOrder.status !== 'cancelled' &&
       apiOrder.status !== 'failed';
+    const canShowUpiActions =
+      isUpiQrOrder &&
+      apiOrder.status === 'pending_payment' &&
+      apiOrder.payment_status !== 'captured';
     const canShareDispatch =
       apiOrder.status !== 'cancelled' && apiOrder.status !== 'failed';
     const codBlocksDelivered =
       isCodOrder && nextStatus === 'delivered' && apiOrder.payment_status !== 'captured';
-    const createCodKey = (prefix: string) =>
+    const upiBlocksConfirm =
+      isUpiQrOrder && nextStatus === 'confirmed' && apiOrder.payment_status !== 'captured';
+    const createPaymentKey = (prefix: string) =>
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
-        : `cod-${prefix}-${apiOrder.id}-${Date.now()}`;
+        : `${prefix}-${apiOrder.id}-${Date.now()}`;
 
     return (
       <div className="space-y-6 pb-16 max-w-4xl">
@@ -131,7 +141,14 @@ export const AdminOrderDetailPage: React.FC = () => {
                 tone={getOrderStatusTone(apiOrder.payment_status)}
               />
               {apiOrder.payment_method ? (
-                <AdminStatusPill label={apiOrder.payment_method.toUpperCase()} tone="neutral" />
+                <AdminStatusPill
+                  label={
+                    apiOrder.payment_method === 'upi_qr'
+                      ? formatAdminStatusLabel(apiOrder.payment_method)
+                      : apiOrder.payment_method.toUpperCase()
+                  }
+                  tone="neutral"
+                />
               ) : null}
             </div>
           </div>
@@ -140,7 +157,7 @@ export const AdminOrderDetailPage: React.FC = () => {
               <button
                 type="button"
                 className={PRIMARY_GREEN_BTN_CLASS}
-                disabled={codBlocksDelivered || apiMutating}
+                disabled={codBlocksDelivered || upiBlocksConfirm || apiMutating}
                 onClick={async () => {
                   setApiMutating(true);
                   setCodActionError(null);
@@ -160,6 +177,48 @@ export const AdminOrderDetailPage: React.FC = () => {
                 Advance to {nextStatus}
               </button>
             )}
+            {canShowUpiActions && (
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  isLoading={apiMutating}
+                  onClick={async () => {
+                    setApiMutating(true);
+                    setCodActionError(null);
+                    try {
+                      const updated = await adminApi.confirmUpiPayment(
+                        apiOrder.id,
+                        undefined,
+                        createPaymentKey('upi-confirm')
+                      );
+                      setApiOrder(updated);
+                      toast.success('UPI payment confirmed');
+                    } catch (err) {
+                      const msg = err instanceof Error ? err.message : 'Confirmation failed';
+                      setCodActionError(msg);
+                      toast.error('Confirmation failed', msg);
+                    } finally {
+                      setApiMutating(false);
+                    }
+                  }}
+                >
+                  Confirm UPI Payment
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-red hover:bg-red/5 hover:border-red"
+                  disabled={apiMutating}
+                  onClick={() => {
+                    setCodActionError(null);
+                    setIsUpiRejectModalOpen(true);
+                  }}
+                >
+                  Reject / Cancel Order
+                </Button>
+              </>
+            )}
             {canShowCodActions && (
               <>
                 <Button
@@ -173,7 +232,7 @@ export const AdminOrderDetailPage: React.FC = () => {
                       const updated = await adminApi.captureCodPayment(
                         apiOrder.id,
                         undefined,
-                        createCodKey('capture')
+                        createPaymentKey('cod-capture')
                       );
                       setApiOrder(updated);
                       toast.success('COD payment captured');
@@ -238,6 +297,90 @@ export const AdminOrderDetailPage: React.FC = () => {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>Capture COD payment before marking this order delivered.</span>
           </div>
+        )}
+
+        {upiBlocksConfirm && (
+          <div
+            role="status"
+            className="bg-amber-50 border border-amber-200 rounded-[8px] px-4 py-2.5 text-xs text-amber-900 flex items-center gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>Verify customer proof and use Confirm UPI Payment to confirm this order.</span>
+          </div>
+        )}
+
+        {isUpiQrOrder && (
+          <section
+            aria-label="UPI Payment Proof"
+            className="bg-white rounded-card border border-line p-6 space-y-4 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line">
+              <div className="flex items-center gap-2">
+                <QrCode className="w-4 h-4 text-forest" />
+                <h2 className="font-heading text-base font-medium text-ink">
+                  UPI Payment Proof
+                </h2>
+              </div>
+              <AdminStatusPill
+                label={apiOrder.proof_submitted_at ? 'Proof Submitted' : 'Proof Pending'}
+                tone={apiOrder.proof_submitted_at ? 'green' : 'amber'}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <span className="text-muted block">Proof Submitted At</span>
+                <span className="font-medium text-ink">
+                  {apiOrder.proof_submitted_at
+                    ? formatDateTime(apiOrder.proof_submitted_at)
+                    : 'Proof not submitted yet'}
+                </span>
+              </div>
+              {apiOrder.reservation_expires_at && (
+                <div>
+                  <span className="text-muted block">Reservation Hold Expires At</span>
+                  <span className="font-medium text-ink">
+                    {formatDateTime(apiOrder.reservation_expires_at)}
+                  </span>
+                </div>
+              )}
+              {apiOrder.upi_utr && (
+                <div>
+                  <span className="text-muted block">12-Digit UTR Number</span>
+                  <span className="font-mono font-semibold text-ink">{apiOrder.upi_utr}</span>
+                </div>
+              )}
+            </div>
+
+            {apiOrder.upi_screenshot_url && (
+              <div className="space-y-2 pt-2 border-t border-line">
+                <span className="text-muted block">Payment Screenshot</span>
+                <div className="flex flex-wrap items-start gap-4">
+                  <a
+                    href={apiOrder.upi_screenshot_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-lg border border-line overflow-hidden bg-cream hover:border-forest transition-colors"
+                  >
+                    <img
+                      src={apiOrder.upi_screenshot_url}
+                      alt="Customer UPI payment screenshot"
+                      className="w-40 h-40 object-contain"
+                    />
+                  </a>
+                  <a
+                    href={apiOrder.upi_screenshot_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-forest font-semibold hover:underline"
+                  >
+                    <span>View full-size screenshot</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            )}
+          </section>
         )}
 
         {codActionError && (
@@ -321,7 +464,7 @@ export const AdminOrderDetailPage: React.FC = () => {
                 const updated = await adminApi.refuseCodPayment(
                   apiOrder.id,
                   refuseReason.trim() ? { reason: refuseReason.trim() } : undefined,
-                  createCodKey('refusal')
+                  createPaymentKey('cod-refusal')
                 );
                 setApiOrder(updated);
                 setIsRefuseModalOpen(false);
@@ -365,6 +508,72 @@ export const AdminOrderDetailPage: React.FC = () => {
               </Button>
               <Button type="submit" variant="primary-red" size="sm" isLoading={apiMutating}>
                 Confirm COD Refusal
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        <Modal
+          isOpen={isUpiRejectModalOpen}
+          onClose={() => {
+            if (!apiMutating) setIsUpiRejectModalOpen(false);
+          }}
+          title="Reject UPI Payment & Cancel Order"
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setApiMutating(true);
+              setCodActionError(null);
+              try {
+                const updated = await adminApi.rejectUpiPayment(
+                  apiOrder.id,
+                  upiRejectReason.trim() ? { reason: upiRejectReason.trim() } : undefined,
+                  createPaymentKey('upi-reject')
+                );
+                setApiOrder(updated);
+                setIsUpiRejectModalOpen(false);
+                setUpiRejectReason('');
+                toast.success('UPI payment rejected & order cancelled');
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : 'Rejection failed';
+                setCodActionError(msg);
+                toast.error('Rejection failed', msg);
+              } finally {
+                setApiMutating(false);
+              }
+            }}
+            className="space-y-4 text-xs"
+          >
+            <p className="text-muted">
+              Rejecting UPI payment for order{' '}
+              <span className="font-mono text-ink">{apiOrder.number}</span> will cancel the order and release reserved inventory and delivery slot capacity.
+            </p>
+            <div>
+              <label htmlFor="upi-reject-reason" className="block text-[11px] font-medium text-ink mb-1">
+                Rejection reason (optional)
+              </label>
+              <input
+                id="upi-reject-reason"
+                type="text"
+                value={upiRejectReason}
+                onChange={(e) => setUpiRejectReason(e.target.value)}
+                placeholder="UTR not found / payment not received"
+                className="w-full px-3 py-1.5 rounded-[8px] border border-line text-xs text-ink"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={apiMutating}
+                onClick={() => setIsUpiRejectModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary-red" size="sm" isLoading={apiMutating}>
+                Confirm Rejection &amp; Cancel
               </Button>
             </div>
           </form>

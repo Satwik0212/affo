@@ -17,6 +17,7 @@ from app.schemas.admin import (
     AdminCodCapturePayload,
     AdminCodRefusalPayload,
     AdminOrderStatusPayload,
+    AdminUpiActionPayload,
 )
 from app.schemas.common import PaginatedList
 from app.schemas.order import OrderDetail, OrderSummary
@@ -233,4 +234,128 @@ def refuse_admin_cod_payment(
         default_reason="COD payment refused at delivery",
         idempotency_key=idempotency_key,
         runner_fn=_run_cod_refusal_sync,
+    )
+
+
+def _run_upi_confirm_sync(
+    sync_db: Session,
+    *,
+    order_id: uuid.UUID,
+    actor_user_id: uuid.UUID,
+    reason: str,
+) -> OrderDetail:
+    order = payments_service.confirm_upi_payment(
+        sync_db,
+        order_id=order_id,
+        actor_user_id=actor_user_id,
+        reason=reason,
+    )
+    return _to_order_detail(order)
+
+
+def _run_upi_reject_sync(
+    sync_db: Session,
+    *,
+    order_id: uuid.UUID,
+    actor_user_id: uuid.UUID,
+    reason: str,
+) -> OrderDetail:
+    order = payments_service.reject_upi_payment(
+        sync_db,
+        order_id=order_id,
+        actor_user_id=actor_user_id,
+        reason=reason,
+    )
+    return _to_order_detail(order)
+
+
+def _execute_upi_action(
+    db: Session,
+    *,
+    order_id: str,
+    admin_user: User,
+    action: str,
+    raw_reason: str | None,
+    default_reason: str,
+    idempotency_key: str | None,
+    runner_fn: Callable[..., OrderDetail],
+) -> OrderDetail:
+    try:
+        parsed_id = uuid.UUID(order_id)
+    except ValueError as exc:
+        raise NotFoundError(f"Order {order_id} not found") from exc
+
+    reason = raw_reason.strip() if raw_reason and raw_reason.strip() else default_reason
+
+    def _apply() -> OrderDetail:
+        return runner_fn(
+            db,
+            order_id=parsed_id,
+            actor_user_id=admin_user.id,
+            reason=reason,
+        )
+
+    if idempotency_key is not None and idempotency_key.strip():
+        request_hash = checkout_service.compute_request_hash(
+            {
+                "order_id": str(parsed_id),
+                "action": action,
+                "reason": reason,
+            }
+        )
+        result = checkout_service.execute_idempotent(
+            db,
+            user_id=admin_user.id,
+            scope=f"admin_upi_{action}:{parsed_id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            handler=lambda: (200, _apply().model_dump(mode="json")),
+        )
+        db.commit()
+        return OrderDetail.model_validate(result.body)
+
+    detail = _apply()
+    db.commit()
+    return detail
+
+
+@router.post("/{order_id}/upi-confirm", response_model=OrderDetail)
+def confirm_admin_upi_payment(
+    order_id: str,
+    admin_user: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    payload: AdminUpiActionPayload | None = None,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> OrderDetail:
+    """Confirm and capture a pending UPI QR order payment as an admin."""
+    return _execute_upi_action(
+        db,
+        order_id=order_id,
+        admin_user=admin_user,
+        action="confirm",
+        raw_reason=payload.reason if payload else None,
+        default_reason="UPI payment confirmed by admin",
+        idempotency_key=idempotency_key,
+        runner_fn=_run_upi_confirm_sync,
+    )
+
+
+@router.post("/{order_id}/upi-reject", response_model=OrderDetail)
+def reject_admin_upi_payment(
+    order_id: str,
+    admin_user: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+    payload: AdminUpiActionPayload | None = None,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> OrderDetail:
+    """Reject a pending UPI QR order payment, cancelling and releasing stock/slot."""
+    return _execute_upi_action(
+        db,
+        order_id=order_id,
+        admin_user=admin_user,
+        action="reject",
+        raw_reason=payload.reason if payload else None,
+        default_reason="UPI payment rejected by admin",
+        idempotency_key=idempotency_key,
+        runner_fn=_run_upi_reject_sync,
     )

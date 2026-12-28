@@ -15,6 +15,7 @@ from app.api.v1.endpoints import (
     admin_orders,
     admin_products,
     admin_reports,
+    admin_settings,
     auth,
     cart,
     categories,
@@ -50,3 +51,4 @@ api_v1_router.include_router(serviceability.router)
 api_v1_router.include_router(admin_delivery.router)
 api_v1_router.include_router(admin_exports.router)
 api_v1_router.include_router(admin_media.router)
+api_v1_router.include_router(admin_settings.router)

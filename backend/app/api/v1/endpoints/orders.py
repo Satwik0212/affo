@@ -1,6 +1,10 @@
-"""Customer order submission, history, detail, and cancellation endpoints."""
+"""Customer order submission, history, detail, payment proof, and cancellation endpoints."""
 
+import hashlib
+import hmac
+import time
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
@@ -8,12 +12,26 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
-from app.core.errors import NotFoundError, ValidationDomainError
+from app.core.config import get_settings
+from app.core.errors import (
+    ConflictError,
+    DomainError,
+    InvalidStateTransitionError,
+    NotFoundError,
+    ReservationExpiredError,
+    ValidationDomainError,
+)
 from app.db.session import get_db
-from app.dependencies.security import rate_limit_orders, require_csrf_origin
+from app.dependencies.security import (
+    rate_limit_order_payment_proof,
+    rate_limit_order_proof_imagekit_auth,
+    rate_limit_orders,
+    require_csrf_origin,
+)
 from app.models.order import Order
 from app.models.user import User
 from app.repositories import orders as orders_repo
+from app.schemas.admin import ImageKitUploadAuthResponse
 from app.schemas.common import Money, PaginatedList
 from app.schemas.order import (
     CancelOrderRequest,
@@ -22,12 +40,16 @@ from app.schemas.order import (
     OrderLineItem,
     OrderStatusEventDTO,
     OrderSummary,
+    SubmitUpiProofRequest,
 )
 from app.services import checkout as checkout_service
 from app.services import invoices as invoices_service
 from app.services import orders as orders_service
+from app.services import payments as payments_service
 
 router = APIRouter(prefix="/orders", tags=["orders"])
+
+_PROOF_UPLOAD_AUTH_TTL_SECONDS = 300
 
 
 def _to_order_summary(order: Order) -> OrderSummary:
@@ -36,6 +58,8 @@ def _to_order_summary(order: Order) -> OrderSummary:
         number=order.order_number,
         status=order.status,
         payment_status=order.payment_status,
+        payment_method=getattr(order, "payment_method", None),
+        proof_submitted_at=getattr(order, "proof_submitted_at", None),
         total=Money(amount_minor=order.total_minor, currency=order.currency),
         created_at=order.created_at,
     )
@@ -52,6 +76,15 @@ def _to_order_detail(order: Order) -> OrderDetail:
     raw_events = sorted(
         getattr(order, "status_events", []) or [],
         key=lambda ev: (ev.created_at, ev.id),
+    )
+    raw_attempts = sorted(
+        getattr(order, "payment_attempts", []) or [],
+        key=lambda attempt: (attempt.created_at, attempt.id),
+    )
+    latest_payment_action = (
+        dict(raw_attempts[-1].payment_action)
+        if raw_attempts and isinstance(raw_attempts[-1].payment_action, dict)
+        else None
     )
     return OrderDetail(
         id=str(order.id),
@@ -75,6 +108,11 @@ def _to_order_detail(order: Order) -> OrderDetail:
         ),
         slot_snapshot=getattr(order, "slot_snapshot", None),
         cancellation_reason=getattr(order, "cancellation_reason", None),
+        reservation_expires_at=getattr(order, "reservation_expires_at", None),
+        upi_utr=getattr(order, "upi_utr", None),
+        upi_screenshot_url=getattr(order, "upi_screenshot_url", None),
+        proof_submitted_at=getattr(order, "proof_submitted_at", None),
+        payment_action=latest_payment_action,
         status_events=[
             OrderStatusEventDTO(
                 id=str(ev.id),
@@ -297,3 +335,109 @@ def cancel_order(
     )
     db.commit()
     return detail
+
+
+@router.post(
+    "/{order_id}/payment-proof/imagekit-auth",
+    response_model=ImageKitUploadAuthResponse,
+    dependencies=[Depends(require_csrf_origin), Depends(rate_limit_order_proof_imagekit_auth)],
+)
+def create_payment_proof_imagekit_auth(
+    order_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ImageKitUploadAuthResponse:
+    """Issue a short-lived scoped ImageKit upload signature for customer UPI payment proof."""
+    try:
+        parsed_order_id = uuid.UUID(order_id)
+    except ValueError as exc:
+        raise NotFoundError(f"Order {order_id} not found") from exc
+
+    order = orders_repo.get_user_order_by_id(db, current_user.id, parsed_order_id)
+    if order is None:
+        raise NotFoundError(f"Order {order_id} not found")
+
+    if (
+        order.payment_method != "upi_qr"
+        or order.status != "pending_payment"
+        or order.payment_status not in {"pending", "authorized"}
+    ):
+        raise InvalidStateTransitionError(
+            f"Order {order.order_number} is not eligible for UPI payment proof upload."
+        )
+
+    if order.proof_submitted_at is not None:
+        raise ConflictError(
+            "Payment proof has already been submitted for this order.",
+            code="proof_already_submitted",
+        )
+
+    now = datetime.now(UTC)
+    if order.reservation_expires_at is not None and order.reservation_expires_at <= now:
+        raise ReservationExpiredError("Reservation window for this order has expired.")
+
+    settings = get_settings()
+    public_key = (settings.imagekit_public_key or "").strip()
+    private_key = (settings.imagekit_private_key or "").strip()
+    url_endpoint = (settings.imagekit_url_endpoint or "").strip().rstrip("/")
+
+    if not public_key or not private_key or not url_endpoint:
+        raise DomainError(
+            "ImageKit upload is not configured. Set IMAGEKIT_PUBLIC_KEY, "
+            "IMAGEKIT_PRIVATE_KEY, and IMAGEKIT_URL_ENDPOINT.",
+            code="imagekit_not_configured",
+            status_code=503,
+        )
+
+    if not url_endpoint.startswith("https://"):
+        raise DomainError(
+            "IMAGEKIT_URL_ENDPOINT must be an HTTPS URL.",
+            code="imagekit_not_configured",
+            status_code=503,
+        )
+
+    token = str(uuid.uuid4())
+    expire = int(time.time()) + _PROOF_UPLOAD_AUTH_TTL_SECONDS
+    signature_payload = f"{token}{expire}".encode()
+    signature = hmac.new(
+        private_key.encode("utf-8"),
+        signature_payload,
+        hashlib.sha1,
+    ).hexdigest()
+
+    return ImageKitUploadAuthResponse(
+        token=token,
+        expire=expire,
+        signature=signature,
+        public_key=public_key,
+        url_endpoint=url_endpoint,
+        folder=f"/annapurna/payment-proofs/{order.id}",
+    )
+
+
+@router.post(
+    "/{order_id}/payment-proof",
+    response_model=OrderDetail,
+    dependencies=[Depends(require_csrf_origin), Depends(rate_limit_order_payment_proof)],
+)
+def submit_order_payment_proof(
+    order_id: str,
+    payload: SubmitUpiProofRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> OrderDetail:
+    """Submit customer UPI payment proof (12-digit UTR and/or screenshot URL)."""
+    try:
+        parsed_order_id = uuid.UUID(order_id)
+    except ValueError as exc:
+        raise NotFoundError(f"Order {order_id} not found") from exc
+
+    order = payments_service.submit_upi_payment_proof(
+        db,
+        order_id=parsed_order_id,
+        actor_user_id=current_user.id,
+        upi_utr=payload.upi_utr,
+        upi_screenshot_url=payload.upi_screenshot_url,
+    )
+    db.commit()
+    return _to_order_detail(order)

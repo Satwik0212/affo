@@ -8,15 +8,42 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
+from app.core.config import get_settings
 from app.core.errors import ValidationDomainError
 from app.db.session import get_db
 from app.dependencies.security import rate_limit_checkout_quote, require_csrf_origin
+from app.models.store_setting import StoreSetting
 from app.models.user import User
 from app.schemas.checkout import QuoteLineItem, QuoteRequest, QuoteResponse
 from app.schemas.common import Money
+from app.schemas.settings import PublicPaymentConfigResponse
 from app.services import checkout as checkout_service
 
 router = APIRouter(prefix="/checkout", tags=["checkout"])
+
+
+@router.get("/payment-config", response_model=PublicPaymentConfigResponse)
+def get_public_payment_config(
+    db: Annotated[Session, Depends(get_db)],
+) -> PublicPaymentConfigResponse:
+    """Return public checkout payment configuration (COD + static UPI QR availability)."""
+    settings = get_settings()
+    store_setting = db.get(StoreSetting, 1)
+    qr_url = (
+        store_setting.upi_qr_image_url.strip()
+        if store_setting is not None and store_setting.upi_qr_image_url
+        else None
+    )
+    enabled = bool(qr_url)
+    return PublicPaymentConfigResponse(
+        upi_qr_enabled=enabled,
+        upi_qr_image_url=qr_url if enabled else None,
+        upi_id=store_setting.upi_id if (store_setting is not None and enabled) else None,
+        upi_payee_name=(
+            store_setting.upi_payee_name if (store_setting is not None and enabled) else None
+        ),
+        reservation_hold_minutes=settings.inventory_reservation_ttl_minutes,
+    )
 
 
 def _run_quote_sync(

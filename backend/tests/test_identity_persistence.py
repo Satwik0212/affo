@@ -155,6 +155,7 @@ def test_orm_metadata_scope_includes_approved_tables_only() -> None:
         "contact_requests",
         "serviceable_pincodes",
         "delivery_slots",
+        "store_settings",
     }
     assert set(Base.metadata.tables.keys()) == expected_tables
 

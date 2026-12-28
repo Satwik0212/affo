@@ -71,7 +71,7 @@ export interface CreateOrderRequest {
   address_id: string;
   slot_id?: string;
   coupon_code?: string;
-  payment_method: 'cod';
+  payment_method: 'cod' | 'upi_qr';
   wallet_amount_minor?: number;
   quote_id?: string;
 }
@@ -81,6 +81,8 @@ export interface OrderSummary {
   number: string;
   status: string;
   payment_status: string;
+  payment_method?: string | null;
+  proof_submitted_at?: string | null;
   total: Money;
   created_at: string;
 }
@@ -93,9 +95,27 @@ export interface OrderStatusEventDto {
   created_at: string;
 }
 
+export interface ImageKitUploadAuth {
+  token: string;
+  expire: number;
+  signature: string;
+  public_key: string;
+  url_endpoint: string;
+  folder: string;
+}
+
+export interface SubmitUpiProofPayload {
+  upi_utr?: string;
+  upi_screenshot_url?: string;
+}
+
 export interface OrderDetail extends OrderSummary {
   payment_method?: string | null;
   cancellation_reason?: string | null;
+  reservation_expires_at?: string | null;
+  upi_utr?: string | null;
+  upi_screenshot_url?: string | null;
+  proof_submitted_at?: string | null;
   items: Array<{
     variant_id: string;
     name: string;
@@ -223,6 +243,22 @@ export const ordersApi = {
     return apiClient.post<OrderDetail>(
       `/orders/${encodeURIComponent(orderId)}/cancel`,
       reason ? { reason } : {}
+    );
+  },
+
+  getPaymentProofUploadAuth(orderId: string): Promise<ImageKitUploadAuth> {
+    if (isDemoMode()) return assertApiMode('ordersApi.getPaymentProofUploadAuth');
+    return apiClient.post<ImageKitUploadAuth>(
+      `/orders/${encodeURIComponent(orderId)}/payment-proof/imagekit-auth`,
+      {}
+    );
+  },
+
+  submitUpiPaymentProof(orderId: string, payload: SubmitUpiProofPayload): Promise<OrderDetail> {
+    if (isDemoMode()) return assertApiMode('ordersApi.submitUpiPaymentProof');
+    return apiClient.post<OrderDetail>(
+      `/orders/${encodeURIComponent(orderId)}/payment-proof`,
+      payload
     );
   },
 

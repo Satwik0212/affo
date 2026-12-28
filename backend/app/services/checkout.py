@@ -12,7 +12,7 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import Settings, get_settings
 from app.core.errors import (
@@ -38,6 +38,7 @@ from app.models.payment import PaymentAttempt
 from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.serviceability import ServiceablePincode
+from app.models.store_setting import StoreSetting
 from app.models.user import User
 from app.repositories import delivery as delivery_repo
 from app.repositories import serviceability as serviceability_repo
@@ -604,6 +605,21 @@ def create_order_from_cart(
                 )
             raise ValidationDomainError("Cart is empty.")
 
+        is_cod = normalized_method == "cod"
+        is_upi_qr = normalized_method == "upi_qr"
+        store_setting: StoreSetting | None = None
+        if is_upi_qr:
+            store_setting = session.get(StoreSetting, 1)
+            if (
+                store_setting is None
+                or not store_setting.upi_qr_image_url
+                or not store_setting.upi_qr_image_url.strip()
+            ):
+                raise ConflictError(
+                    "UPI QR payment is not currently configured.",
+                    code="upi_qr_not_configured",
+                )
+
         ordered_variant_ids = sorted({item.variant_id for item in cart_items})
         variants = {
             variant.id: variant
@@ -647,7 +663,6 @@ def create_order_from_cart(
                     f"requested {item.quantity}, available {max(available, 0)}."
                 )
 
-        is_cod = normalized_method == "cod"
         initial_status = "confirmed" if is_cod else "pending_payment"
         initial_payment_status = "cod_pending" if is_cod else "pending"
         subtotal_minor = sum(
@@ -689,6 +704,9 @@ def create_order_from_cart(
             "delivery_note": address.delivery_note,
         }
 
+        reservation_expires_at = current_now + effective_settings.reservation_ttl
+        order_reservation_expires_at = reservation_expires_at if is_upi_qr else None
+
         order = Order(
             order_number=order_number,
             user_id=user_id,
@@ -707,13 +725,13 @@ def create_order_from_cart(
             wallet_applied_minor=0,
             amount_due_minor=amount_due_minor,
             address_snapshot=address_snapshot,
+            reservation_expires_at=order_reservation_expires_at,
             created_at=current_now,
             updated_at=current_now,
         )
         session.add(order)
         session.flush()
 
-        reservation_expires_at = current_now + effective_settings.reservation_ttl
         serialized_items: list[dict[str, Any]] = []
         for item in cart_items:
             variant = variants[item.variant_id]
@@ -789,6 +807,14 @@ def create_order_from_cart(
                 created_at=current_now,
             )
         )
+        payment_action: dict[str, Any] | None = None
+        if is_upi_qr and store_setting is not None:
+            payment_action = {
+                "upi_qr_image_url": store_setting.upi_qr_image_url,
+                "upi_id": store_setting.upi_id,
+                "upi_payee_name": store_setting.upi_payee_name,
+            }
+
         session.add(
             PaymentAttempt(
                 order_id=order.id,
@@ -797,6 +823,7 @@ def create_order_from_cart(
                 amount_minor=order.amount_due_minor,
                 currency=order.currency,
                 status=order.payment_status,
+                payment_action=payment_action,
                 created_at=current_now,
                 updated_at=current_now,
             )
@@ -835,7 +862,16 @@ def create_order_from_cart(
     )
 
     order_id = uuid.UUID(idem_result.body["id"])
-    order = session.get(Order, order_id)
+    order = session.scalar(
+        select(Order)
+        .where(Order.id == order_id)
+        .options(
+            selectinload(Order.items),
+            selectinload(Order.status_events),
+            selectinload(Order.payment_attempts),
+        )
+        .execution_options(populate_existing=True)
+    )
     if order is None:
         raise NotFoundError(f"Order {order_id} was not found.")
 
