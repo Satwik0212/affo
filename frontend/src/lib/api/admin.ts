@@ -279,6 +279,15 @@ export interface AdminProductDetail {
 }
 
 export const adminApi = {
+  createCategory(payload: {
+    name: string;
+    sort_order?: number;
+    is_active?: boolean;
+  }): Promise<CatalogueCategory> {
+    if (isDemoMode()) return assertApiMode('adminApi.createCategory');
+    return apiClient.post<CatalogueCategory>('/admin/categories', payload);
+  },
+
   getProducts(params?: {
     status?: string;
     cursor?: string;

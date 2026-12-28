@@ -62,6 +62,10 @@ export const ProductForm: React.FC<ProductFormProps> = ({
   const [categoriesLoading, setCategoriesLoading] = useState(!demoMode);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [categoriesRetryTick, setCategoriesRetryTick] = useState(0);
+  const [showNewCategory, setShowNewCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [newCategoryError, setNewCategoryError] = useState<string | null>(null);
 
   const [imagePreview, setImagePreview] = useState<string>(
     initialProduct?.image || (demoMode ? '/images/products/apple.jpg' : '')
@@ -103,7 +107,9 @@ export const ProductForm: React.FC<ProductFormProps> = ({
         if (!cancelled) {
           const mapped = res.items.map((c) => ({ id: c.id, name: c.name }));
           setApiCategories(mapped);
-          if (mapped.length > 0 && (!initialProduct?.categoryId || !mapped.some((c) => c.id === initialProduct.categoryId))) {
+          if (mapped.length === 0) {
+            setShowNewCategory(true);
+          } else if (!initialProduct?.categoryId || !mapped.some((c) => c.id === initialProduct.categoryId)) {
             setValue('categoryId', mapped[0].id, { shouldValidate: true });
           }
         }
@@ -124,6 +130,33 @@ export const ProductForm: React.FC<ProductFormProps> = ({
   }, [demoMode, categoriesRetryTick, initialProduct?.categoryId, setValue]);
 
   const formValues = watch();
+
+  const handleCreateCategory = async () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) {
+      setNewCategoryError('Category name is required');
+      return;
+    }
+    setCreatingCategory(true);
+    setNewCategoryError(null);
+    try {
+      const created = await adminApi.createCategory({ name: trimmed });
+      setApiCategories((prev) => {
+        const next = prev.filter((c) => c.id !== created.id);
+        return [...next, { id: created.id, name: created.name }];
+      });
+      setValue('categoryId', created.id, { shouldValidate: true, shouldDirty: true });
+      setNewCategoryName('');
+      setShowNewCategory(false);
+      toast.success('Category Created', `"${created.name}" is now selected.`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to create category';
+      setNewCategoryError(message);
+      toast.error('Category Creation Failed', message);
+    } finally {
+      setCreatingCategory(false);
+    }
+  };
 
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -343,9 +376,23 @@ export const ProductForm: React.FC<ProductFormProps> = ({
             {/* Category & Unit */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-ink mb-1.5">
-                  Category <span className="text-red">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-medium text-ink">
+                    Category <span className="text-red">*</span>
+                  </label>
+                  {!demoMode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowNewCategory((prev) => !prev);
+                        setNewCategoryError(null);
+                      }}
+                      className="text-xs font-medium text-forest hover:underline"
+                    >
+                      {showNewCategory && availableCategories.length > 0 ? 'Cancel' : '+ New Category'}
+                    </button>
+                  )}
+                </div>
                 <select
                   {...register('categoryId')}
                   disabled={!demoMode && categoriesLoading}
@@ -354,12 +401,51 @@ export const ProductForm: React.FC<ProductFormProps> = ({
                   {!demoMode && categoriesLoading && (
                     <option value="">Loading categories...</option>
                   )}
+                  {!demoMode && !categoriesLoading && !categoriesError && availableCategories.length === 0 && (
+                    <option value="">No categories yet — create one below</option>
+                  )}
                   {availableCategories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
                   ))}
                 </select>
+                {!demoMode && showNewCategory && (
+                  <div className="mt-2 p-2.5 rounded-[10px] border border-line bg-cream/30 space-y-2">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={newCategoryName}
+                        onChange={(e) => {
+                          setNewCategoryName(e.target.value);
+                          if (newCategoryError) setNewCategoryError(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleCreateCategory();
+                          }
+                        }}
+                        placeholder="e.g. Fresh Fruits"
+                        aria-label="New category name"
+                        disabled={creatingCategory}
+                        className="flex-1 bg-white text-ink rounded-lg border border-line px-3 h-9 text-xs focus:outline-none focus:border-forest"
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={creatingCategory}
+                        onClick={() => void handleCreateCategory()}
+                      >
+                        {creatingCategory ? 'Adding...' : 'Add Category'}
+                      </Button>
+                    </div>
+                    {newCategoryError && (
+                      <p className="text-xs text-red font-mono">{newCategoryError}</p>
+                    )}
+                  </div>
+                )}
                 {!demoMode && categoriesError && (
                   <div className="mt-1 flex items-center gap-2 text-xs text-red font-mono">
                     <span>{categoriesError}</span>

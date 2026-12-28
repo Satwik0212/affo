@@ -493,4 +493,42 @@ describe('ProductForm API mode validation', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('shows inline category creator when no categories exist and selects the newly created category', async () => {
+    vi.spyOn(catalogueApi, 'getCategories').mockResolvedValue({
+      items: [],
+      next_cursor: null,
+    });
+    const createCatSpy = vi.spyOn(adminApi, 'createCategory').mockResolvedValue({
+      id: 'cat-created-1',
+      slug: 'fresh-fruits',
+      name: 'Fresh Fruits',
+      parent_id: null,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/admin/products/new']}>
+        <Routes>
+          <Route path="/admin/products/new" element={<ProductForm />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/No categories yet — create one below/i)).toBeInTheDocument();
+    });
+
+    const catInput = screen.getByLabelText(/New category name/i);
+    fireEvent.change(catInput, { target: { value: 'Fresh Fruits' } });
+    fireEvent.click(screen.getByRole('button', { name: /Add Category/i }));
+
+    await waitFor(() => {
+      expect(createCatSpy).toHaveBeenCalledWith({ name: 'Fresh Fruits' });
+      expect(screen.getByRole('option', { name: 'Fresh Fruits' })).toBeInTheDocument();
+      expect(mockToastSuccess).toHaveBeenCalledWith(
+        'Category Created',
+        '"Fresh Fruits" is now selected.'
+      );
+    });
+  });
 });

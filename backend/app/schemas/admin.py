@@ -9,6 +9,14 @@ from app.schemas.catalogue import CatalogueCategory, CatalogueImage
 from app.schemas.common import Money
 
 
+class AdminCategoryPayload(BaseModel):
+    """Create category payload sent by admin UI."""
+
+    name: str = Field(min_length=1, max_length=120)
+    sort_order: int = Field(default=0, ge=0)
+    is_active: bool = True
+
+
 class AdminProductPayload(BaseModel):
     """Create product payload sent by admin UI."""
 
