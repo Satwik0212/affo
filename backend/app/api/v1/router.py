@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     addresses,
     admin_audit,
+    admin_categories,
     admin_customers,
     admin_delivery,
     admin_exports,
@@ -36,6 +37,7 @@ api_v1_router.include_router(addresses.router)
 api_v1_router.include_router(cart.router)
 api_v1_router.include_router(checkout.router)
 api_v1_router.include_router(orders.router)
+api_v1_router.include_router(admin_categories.router)
 api_v1_router.include_router(admin_products.router)
 api_v1_router.include_router(admin_inventory.router)
 api_v1_router.include_router(admin_orders.router)
