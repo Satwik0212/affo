@@ -12,7 +12,32 @@ _SECRET_KV_RE = re.compile(
 _BEARER_RE = re.compile(r"(?i)\b(Bearer\s+)[A-Za-z0-9\-._~+/]+=*")
 _DB_URL_RE = re.compile(r"(?i)(postgresql(?:\+\w+)?://[^:\s]+:)([^@\s]+)(@)")
 _EMAIL_RE = re.compile(r"\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b")
-_PHONE_RE = re.compile(r"(?<!\d)(\+?\d[\d\s\-().]{7,}\d)(?!\d)")
+_UUID_RE = re.compile(
+    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
+)
+_ISO_DATETIME_SPAN_RE = re.compile(
+    r"\b\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b"
+)
+_PHONE_RE = re.compile(r"(?<![A-Za-z0-9])(\+?\d[\d\s\-().]{8,}\d)(?![A-Za-z0-9])")
+
+
+def _redact_phone_numbers(text: str) -> str:
+    excluded_spans = [
+        *[m.span() for m in _UUID_RE.finditer(text)],
+        *[m.span() for m in _ISO_DATETIME_SPAN_RE.finditer(text)],
+    ]
+
+    def _replace(match: re.Match[str]) -> str:
+        start, end = match.span(1)
+        if any(not (end <= ex_start or start >= ex_end) for ex_start, ex_end in excluded_spans):
+            return match.group(1)
+        candidate = match.group(1)
+        digit_count = sum(ch.isdigit() for ch in candidate)
+        if digit_count < 10 or digit_count > 15:
+            return candidate
+        return "[REDACTED_PHONE]"
+
+    return _PHONE_RE.sub(_replace, text)
 
 
 def redact_sensitive_text(text: str) -> str:
@@ -21,7 +46,7 @@ def redact_sensitive_text(text: str) -> str:
     redacted = _BEARER_RE.sub(r"\1[REDACTED]", redacted)
     redacted = _SECRET_KV_RE.sub(r"\1\2[REDACTED]", redacted)
     redacted = _EMAIL_RE.sub(r"\1***@\2", redacted)
-    redacted = _PHONE_RE.sub("[REDACTED_PHONE]", redacted)
+    redacted = _redact_phone_numbers(redacted)
     return redacted
 
 
