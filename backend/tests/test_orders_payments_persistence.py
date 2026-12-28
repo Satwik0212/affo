@@ -283,6 +283,9 @@ def test_s5_orm_metadata_scope_exclusions_and_naming_conventions() -> None:
             "ck_orders_amount_due_minor_non_negative",
             "ck_orders_address_snapshot_object",
             "ck_orders_cancellation_reason_non_empty",
+            "ck_orders_upi_utr_12_digits",
+            "ck_orders_upi_screenshot_url_https",
+            "ck_orders_proof_requires_utr_or_screenshot",
         },
         "order_items": {
             "ck_order_items_name_snapshot_non_empty",
@@ -335,6 +338,7 @@ def test_s5_orm_metadata_scope_exclusions_and_naming_conventions() -> None:
             "ix_orders_status_created_at_id",
             "ix_orders_quote_id",
             "ix_orders_slot_id",
+            "ix_orders_pending_payment_expiry",
         },
         "order_items": {"ix_order_items_order_id", "ix_order_items_variant_id"},
         "order_status_events": {

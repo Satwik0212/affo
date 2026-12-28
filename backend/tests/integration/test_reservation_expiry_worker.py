@@ -23,6 +23,7 @@ from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.user import User
 from tests.test_migrations import _make_alembic_config, assert_distinct_test_database_target
+from workers import reservation_expiry
 from workers.reservation_expiry import expire_stale_reservations
 
 
@@ -75,13 +76,17 @@ def _seed_order_with_reservation(
     order_status: str,
     expires_at: datetime,
     qty: int = 2,
+    payment_method: str = "online",
+    reservation_expires_at: datetime | None = None,
+    upi_utr: str | None = None,
+    proof_submitted_at: datetime | None = None,
 ) -> Order:
     order = Order(
         order_number=f"ORD-{uuid.uuid4().hex[:12].upper()}",
         user_id=user.id,
         slot_id=slot.id,
         status=order_status,
-        payment_method="online",
+        payment_method=payment_method,
         payment_status="pending" if order_status == "pending_payment" else "captured",
         currency="INR",
         subtotal_minor=10000,
@@ -91,6 +96,9 @@ def _seed_order_with_reservation(
         wallet_applied_minor=0,
         total_minor=10000,
         amount_due_minor=10000 if order_status == "pending_payment" else 0,
+        reservation_expires_at=reservation_expires_at,
+        upi_utr=upi_utr,
+        proof_submitted_at=proof_submitted_at,
         address_snapshot={"line1": "101 Test Lane", "pincode": "560001"},
         slot_snapshot={"label": slot.label, "slot_date": str(slot.slot_date)},
     )
@@ -264,4 +272,112 @@ def test_worker_preserves_confirmed_and_cancelled_orders_and_is_concurrency_safe
         assert db.get(Order, stale_id).status == "failed"
         assert db.get(Order, confirmed_id).status == "confirmed"
         assert db.get(InventoryBalance, variant_id).reserved == 0
+        assert db.get(DeliverySlot, slot_id).reserved_count == 1
+
+
+def test_worker_run_once_expires_upi_qr_without_proof_and_skips_upi_qr_with_proof(
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    created_at = datetime.now(UTC) - timedelta(minutes=16)
+    expired_hold = created_at + timedelta(minutes=15)
+    check_now = created_at + timedelta(minutes=15, seconds=5)
+
+    with session_factory() as db:
+        user, variant, slot = _seed_catalog_and_slot(db, reserved=5, slot_reserved=2)
+        unproven_upi = _seed_order_with_reservation(
+            db,
+            user=user,
+            variant=variant,
+            slot=slot,
+            order_status="pending_payment",
+            expires_at=expired_hold,
+            reservation_expires_at=expired_hold,
+            payment_method="upi_qr",
+            qty=2,
+        )
+        proven_upi = _seed_order_with_reservation(
+            db,
+            user=user,
+            variant=variant,
+            slot=slot,
+            order_status="pending_payment",
+            expires_at=expired_hold,
+            reservation_expires_at=expired_hold,
+            payment_method="upi_qr",
+            upi_utr="412345678901",
+            proof_submitted_at=created_at + timedelta(minutes=3),
+            qty=3,
+        )
+        db.commit()
+        unproven_id = unproven_upi.id
+        proven_id = proven_upi.id
+        variant_id = variant.id
+        slot_id = slot.id
+
+    monkeypatch.setattr(reservation_expiry, "get_session_factory", lambda: session_factory)
+
+    expired_count = reservation_expiry.run_once(now=check_now)
+    assert expired_count == 1
+
+    # Re-running is idempotent and still skips proven_upi
+    assert reservation_expiry.run_once(now=check_now + timedelta(minutes=5)) == 0
+
+    with session_factory() as db:
+        unproven_row = db.get(Order, unproven_id)
+        proven_row = db.get(Order, proven_id)
+        bal = db.get(InventoryBalance, variant_id)
+        slot_row = db.get(DeliverySlot, slot_id)
+        unproven_res = db.query(InventoryReservation).filter_by(order_id=unproven_id).one()
+        proven_res = db.query(InventoryReservation).filter_by(order_id=proven_id).one()
+
+        assert unproven_row is not None
+        assert unproven_row.status == "failed"
+        assert unproven_row.payment_status == "failed"
+        assert unproven_res.status == "expired"
+
+        assert proven_row is not None
+        assert proven_row.status == "pending_payment"
+        assert proven_row.payment_status == "pending"
+        assert proven_res.status == "active"
+
+        assert bal is not None and bal.reserved == 3
+        assert slot_row is not None and slot_row.reserved_count == 1
+
+
+def test_expire_stale_reservations_skips_upi_qr_with_screenshot_proof(
+    session_factory: sessionmaker[Session],
+) -> None:
+    now = datetime.now(UTC)
+    expired_hold = now - timedelta(minutes=2)
+
+    with session_factory() as db:
+        user, variant, slot = _seed_catalog_and_slot(db, reserved=2, slot_reserved=1)
+        order = _seed_order_with_reservation(
+            db,
+            user=user,
+            variant=variant,
+            slot=slot,
+            order_status="pending_payment",
+            expires_at=expired_hold,
+            reservation_expires_at=expired_hold,
+            payment_method="upi_qr",
+            qty=2,
+        )
+        order.upi_screenshot_url = (
+            f"https://ik.imagekit.io/annapurnatest/annapurna/payment-proofs/{order.id}/proof.webp"
+        )
+        order.proof_submitted_at = now - timedelta(minutes=10)
+        db.commit()
+        order_id, variant_id, slot_id = order.id, variant.id, slot.id
+
+    with session_factory() as db:
+        count = expire_stale_reservations(db, now=now)
+        db.commit()
+        assert count == 0
+
+    with session_factory() as db:
+        refreshed = db.get(Order, order_id)
+        assert refreshed is not None and refreshed.status == "pending_payment"
+        assert db.get(InventoryBalance, variant_id).reserved == 2
         assert db.get(DeliverySlot, slot_id).reserved_count == 1

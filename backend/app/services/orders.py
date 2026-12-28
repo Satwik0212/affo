@@ -6,8 +6,8 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, or_, select
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import (
     AuthorizationError,
@@ -374,6 +374,16 @@ def transition_order_status(
             f"Cannot transition order from {previous_status!r} to {to_status!r}."
         )
     if (
+        to_status == "confirmed"
+        and previous_status == "pending_payment"
+        and order.payment_method == "upi_qr"
+        and order.payment_status != "captured"
+    ):
+        raise InvalidStateTransitionError(
+            "UPI QR orders cannot be marked confirmed while payment_status is "
+            f"{order.payment_status!r}; confirm UPI payment first."
+        )
+    if (
         to_status == "delivered"
         and order.payment_method == "cod"
         and order.payment_status != "captured"
@@ -387,6 +397,25 @@ def transition_order_status(
         if clean_reason is None:
             raise ValidationDomainError("Cancellation reason is required.")
         order.cancellation_reason = clean_reason
+        if (
+            order.payment_method == "upi_qr"
+            and order.payment_status in {"pending", "authorized"}
+        ):
+            order.payment_status = "failed"
+            attempts = list(
+                session.scalars(
+                    select(PaymentAttempt)
+                    .where(
+                        PaymentAttempt.order_id == order.id,
+                        PaymentAttempt.status.in_(("pending", "authorized")),
+                    )
+                    .order_by(PaymentAttempt.id.asc())
+                    .with_for_update()
+                )
+            )
+            for attempt in attempts:
+                attempt.status = "failed"
+                attempt.updated_at = current_now
         reservations = _lock_order_reservations_for_update(session, order.id)
         _restock_captured_on_cancel(
             session,
@@ -431,7 +460,17 @@ def transition_order_status(
         )
     )
     session.flush()
-    return order
+    reloaded = session.scalar(
+        select(Order)
+        .where(Order.id == order.id)
+        .options(
+            selectinload(Order.items),
+            selectinload(Order.status_events),
+            selectinload(Order.payment_attempts),
+        )
+        .execution_options(populate_existing=True)
+    )
+    return reloaded if reloaded is not None else order
 
 
 def cancel_order(
@@ -480,13 +519,22 @@ def expire_stale_reservations(
 
     current_now = _resolve_now(now)
 
+    expiry_condition = or_(
+        Order.reservation_expires_at <= current_now,
+        and_(
+            Order.reservation_expires_at.is_(None),
+            InventoryReservation.expires_at <= current_now,
+        ),
+    )
+
     candidate_stmt = (
         select(InventoryReservation.order_id)
         .join(Order, Order.id == InventoryReservation.order_id)
         .where(
             Order.status == "pending_payment",
+            Order.proof_submitted_at.is_(None),
             InventoryReservation.status == "active",
-            InventoryReservation.expires_at <= current_now,
+            expiry_condition,
         )
         .distinct()
         .order_by(InventoryReservation.order_id.asc())
@@ -505,6 +553,7 @@ def expire_stale_reservations(
             .where(
                 Order.id.in_(candidate_order_ids),
                 Order.status == "pending_payment",
+                Order.proof_submitted_at.is_(None),
             )
             .order_by(Order.id.asc())
             .with_for_update(skip_locked=(order_id is None))
@@ -514,6 +563,7 @@ def expire_stale_reservations(
         return 0
 
     locked_order_ids = [order.id for order in locked_orders]
+    orders_by_id = {order.id: order for order in locked_orders}
 
     attempts_by_order: dict[uuid.UUID, list[PaymentAttempt]] = {}
     if fail_pending_orders:
@@ -546,8 +596,15 @@ def expire_stale_reservations(
             .with_for_update()
         )
     )
+    def _is_reservation_expired(order: Order, res: InventoryReservation) -> bool:
+        if order.reservation_expires_at is not None:
+            return order.reservation_expires_at <= current_now
+        return res.expires_at <= current_now
+
     expired_reservations = [
-        res for res in all_active_reservations if res.expires_at <= current_now
+        res
+        for res in all_active_reservations
+        if _is_reservation_expired(orders_by_id[res.order_id], res)
     ]
     if not expired_reservations:
         return 0
@@ -590,6 +647,7 @@ def expire_stale_reservations(
         for order in locked_orders:
             if (
                 order.status == "pending_payment"
+                and order.proof_submitted_at is None
                 and order.id not in orders_with_remaining_active
             ):
                 order.status = "failed"

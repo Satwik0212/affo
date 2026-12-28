@@ -11,7 +11,12 @@ import { useAppStore } from '../../store/AppStoreContext';
 import { apiClient, ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { ordersApi, type QuoteResponse } from '../../lib/api/orders';
-import { checkoutApi } from '../../lib/api/checkout';
+import {
+  checkoutApi,
+  DEFAULT_PUBLIC_PAYMENT_CONFIG,
+  normalizePublicPaymentConfig,
+  type PublicPaymentConfig,
+} from '../../lib/api/checkout';
 import {
   serviceabilityApi,
   formatServiceabilityError,
@@ -156,6 +161,39 @@ interface CheckoutAddressItem {
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(createIdempotencyKey);
+  const [apiPaymentMethod, setApiPaymentMethod] = useState<'cod' | 'upi_qr'>('cod');
+  const [paymentConfig, setPaymentConfig] = useState<PublicPaymentConfig>(
+    DEFAULT_PUBLIC_PAYMENT_CONFIG
+  );
+
+  useEffect(() => {
+    if (demoMode) return;
+    let cancelled = false;
+    checkoutApi
+      .getPaymentConfig()
+      .then((raw) => {
+        if (cancelled) return;
+        const normalized = normalizePublicPaymentConfig(raw);
+        setPaymentConfig(normalized);
+        if (!normalized.upi_qr_enabled) {
+          setApiPaymentMethod((prev) => {
+            if (prev !== 'cod') {
+              setIdempotencyKey(createIdempotencyKey());
+            }
+            return 'cod';
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPaymentConfig({ ...DEFAULT_PUBLIC_PAYMENT_CONFIG });
+          setApiPaymentMethod('cod');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [demoMode]);
 
   useEffect(() => {
     if (demoMode) return;
@@ -398,6 +436,20 @@ interface CheckoutAddressItem {
       (apiQuote?.issues.length ?? 0) === 0 &&
       !submittingOrder;
 
+    const isUpiQrConfigured = Boolean(
+      paymentConfig.upi_qr_enabled && paymentConfig.upi_qr_image_url
+    );
+    const effectiveApiPaymentMethod: 'cod' | 'upi_qr' = isUpiQrConfigured
+      ? apiPaymentMethod
+      : 'cod';
+
+    const handleSelectApiPaymentMethod = (method: 'cod' | 'upi_qr') => {
+      if (method === apiPaymentMethod) return;
+      setApiPaymentMethod(method);
+      setSubmitError(null);
+      setIdempotencyKey(createIdempotencyKey());
+    };
+
     const handlePlaceApiOrder = async () => {
       if (!canPlaceApiOrder || !apiAddressId || !apiSlotId || !apiQuote?.quote_id) return;
       setSubmittingOrder(true);
@@ -407,7 +459,7 @@ interface CheckoutAddressItem {
           {
             address_id: apiAddressId,
             slot_id: apiSlotId,
-            payment_method: 'cod',
+            payment_method: effectiveApiPaymentMethod,
             quote_id: apiQuote.quote_id,
           },
           idempotencyKey
@@ -431,6 +483,21 @@ interface CheckoutAddressItem {
         }
         const isConflict = err instanceof ApiClientError && err.status === 409;
         if (isConflict) {
+          if (err.code === 'upi_qr_not_configured') {
+            checkoutApi
+              .getPaymentConfig()
+              .then((raw) => {
+                const normalized = normalizePublicPaymentConfig(raw);
+                setPaymentConfig(normalized);
+                if (!normalized.upi_qr_enabled) {
+                  setApiPaymentMethod('cod');
+                }
+              })
+              .catch(() => {
+                setPaymentConfig({ ...DEFAULT_PUBLIC_PAYMENT_CONFIG });
+                setApiPaymentMethod('cod');
+              });
+          }
           setSubmitError(
             translateApiError(err, t('checkout.quoteExpiredConflict'), t)
           );
@@ -734,9 +801,108 @@ interface CheckoutAddressItem {
                 <p className="text-[11px] text-muted">
                   {t('checkout.quoteIdLabel')} <span className="font-mono">{apiQuote.quote_id}</span>
                 </p>
-                <p className="text-[11px] text-muted bg-cream border border-line rounded-lg px-3 py-2">
-                  {t('checkout.codOnlyNote')}
-                </p>
+                {isUpiQrConfigured ? (
+                  <div className="space-y-3 pt-2 border-t border-line">
+                    <p className="text-xs font-semibold text-ink">
+                      {t('checkout.paymentMethodLabel')}
+                    </p>
+                    <div role="radiogroup" aria-label={t('checkout.paymentMethodLabel')} className="space-y-2">
+                      <label
+                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                          effectiveApiPaymentMethod === 'cod'
+                            ? 'border-forest bg-mint/15'
+                            : 'border-line bg-white hover:bg-cream/40'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="apiPaymentMethod"
+                          value="cod"
+                          checked={effectiveApiPaymentMethod === 'cod'}
+                          onChange={() => handleSelectApiPaymentMethod('cod')}
+                          className="mt-0.5 accent-forest"
+                        />
+                        <div className="space-y-0.5">
+                          <span className="font-semibold text-ink block">
+                            {t('checkout.codOptionTitle')}
+                          </span>
+                          <span className="text-[11px] text-muted block">
+                            {t('checkout.codOptionDesc')}
+                          </span>
+                        </div>
+                      </label>
+
+                      <label
+                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                          effectiveApiPaymentMethod === 'upi_qr'
+                            ? 'border-forest bg-mint/15'
+                            : 'border-line bg-white hover:bg-cream/40'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="apiPaymentMethod"
+                          value="upi_qr"
+                          checked={effectiveApiPaymentMethod === 'upi_qr'}
+                          onChange={() => handleSelectApiPaymentMethod('upi_qr')}
+                          className="mt-0.5 accent-forest"
+                        />
+                        <div className="space-y-0.5">
+                          <span className="font-semibold text-ink block">
+                            {t('checkout.upiQrOptionTitle')}
+                          </span>
+                          <span className="text-[11px] text-muted block">
+                            {t('checkout.upiQrOptionDesc')}
+                          </span>
+                        </div>
+                      </label>
+                    </div>
+
+                    {effectiveApiPaymentMethod === 'upi_qr' && paymentConfig.upi_qr_image_url && (
+                      <div className="p-3.5 rounded-xl bg-cream/70 border border-line space-y-3">
+                        <p className="text-xs font-semibold text-ink">
+                          {t('checkout.upiQrPreviewTitle')}
+                        </p>
+                        <div className="flex flex-col sm:flex-row items-center gap-3">
+                          <img
+                            src={paymentConfig.upi_qr_image_url}
+                            alt={t('checkout.upiQrAlt')}
+                            className="w-32 h-32 rounded-lg border border-line bg-white object-contain p-1 shrink-0"
+                          />
+                          <div className="space-y-1 text-[11px] text-ink min-w-0">
+                            <p className="font-semibold">
+                              {t('checkout.upiPayableLabel')}{' '}
+                              <span className="tabular-nums">
+                                {formatCurrency(apiQuote.amount_due.amount_minor / 100)}
+                              </span>
+                            </p>
+                            {paymentConfig.upi_payee_name && (
+                              <p className="text-muted">
+                                {t('checkout.upiPayeeLabel')}{' '}
+                                <span className="text-ink font-medium">{paymentConfig.upi_payee_name}</span>
+                              </p>
+                            )}
+                            {paymentConfig.upi_id && (
+                              <p className="text-muted">
+                                {t('checkout.upiIdLabel')}{' '}
+                                <span className="font-mono text-ink font-medium">{paymentConfig.upi_id}</span>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-muted leading-relaxed">
+                          {t('checkout.upiHoldNote', {
+                            minutes: paymentConfig.reservation_hold_minutes ?? 15,
+                          })}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-muted bg-cream border border-line rounded-lg px-3 py-2">
+                    {t('checkout.codOnlyNote')}
+                  </p>
+                )}
                 {submitError && (
                   <p role="alert" className="text-xs text-red bg-red/10 border border-red/20 rounded-lg px-3 py-2">
                     {submitError}
@@ -750,7 +916,9 @@ interface CheckoutAddressItem {
                   isLoading={submittingOrder}
                   onClick={handlePlaceApiOrder}
                 >
-                  {t('checkout.placeCodOrder')}
+                  {effectiveApiPaymentMethod === 'upi_qr'
+                    ? t('checkout.placeUpiOrder')
+                    : t('checkout.placeCodOrder')}
                 </Button>
               </div>
             ) : null}

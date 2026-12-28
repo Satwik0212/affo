@@ -11,6 +11,7 @@ import {
   BarChart3,
   ShieldCheck,
   MapPin,
+  QrCode,
   X,
   ArrowUpRight,
 } from 'lucide-react';
@@ -60,6 +61,7 @@ const DemoAdminSidebar: React.FC<AdminSidebarProps> = ({ onCloseMobile }) => {
     { to: '/admin/referrals', label: 'Referrals', icon: Gift },
     { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
     { to: '/admin/delivery', label: 'Delivery & PINs', icon: MapPin },
+    { to: '/admin/settings', label: 'Payment & UPI QR', icon: QrCode },
     { to: '/admin/audit', label: 'Audit & Alerts', icon: ShieldCheck },
   ];
 
@@ -75,6 +77,7 @@ const ApiAdminSidebar: React.FC<AdminSidebarProps> = ({ onCloseMobile }) => {
     { to: '/admin/customers', label: 'Customers', icon: Users },
     { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
     { to: '/admin/delivery', label: 'Delivery & PINs', icon: MapPin },
+    { to: '/admin/settings', label: 'Payment & UPI QR', icon: QrCode },
     { to: '/admin/audit', label: 'Audit & Alerts', icon: ShieldCheck },
   ];
 

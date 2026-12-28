@@ -62,6 +62,18 @@ class AdminCodRefusalPayload(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
+class AdminUpiActionPayload(BaseModel):
+    """Optional reason payload for admin UPI payment confirmation or rejection."""
+
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class AdminImageKitAuthRequest(BaseModel):
+    """Optional purpose selector for admin ImageKit signed upload authorization."""
+
+    purpose: Literal["product", "payment_qr"] = "product"
+
+
 class AdminCustomerSummary(BaseModel):
     """Customer summary DTO for admin customer directory."""
 

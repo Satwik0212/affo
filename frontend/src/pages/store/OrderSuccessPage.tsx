@@ -9,6 +9,7 @@ import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 import { ordersApi, type OrderDetail } from '../../lib/api/orders';
 import { OrderDetailSections } from '../../components/orders/OrderDetailSections';
+import { UpiPaymentProofPanel } from '../../components/orders/UpiPaymentProofPanel';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
@@ -196,6 +197,10 @@ export const OrderSuccessPage: React.FC = () => {
             </Button>
           </div>
         </div>
+
+        {apiOrder.payment_method === 'upi_qr' && (
+          <UpiPaymentProofPanel order={apiOrder} onOrderUpdated={setApiOrder} />
+        )}
 
         <OrderDetailSections order={apiOrder} />
       </div>

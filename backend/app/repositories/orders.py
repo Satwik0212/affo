@@ -74,7 +74,11 @@ def get_user_order_by_id(
     stmt = (
         select(Order)
         .where(Order.id == order_id, Order.user_id == user_id)
-        .options(selectinload(Order.items), selectinload(Order.status_events))
+        .options(
+            selectinload(Order.items),
+            selectinload(Order.status_events),
+            selectinload(Order.payment_attempts),
+        )
     )
     return session.scalar(stmt)
 
@@ -104,10 +108,14 @@ def get_admin_order_by_id(
     session: Session,
     order_id: uuid.UUID,
 ) -> Order | None:
-    """Fetch any order with items for admin inspection."""
+    """Fetch any order with items, status events, and payment attempts for admin inspection."""
     stmt = (
         select(Order)
         .where(Order.id == order_id)
-        .options(selectinload(Order.items))
+        .options(
+            selectinload(Order.items),
+            selectinload(Order.status_events),
+            selectinload(Order.payment_attempts),
+        )
     )
     return session.scalar(stmt)

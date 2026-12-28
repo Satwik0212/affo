@@ -31,6 +31,16 @@ RATE_LIMIT_POLICIES: dict[str, RateLimitPolicy] = {
     "register": RateLimitPolicy(scope="register", max_requests=5, window_seconds=60),
     "checkout_quote": RateLimitPolicy(scope="checkout_quote", max_requests=30, window_seconds=60),
     "orders": RateLimitPolicy(scope="orders", max_requests=20, window_seconds=60),
+    "order_proof_imagekit_auth": RateLimitPolicy(
+        scope="order_proof_imagekit_auth",
+        max_requests=10,
+        window_seconds=60,
+    ),
+    "order_payment_proof": RateLimitPolicy(
+        scope="order_payment_proof",
+        max_requests=10,
+        window_seconds=60,
+    ),
     "contact": RateLimitPolicy(scope="contact", max_requests=5, window_seconds=60),
 }
 

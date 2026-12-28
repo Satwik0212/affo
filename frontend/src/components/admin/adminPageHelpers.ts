@@ -26,6 +26,9 @@ export function useIsDesktop(query: string = DESKTOP_MEDIA_QUERY): boolean {
 }
 
 export function formatAdminStatusLabel(status: string): string {
+  if (status.toLowerCase() === 'upi_qr') {
+    return 'UPI QR';
+  }
   return status
     .replace(/_/g, ' ')
     .replace(/\b\w/, (ch) => ch.toUpperCase());

@@ -1,6 +1,6 @@
 import { apiClient, assertApiMode } from './client';
 import { API_BASE_URL, isDemoMode } from './config';
-import type { OrderDetail, OrderSummary } from './orders';
+import type { ImageKitUploadAuth, OrderDetail, OrderSummary } from './orders';
 import type { CatalogueCategory, Money, PaginatedList } from './types';
 
 export interface AdminOrderStatusPayload {
@@ -10,6 +10,24 @@ export interface AdminOrderStatusPayload {
 
 export interface AdminCodActionPayload {
   reason?: string;
+}
+
+export interface AdminUpiActionPayload {
+  reason?: string;
+}
+
+export interface AdminUpiQrConfig {
+  upi_qr_enabled: boolean;
+  upi_qr_image_url?: string | null;
+  upi_id?: string | null;
+  upi_payee_name?: string | null;
+  updated_at?: string | null;
+}
+
+export interface AdminSaveUpiQrPayload {
+  upi_qr_image_url: string;
+  upi_id?: string | null;
+  upi_payee_name?: string | null;
 }
 
 export interface AdminDeliveryDispatchMessageResponse {
@@ -363,6 +381,49 @@ export const adminApi = {
     );
   },
 
+  confirmUpiPayment(
+    orderId: string,
+    payload?: AdminUpiActionPayload,
+    idempotencyKey?: string
+  ): Promise<OrderDetail> {
+    if (isDemoMode()) return assertApiMode('adminApi.confirmUpiPayment');
+    const cleanKey = idempotencyKey?.trim();
+    return apiClient.post<OrderDetail>(
+      `/admin/orders/${encodeURIComponent(orderId)}/upi-confirm`,
+      payload ?? {},
+      cleanKey ? { headers: { 'Idempotency-Key': cleanKey } } : undefined
+    );
+  },
+
+  rejectUpiPayment(
+    orderId: string,
+    payload?: AdminUpiActionPayload,
+    idempotencyKey?: string
+  ): Promise<OrderDetail> {
+    if (isDemoMode()) return assertApiMode('adminApi.rejectUpiPayment');
+    const cleanKey = idempotencyKey?.trim();
+    return apiClient.post<OrderDetail>(
+      `/admin/orders/${encodeURIComponent(orderId)}/upi-reject`,
+      payload ?? {},
+      cleanKey ? { headers: { 'Idempotency-Key': cleanKey } } : undefined
+    );
+  },
+
+  getUpiQrConfig(): Promise<AdminUpiQrConfig> {
+    if (isDemoMode()) return assertApiMode('adminApi.getUpiQrConfig');
+    return apiClient.get<AdminUpiQrConfig>('/admin/settings/upi-qr');
+  },
+
+  saveUpiQrConfig(payload: AdminSaveUpiQrPayload): Promise<AdminUpiQrConfig> {
+    if (isDemoMode()) return assertApiMode('adminApi.saveUpiQrConfig');
+    return apiClient.put<AdminUpiQrConfig>('/admin/settings/upi-qr', payload);
+  },
+
+  deleteUpiQrConfig(): Promise<AdminUpiQrConfig> {
+    if (isDemoMode()) return assertApiMode('adminApi.deleteUpiQrConfig');
+    return apiClient.delete<AdminUpiQrConfig>('/admin/settings/upi-qr');
+  },
+
   generateDispatchMessage(
     orderId: string
   ): Promise<AdminDeliveryDispatchMessageResponse> {
@@ -586,15 +647,11 @@ export const adminApi = {
     );
   },
 
-  getImageKitUploadAuth(): Promise<{
-    token: string;
-    expire: number;
-    signature: string;
-    public_key: string;
-    url_endpoint: string;
-    folder: string;
-  }> {
+  getImageKitUploadAuth(purpose?: 'product' | 'payment_qr'): Promise<ImageKitUploadAuth> {
     if (isDemoMode()) return assertApiMode('adminApi.getImageKitUploadAuth');
-    return apiClient.post('/admin/media/imagekit-auth', {});
+    return apiClient.post<ImageKitUploadAuth>(
+      '/admin/media/imagekit-auth',
+      purpose ? { purpose } : {}
+    );
   },
 };
