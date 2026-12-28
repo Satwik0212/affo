@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { Drawer } from '../ui/Drawer';
 import { Button } from '../ui/Button';
 import { HelpCircle, Phone, Mail, Clock, MessageSquare } from 'lucide-react';
@@ -7,6 +9,7 @@ import { isDemoMode } from '../../lib/api/config';
 import { useToast } from '../ui/Toast';
 
 export const HelpDrawer: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const approvedBusiness = demoMode ? businessInfo : getApprovedBusinessInfo();
   const [isOpen, setIsOpen] = useState(false);
@@ -19,18 +22,18 @@ export const HelpDrawer: React.FC = () => {
     e.preventDefault();
     if (!demoMode) return;
     if (!contactName.trim() || !contactInfo.trim() || !contactMessage.trim()) return;
-    toast.info('Support Assistant', 'Demo mode: helpline active between 6:00 AM and 8:00 PM.');
+    toast.info(t('shared.help.demoToastTitle'), t('shared.help.demoToastDesc'));
     setContactMessage('');
   };
 
   return (
     <>
-      {/* Discreet floating support trigger (Section 9: single clean button) */}
+      {/* Discreet floating support trigger */}
       <button
         onClick={() => setIsOpen(true)}
         className="fixed bottom-20 sm:bottom-6 right-6 z-30 w-11 h-11 rounded-[10px] bg-white border border-line text-forest shadow-soft flex items-center justify-center hover:bg-cream transition-colors"
-        title="Customer Support"
-        aria-label="Open support drawer"
+        title={t('shared.help.triggerTitle')}
+        aria-label={t('shared.help.triggerAria')}
       >
         <HelpCircle className="w-5 h-5 stroke-[1.5]" />
       </button>
@@ -38,14 +41,16 @@ export const HelpDrawer: React.FC = () => {
       <Drawer
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        title="Customer Support"
-        subtitle="Assistance with produce, morning orders &amp; delivery"
+        title={t('shared.help.title')}
+        subtitle={t('shared.help.subtitle')}
       >
         <div className="space-y-6 text-xs text-ink">
           {/* Quick Contact Card */}
           {approvedBusiness ? (
             <div className="bg-cream rounded-[10px] p-4 border border-line space-y-3">
-              <h4 className="font-heading font-medium text-sm text-forest-deep">Customer Care Line</h4>
+              <h4 className="font-heading font-medium text-sm text-forest-deep">
+                {t('shared.help.careLine')}
+              </h4>
               <div className="space-y-2">
                 <a
                   href={`tel:${approvedBusiness.supportPhone}`}
@@ -69,30 +74,32 @@ export const HelpDrawer: React.FC = () => {
             </div>
           ) : (
             <div className="bg-cream rounded-[10px] p-4 border border-line space-y-2">
-              <h4 className="font-heading font-medium text-sm text-forest-deep">Order Support</h4>
+              <h4 className="font-heading font-medium text-sm text-forest-deep">
+                {t('shared.help.orderSupport')}
+              </h4>
               <p className="text-muted text-[11px] leading-relaxed">
-                Track active orders and download receipts from your Order History. Direct helpline and support messaging will be enabled once contact channels are configured.
+                {t('shared.help.orderSupportDesc')}
               </p>
             </div>
           )}
 
           {/* Frequently Asked Questions */}
           <div className="space-y-3">
-            <h4 className="font-heading font-medium text-sm text-ink">Frequently Asked Questions</h4>
+            <h4 className="font-heading font-medium text-sm text-ink">
+              {t('shared.help.faqHeading')}
+            </h4>
             <div className="space-y-2">
               <div className="p-3 bg-white rounded-[10px] border border-line">
-                <p className="font-semibold text-ink">How do I check delivery availability?</p>
+                <p className="font-semibold text-ink">{t('shared.help.faq1Q')}</p>
                 <p className="text-muted mt-1 leading-relaxed">
-                  {demoMode
-                    ? 'Morning delivery slots run from 6:00 AM to 9:00 AM across Delhi NCR.'
-                    : 'Enter your 6-digit PIN code in the header or during checkout to verify serviceability and available delivery slots.'}
+                  {demoMode ? t('shared.help.faq1DemoA') : t('shared.help.faq1ApiA')}
                 </p>
               </div>
 
               <div className="p-3 bg-white rounded-[10px] border border-line">
-                <p className="font-semibold text-ink">Where can I view my order updates?</p>
+                <p className="font-semibold text-ink">{t('shared.help.faq2Q')}</p>
                 <p className="text-muted mt-1 leading-relaxed">
-                  Visit your Orders &amp; Tracking page to check live order status, cancel eligible orders, or download your order receipt.
+                  {t('shared.help.faq2A')}
                 </p>
               </div>
             </div>
@@ -100,10 +107,12 @@ export const HelpDrawer: React.FC = () => {
 
           {demoMode && (
             <form onSubmit={handleSubmitContact} className="space-y-2.5 pt-2 border-t border-line">
-              <h4 className="font-heading font-medium text-sm text-forest-deep">Send a Support Message</h4>
+              <h4 className="font-heading font-medium text-sm text-forest-deep">
+                {t('shared.help.sendHeading')}
+              </h4>
               <input
                 type="text"
-                placeholder="Your name"
+                placeholder={t('shared.help.namePlaceholder')}
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 className="w-full rounded-lg border border-line px-3 py-2 text-xs"
@@ -111,14 +120,14 @@ export const HelpDrawer: React.FC = () => {
               />
               <input
                 type="text"
-                placeholder="Phone or email"
+                placeholder={t('shared.help.contactPlaceholder')}
                 value={contactInfo}
                 onChange={(e) => setContactInfo(e.target.value)}
                 className="w-full rounded-lg border border-line px-3 py-2 text-xs"
                 required
               />
               <textarea
-                placeholder="How can we help?"
+                placeholder={t('shared.help.messagePlaceholder')}
                 value={contactMessage}
                 onChange={(e) => setContactMessage(e.target.value)}
                 rows={3}
@@ -132,7 +141,7 @@ export const HelpDrawer: React.FC = () => {
                 fullWidth
                 icon={<MessageSquare className="w-4 h-4" />}
               >
-                Send Message
+                {t('shared.help.sendButton')}
               </Button>
             </form>
           )}

@@ -1,5 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
+import { translateApiError } from '../../i18n/formatters';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -46,20 +49,33 @@ const createIdempotencyKey = (): string =>
     ? crypto.randomUUID()
     : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-const addressSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters'),
-  mobile: z.string().regex(/^[6-9]\d{9}$/, 'Must be a valid 10-digit mobile number'),
-  line: z.string().min(5, 'Flat / House / Building details required'),
-  locality: z.string().min(3, 'Locality / Area required'),
-  city: z.string().min(2, 'City required'),
-  pinCode: z.string().regex(/^\d{6}$/, 'Must be a valid 6-digit PIN code'),
-  deliveryNote: z.string().optional(),
-});
-
-type AddressFormData = z.infer<typeof addressSchema>;
+type AddressFormData = {
+  name: string;
+  mobile: string;
+  line: string;
+  locality: string;
+  city: string;
+  pinCode: string;
+  deliveryNote?: string;
+};
 
 export const CheckoutPage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
+
+  const addressSchema = useMemo(
+    () =>
+      z.object({
+        name: z.string().min(2, t('checkout.validation.nameMin')),
+        mobile: z.string().regex(/^[6-9]\d{9}$/, t('checkout.validation.mobileInvalid')),
+        line: z.string().min(5, t('checkout.validation.lineRequired')),
+        locality: z.string().min(3, t('checkout.validation.localityRequired')),
+        city: z.string().min(2, t('checkout.validation.cityRequired')),
+        pinCode: z.string().regex(/^\d{6}$/, t('checkout.validation.pinInvalid')),
+        deliveryNote: z.string().optional(),
+      }),
+    [t]
+  );
   const navigate = useNavigate();
   const {
     detailedCart,
@@ -160,7 +176,7 @@ interface CheckoutAddressItem {
             navigate('/login', { replace: true });
             return;
           }
-          setApiError(err instanceof Error ? err.message : 'Failed to load addresses');
+          setApiError(translateApiError(err, '__FAILED_LOAD_ADDR__', i18n.t.bind(i18n)));
         }
       } finally {
         if (!cancelled) {
@@ -181,18 +197,22 @@ interface CheckoutAddressItem {
     return hasSlotField || msg.includes('slot');
   };
 
-  const formatCheckoutError = (err: unknown, fallback: string): string => {
-    if (err instanceof ApiClientError) {
-      if (err.status === 401) {
-        return 'Authentication required. Please sign in to continue.';
+  const formatCheckoutError = React.useCallback(
+    (err: unknown, fallback: string): string => {
+      const tFn = i18n.t.bind(i18n);
+      if (err instanceof ApiClientError) {
+        if (err.status === 401) {
+          return translateApiError(err, tFn('checkout.authRequired'), tFn);
+        }
+        if (err.status === 503) {
+          return translateApiError(err, tFn('checkout.serviceUnavailable'), tFn);
+        }
+        return translateApiError(err, fallback, tFn);
       }
-      if (err.status === 503) {
-        return err.message || 'Service is temporarily unavailable. Please try again shortly.';
-      }
-      return err.message || fallback;
-    }
-    return err instanceof Error && err.message ? err.message : fallback;
-  };
+      return err instanceof Error && err.message ? err.message : fallback;
+    },
+    []
+  );
 
   useEffect(() => {
     if (demoMode || !apiAddressId || apiSlotsLoading) return;
@@ -223,7 +243,7 @@ interface CheckoutAddressItem {
             setSlotsTick((t) => t + 1);
           }
           setApiQuote(null);
-          setApiQuoteError(formatCheckoutError(err, 'Failed to compute checkout quote'));
+          setApiQuoteError(formatCheckoutError(err, i18n.t('checkout.failedComputeQuote')));
         }
       } finally {
         if (!cancelled) {
@@ -235,7 +255,7 @@ interface CheckoutAddressItem {
     return () => {
       cancelled = true;
     };
-  }, [demoMode, apiAddressId, apiSlotId, apiSlotsLoading, navigate, quoteTick]);
+  }, [demoMode, apiAddressId, apiSlotId, apiSlotsLoading, navigate, quoteTick, formatCheckoutError]);
 
   useEffect(() => {
     if (demoMode || !apiAddressId) {
@@ -248,7 +268,7 @@ interface CheckoutAddressItem {
     if (!selectedAddr?.pincode) {
       setApiServiceability(null);
       setApiServiceabilityLoading(false);
-      setApiServiceabilityError('Selected address does not have a valid PIN code.');
+      setApiServiceabilityError(i18n.t('checkout.invalidAddressPin'));
       return;
     }
     let cancelled = false;
@@ -264,7 +284,7 @@ interface CheckoutAddressItem {
         if (!cancelled) {
           setApiServiceability(null);
           setApiServiceabilityError(
-            formatServiceabilityError(err, 'Unable to verify PIN serviceability right now.')
+            formatServiceabilityError(err, i18n.t('checkout.unableToVerifyPin'))
           );
         }
       })
@@ -305,7 +325,7 @@ interface CheckoutAddressItem {
           setApiSlots([]);
           setApiSlotId('');
           setApiSlotsError(
-            formatCheckoutError(err, 'Unable to load available delivery slots right now.')
+            formatCheckoutError(err, i18n.t('checkout.unableToLoadSlots'))
           );
         }
       })
@@ -315,7 +335,7 @@ interface CheckoutAddressItem {
     return () => {
       cancelled = true;
     };
-  }, [demoMode, navigate, slotsTick]);
+  }, [demoMode, navigate, slotsTick, formatCheckoutError]);
 
   if (!demoMode) {
     if (apiAddrLoading) {
@@ -329,7 +349,7 @@ interface CheckoutAddressItem {
       return (
         <div className="max-w-4xl mx-auto px-4 py-12">
           <ErrorState
-            message={apiError}
+            message={apiError === '__FAILED_LOAD_ADDR__' ? t('checkout.failedToLoadAddresses') : apiError}
             onRetry={() => {
               setApiRetryTick((t) => t + 1);
               setQuoteTick((t) => t + 1);
@@ -342,9 +362,9 @@ interface CheckoutAddressItem {
       return (
         <div className="max-w-md mx-auto px-4 py-16 text-center">
           <EmptyState
-            title="Add a delivery address"
-            description="Please add a saved delivery address in your profile before requesting a checkout quote."
-            actionLabel="Manage Addresses"
+            title={t('checkout.addAddressTitle')}
+            description={t('checkout.addAddressDesc')}
+            actionLabel={t('checkout.manageAddresses')}
             onAction={() => navigate('/profile')}
           />
         </div>
@@ -405,24 +425,20 @@ interface CheckoutAddressItem {
           setQuoteTick((t) => t + 1);
           setIdempotencyKey(createIdempotencyKey());
           setSubmitError(
-            formatCheckoutError(
-              err,
-              'Selected delivery slot is no longer available. Please choose another slot.'
-            )
+            formatCheckoutError(err, t('checkout.slotRejected'))
           );
           return;
         }
         const isConflict = err instanceof ApiClientError && err.status === 409;
         if (isConflict) {
           setSubmitError(
-            err.message ||
-              'Your quote expired or cart items changed. Refreshing quote — please review and place your order again.'
+            translateApiError(err, t('checkout.quoteExpiredConflict'), t)
           );
           setQuoteTick((t) => t + 1);
           setIdempotencyKey(createIdempotencyKey());
           return;
         }
-        setSubmitError(formatCheckoutError(err, 'Unable to place order.'));
+        setSubmitError(formatCheckoutError(err, t('checkout.unableToPlaceOrder')));
         // Preserve idempotency key on network/timeout/5xx errors so safe retries do not duplicate orders.
         const isClientError = err instanceof ApiClientError && err.status >= 400 && err.status < 500;
         if (isClientError) {
@@ -436,15 +452,15 @@ interface CheckoutAddressItem {
     return (
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8 pb-20">
         <div>
-          <h1 className="font-heading text-3xl font-medium text-ink">Checkout</h1>
+          <h1 className="font-heading text-3xl font-medium text-ink">{t('checkout.heading')}</h1>
           <p className="text-xs text-muted mt-1">
-            Select a delivery address to view your server-calculated quote.
+            {t('checkout.apiSubtitle')}
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-7 bg-white rounded-card border border-line p-6 space-y-4">
-            <h2 className="font-heading text-lg font-medium text-ink">Delivery Address</h2>
+            <h2 className="font-heading text-lg font-medium text-ink">{t('checkout.deliveryAddress')}</h2>
             <div className="space-y-3">
               {apiAddresses.map((addr) => (
                 <label
@@ -470,7 +486,7 @@ interface CheckoutAddressItem {
                     <span>{addr.recipient_name}</span>
                     {addr.is_default && (
                       <span className="text-[10px] bg-forest text-white px-2 py-0.5 rounded-full font-mono uppercase">
-                        Default
+                        {t('checkout.defaultBadge')}
                       </span>
                     )}
                   </div>
@@ -486,7 +502,7 @@ interface CheckoutAddressItem {
             <div className="pt-4 border-t border-line space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-heading text-base font-medium text-ink">
-                  Available Delivery Slots
+                  {t('checkout.availableSlots')}
                 </h3>
                 <span className="text-[11px] font-mono text-muted">{apiSlotsTimezone}</span>
               </div>
@@ -503,12 +519,12 @@ interface CheckoutAddressItem {
                     onClick={() => setSlotsTick((t) => t + 1)}
                     className="font-semibold underline shrink-0"
                   >
-                    Retry
+                    {t('checkout.retry')}
                   </button>
                 </div>
               ) : apiSlots.length === 0 ? (
                 <p className="text-xs text-muted">
-                  No open delivery slots configured right now.
+                  {t('checkout.noOpenSlots')}
                 </p>
               ) : (
                 <>
@@ -536,14 +552,14 @@ interface CheckoutAddressItem {
                           {slot.slot_date} • {slot.start_time}–{slot.end_time}
                         </p>
                         <p className="text-[11px] text-forest mt-0.5">
-                          {slot.remaining_capacity} left
+                          {t('checkout.slotsLeft', { count: slot.remaining_capacity })}
                         </p>
                       </label>
                     ))}
                   </div>
                   {!apiSlotId && (
                     <p role="alert" className="text-xs text-red">
-                      Please select a delivery slot to continue.
+                      {t('checkout.selectSlotPrompt')}
                     </p>
                   )}
                 </>
@@ -553,13 +569,13 @@ interface CheckoutAddressItem {
 
           <div className="lg:col-span-5 bg-white rounded-card border border-line p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-heading text-lg font-medium text-ink">Server Quote Summary</h2>
+              <h2 className="font-heading text-lg font-medium text-ink">{t('checkout.serverQuoteSummary')}</h2>
               <button
                 type="button"
                 onClick={() => setQuoteTick((t) => t + 1)}
                 className="text-xs font-semibold text-forest hover:underline"
               >
-                Refresh Quote
+                {t('checkout.refreshQuote')}
               </button>
             </div>
 
@@ -573,7 +589,7 @@ interface CheckoutAddressItem {
                   onClick={() => setQuoteTick((t) => t + 1)}
                   className="font-semibold underline"
                 >
-                  Retry Quote
+                  {t('checkout.retryQuote')}
                 </button>
               </div>
             ) : apiQuote ? (
@@ -583,7 +599,7 @@ interface CheckoutAddressItem {
                     role="status"
                     className="p-3 rounded-lg border border-line bg-mist/40 text-xs text-muted"
                   >
-                    Checking delivery serviceability for PIN {selectedApiAddr?.pincode ?? ''}...
+                    {t('checkout.checkingServiceability', { pincode: selectedApiAddr?.pincode ?? '' })}
                   </div>
                 ) : apiServiceabilityError ? (
                   <div
@@ -596,7 +612,7 @@ interface CheckoutAddressItem {
                       onClick={() => setServiceabilityTick((t) => t + 1)}
                       className="font-semibold underline shrink-0"
                     >
-                      Retry
+                      {t('checkout.retry')}
                     </button>
                   </div>
                 ) : apiServiceability ? (
@@ -611,7 +627,7 @@ interface CheckoutAddressItem {
                     {apiServiceability.serviceable ? (
                       <>
                         <p className="font-semibold">
-                          Serviceable PIN {apiServiceability.pincode}
+                          {t('checkout.serviceablePin', { pincode: apiServiceability.pincode })}
                           {[apiServiceability.city, apiServiceability.state]
                             .filter(Boolean)
                             .length > 0
@@ -622,8 +638,9 @@ interface CheckoutAddressItem {
                         </p>
                         {apiServiceability.min_order_minor != null && (
                           <p className="text-[11px] text-ink/80">
-                            Min order:{' '}
-                            {formatCurrency(apiServiceability.min_order_minor / 100)}
+                            {t('checkout.minOrder', {
+                              amount: formatCurrency(apiServiceability.min_order_minor / 100),
+                            })}
                           </p>
                         )}
                         {apiServiceability.notes && (
@@ -632,7 +649,7 @@ interface CheckoutAddressItem {
                       </>
                     ) : (
                       <p className="font-semibold">
-                        Delivery is not currently available for PIN {apiServiceability.pincode}.
+                        {t('checkout.unserviceablePin', { pincode: apiServiceability.pincode })}
                         {apiServiceability.notes ? ` ${apiServiceability.notes}` : ''}
                       </p>
                     )}
@@ -642,7 +659,7 @@ interface CheckoutAddressItem {
                     role="status"
                     className="p-3 rounded-lg border border-line bg-mist/40 text-xs text-muted"
                   >
-                    Verify PIN serviceability before placing your order.
+                    {t('checkout.verifyServiceabilityPrompt')}
                   </div>
                 )}
                 {apiQuote.issues.length > 0 && (
@@ -654,7 +671,7 @@ interface CheckoutAddressItem {
                 )}
                 {isQuoteExpired && (
                   <div role="alert" className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
-                    Quote expired. Click Refresh Quote to recalculate.
+                    {t('checkout.quoteExpired')}
                   </div>
                 )}
                 <div className="divide-y divide-line">
@@ -668,7 +685,7 @@ interface CheckoutAddressItem {
                       </div>
                       {(it.available === false || it.issue) && (
                         <p className="text-[11px] text-red">
-                          {it.issue || 'Item is currently unavailable'}
+                          {it.issue || t('checkout.itemUnavailable')}
                         </p>
                       )}
                     </div>
@@ -676,37 +693,37 @@ interface CheckoutAddressItem {
                 </div>
                 <div className="space-y-1.5 pt-2 border-t border-line">
                   <div className="flex justify-between text-muted">
-                    <span>Subtotal</span>
+                    <span>{t('checkout.subtotal')}</span>
                     <span className="tabular-nums">{formatCurrency(apiQuote.subtotal.amount_minor / 100)}</span>
                   </div>
                   <div className="flex justify-between text-muted">
-                    <span>Discount</span>
+                    <span>{t('checkout.discount')}</span>
                     <span className="tabular-nums">-{formatCurrency(apiQuote.discount.amount_minor / 100)}</span>
                   </div>
                   <div className="flex justify-between text-muted">
-                    <span>Delivery Fee</span>
+                    <span>{t('checkout.deliveryFee')}</span>
                     <span className="tabular-nums">{formatCurrency(apiQuote.delivery_fee.amount_minor / 100)}</span>
                   </div>
                   <div className="flex justify-between text-muted">
-                    <span>Tax</span>
+                    <span>{t('checkout.tax')}</span>
                     <span className="tabular-nums">{formatCurrency(apiQuote.tax.amount_minor / 100)}</span>
                   </div>
                   <div className="flex justify-between text-muted">
-                    <span>Wallet Applied</span>
+                    <span>{t('checkout.walletApplied')}</span>
                     <span className="tabular-nums">-{formatCurrency(apiQuote.wallet_applied.amount_minor / 100)}</span>
                   </div>
                   <div className="flex justify-between text-sm font-semibold text-ink pt-2 border-t border-line">
-                    <span>Amount Due</span>
+                    <span>{t('checkout.amountDue')}</span>
                     <span className="tabular-nums">{formatCurrency(apiQuote.amount_due.amount_minor / 100)}</span>
                   </div>
                 </div>
                 <p className="text-[11px] text-muted">
-                  Coupons, wallet deductions, and delivery/tax fees are calculated server-side (₹0 when not enabled).
+                  {t('checkout.serverSideNote')}
                 </p>
                 {apiQuote.slot_snapshot && (
                   <div className="p-2.5 rounded-lg bg-cream border border-line text-[11px] text-ink space-y-0.5">
                     <p className="font-semibold">
-                      Selected Slot: {apiQuote.slot_snapshot.label}
+                      {t('checkout.selectedSlotLabel', { label: apiQuote.slot_snapshot.label })}
                     </p>
                     <p className="text-muted">
                       {apiQuote.slot_snapshot.slot_date} • {apiQuote.slot_snapshot.start_time}–
@@ -715,10 +732,10 @@ interface CheckoutAddressItem {
                   </div>
                 )}
                 <p className="text-[11px] text-muted">
-                  Quote ID: <span className="font-mono">{apiQuote.quote_id}</span>
+                  {t('checkout.quoteIdLabel')} <span className="font-mono">{apiQuote.quote_id}</span>
                 </p>
                 <p className="text-[11px] text-muted bg-cream border border-line rounded-lg px-3 py-2">
-                  Payment method: <strong>Cash on Delivery (COD)</strong>. Online gateway payments are not yet enabled.
+                  {t('checkout.codOnlyNote')}
                 </p>
                 {submitError && (
                   <p role="alert" className="text-xs text-red bg-red/10 border border-red/20 rounded-lg px-3 py-2">
@@ -733,7 +750,7 @@ interface CheckoutAddressItem {
                   isLoading={submittingOrder}
                   onClick={handlePlaceApiOrder}
                 >
-                  Place COD Order
+                  {t('checkout.placeCodOrder')}
                 </Button>
               </div>
             ) : null}
@@ -755,19 +772,19 @@ interface CheckoutAddressItem {
   const deliverySlots = [
     {
       id: 'Morning (6 AM - 9 AM)',
-      title: 'Sunrise Morning Slot',
-      time: '6:00 AM – 9:00 AM',
-      description: 'Plucked at dawn and dispatched in temperature-controlled crates. Placed at doorstep or handed in person.',
+      title: t('checkout.morningSlotTitle'),
+      time: t('checkout.morningSlotTime'),
+      description: t('checkout.morningSlotDesc'),
       icon: Sun,
-      tag: 'Recommended for peak freshness',
+      tag: t('checkout.morningSlotTag'),
     },
     {
       id: 'Evening (5 PM - 8 PM)',
-      title: 'Evening Dinner Slot',
-      time: '5:00 PM – 8:00 PM',
-      description: 'Dispatched for evening dinner preparation and family meal planning.',
+      title: t('checkout.eveningSlotTitle'),
+      time: t('checkout.eveningSlotTime'),
+      description: t('checkout.eveningSlotDesc'),
       icon: Moon,
-      tag: 'Arrives before dinner',
+      tag: t('checkout.eveningSlotTag'),
     },
   ];
 
@@ -783,18 +800,18 @@ interface CheckoutAddressItem {
       },
     });
     setIsAddingNewAddress(false);
-    toast.success('Address added');
+    toast.success(t('checkout.addressAdded'));
   };
 
   const handlePlaceOrder = () => {
     if (detailedCart.length === 0) {
-      toast.error('Basket is empty');
+      toast.error(t('checkout.basketEmptyError'));
       navigate('/shop');
       return;
     }
 
     if (hasOutOfStockItems) {
-      toast.error('Some items exceeded available stock. Please review basket.');
+      toast.error(t('checkout.stockExceededError'));
       navigate('/cart');
       return;
     }
@@ -807,7 +824,7 @@ interface CheckoutAddressItem {
       deliveryAddress = currentCustomer.addresses[0];
     }
     if (!deliveryAddress) {
-      toast.error('Delivery address required');
+      toast.error(t('checkout.addressRequiredError'));
       setIsAddingNewAddress(true);
       setActiveStep(1);
       return;
@@ -825,7 +842,7 @@ interface CheckoutAddressItem {
         );
         navigate(`/order-success/${orderId}`);
       } catch (err: any) {
-        toast.error('Order error', err?.message || 'Unable to complete order.');
+        toast.error(t('checkout.orderErrorTitle'), err?.message || t('checkout.unableCompleteOrder'));
       } finally {
         setIsSubmitting(false);
       }
@@ -839,17 +856,17 @@ interface CheckoutAddressItem {
           <ShoppingBag className="w-8 h-8 stroke-[1.5]" />
         </div>
         <h2 className="font-heading text-2xl sm:text-3xl font-medium text-ink">
-          Your basket is empty
+          {t('checkout.emptyTitle')}
         </h2>
         <p className="text-sm text-muted max-w-md mx-auto">
-          Explore our fresh morning harvest to add organic fruits, crisp farm vegetables, and cold-pressed juices.
+          {t('checkout.emptyDesc')}
         </p>
         <div className="pt-2">
           <Link
             to="/shop"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-forest text-white hover:bg-forest-deep text-sm font-semibold transition-all shadow-soft"
           >
-            <span>Browse fresh produce</span>
+            <span>{t('checkout.browseFreshProduce')}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -865,14 +882,14 @@ interface CheckoutAddressItem {
       <div className="space-y-1">
         <nav className="flex items-center gap-1.5 text-xs text-muted">
           <Link to="/" className="hover:text-forest transition-colors">
-            Home
+            {t('checkout.home')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-muted/60" />
           <Link to="/cart" className="hover:text-forest transition-colors">
-            Basket
+            {t('checkout.basket')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-muted/60" />
-          <span className="font-semibold text-ink">Checkout &amp; delivery</span>
+          <span className="font-semibold text-ink">{t('checkout.breadcrumb')}</span>
         </nav>
 
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pt-1">
@@ -880,16 +897,16 @@ interface CheckoutAddressItem {
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-forest animate-pulse" />
               <span className="text-[11.5px] font-mono uppercase tracking-wider text-forest font-semibold">
-                Verified Morning Dispatch
+                {t('checkout.eyebrow')}
               </span>
             </div>
             <h1 className="font-heading text-3xl sm:text-4xl font-medium text-ink mt-1 tracking-tight">
-              Checkout &amp; delivery
+              {t('checkout.demoHeading')}
             </h1>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted font-mono bg-white/70 border border-line/70 px-3 py-1.5 rounded-full shadow-2xs">
             <Lock className="w-3.5 h-3.5 text-forest" />
-            <span>Encrypted checkout • Direct farm fulfillment</span>
+            <span>{t('checkout.encryptedBadge')}</span>
           </div>
         </div>
       </div>
@@ -929,9 +946,9 @@ interface CheckoutAddressItem {
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="font-heading text-lg sm:text-xl font-medium text-ink">
-                      Delivery address
+                      {t('checkout.step1Title')}
                     </h2>
-                    <span className="text-[11px] font-mono text-muted uppercase">Step 1 of 3</span>
+                    <span className="text-[11px] font-mono text-muted uppercase">{t('checkout.step1Of3')}</span>
                   </div>
                   {activeStep !== 1 && selectedAddress && (
                     <p className="text-xs text-muted mt-0.5 font-sans">
@@ -950,7 +967,7 @@ interface CheckoutAddressItem {
                   className="text-xs font-semibold text-forest hover:text-forest-deep flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-mint/60 transition-colors cursor-pointer"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
-                  <span>Change</span>
+                  <span>{t('checkout.change')}</span>
                 </button>
               ) : (
                 !isAddingNewAddress &&
@@ -961,7 +978,7 @@ interface CheckoutAddressItem {
                     className="text-xs font-semibold text-forest hover:underline flex items-center gap-1.5 px-2 py-1 rounded-md transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Add new address</span>
+                    <span>{t('checkout.addNewAddress')}</span>
                   </button>
                 )
               )}
@@ -998,7 +1015,7 @@ interface CheckoutAddressItem {
                                 </span>
                                 {addr.isDefault && (
                                   <span className="text-[10px] font-mono uppercase bg-white border border-line px-1.5 py-0.2 rounded text-muted">
-                                    Default
+                                    {t('checkout.defaultBadge')}
                                   </span>
                                 )}
                               </div>
@@ -1018,7 +1035,7 @@ interface CheckoutAddressItem {
                               {addr.city} – {addr.pinCode}
                             </p>
                             <div className="mt-2 pt-2 border-t border-line/60 flex items-center justify-between text-[11px] text-muted font-mono">
-                              <span>Mobile: {addr.mobile}</span>
+                              <span>{t('checkout.mobilePrefix', { mobile: addr.mobile })}</span>
                             </div>
                           </div>
                         );
@@ -1034,7 +1051,7 @@ interface CheckoutAddressItem {
                     >
                       <div className="flex items-center justify-between pb-2 border-b border-line/60">
                         <span className="text-xs font-semibold text-ink font-mono uppercase">
-                          New Delivery Address Details
+                          {t('checkout.newAddressHeading')}
                         </span>
                         {currentCustomer.addresses.length > 0 && (
                           <button
@@ -1042,63 +1059,63 @@ interface CheckoutAddressItem {
                             onClick={() => setIsAddingNewAddress(false)}
                             className="text-xs text-muted hover:text-ink underline"
                           >
-                            Cancel
+                            {t('checkout.cancel')}
                           </button>
                         )}
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Input
-                          label="Recipient Full Name"
-                          placeholder="e.g. Shalini Mehra"
+                          label={t('checkout.recipientName')}
+                          placeholder={t('checkoutPlaceholders.recipientName')}
                           error={errors.name?.message}
                           {...register('name')}
                         />
                         <Input
-                          label="10-Digit Mobile Number"
-                          placeholder="e.g. 9811023456"
+                          label={t('checkout.recipientMobile')}
+                          placeholder={t('checkoutPlaceholders.recipientMobile')}
                           error={errors.mobile?.message}
                           {...register('mobile')}
                         />
                       </div>
 
                       <Input
-                        label="Flat, Floor, Building / Villa"
-                        placeholder="e.g. Flat 402, Tower B, Silver Oaks"
+                        label={t('checkout.flatLine')}
+                        placeholder={t('checkoutPlaceholders.flatLine')}
                         error={errors.line?.message}
                         {...register('line')}
                       />
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <Input
-                          label="Area / Locality"
-                          placeholder="e.g. DLF Phase 5"
+                          label={t('checkout.areaLocality')}
+                          placeholder={t('checkoutPlaceholders.areaLocality')}
                           error={errors.locality?.message}
                           {...register('locality')}
                         />
                         <Input
-                          label="City"
-                          placeholder="e.g. Gurugram"
+                          label={t('checkout.city')}
+                          placeholder={t('checkoutPlaceholders.city')}
                           error={errors.city?.message}
                           {...register('city')}
                         />
                         <Input
-                          label="PIN Code"
-                          placeholder="e.g. 122002"
+                          label={t('checkout.pinCode')}
+                          placeholder={t('checkoutPlaceholders.pinCode')}
                           error={errors.pinCode?.message}
                           {...register('pinCode')}
                         />
                       </div>
 
                       <Input
-                        label="Delivery Note for Morning Dispatch (Optional)"
-                        placeholder="e.g. Please ring bell or place near wooden shoe cabinet"
+                        label={t('checkout.deliveryNote')}
+                        placeholder={t('checkoutPlaceholders.deliveryNote')}
                         {...register('deliveryNote')}
                       />
 
                       <div className="flex gap-3 pt-2">
                         <Button type="submit" variant="primary" size="sm">
-                          Save &amp; Select Address
+                          {t('checkout.saveSelectAddress')}
                         </Button>
                       </div>
                     </form>
@@ -1111,7 +1128,7 @@ interface CheckoutAddressItem {
                       onClick={() => setActiveStep(2)}
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-forest text-white hover:bg-forest-deep text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer"
                     >
-                      <span>Continue to Delivery Slot</span>
+                      <span>{t('checkout.continueToSlot')}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -1145,9 +1162,9 @@ interface CheckoutAddressItem {
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="font-heading text-lg sm:text-xl font-medium text-ink">
-                      Delivery slot
+                      {t('checkout.step2Title')}
                     </h2>
-                    <span className="text-[11px] font-mono text-muted uppercase">Step 2 of 3</span>
+                    <span className="text-[11px] font-mono text-muted uppercase">{t('checkout.step2Of3')}</span>
                   </div>
                   {activeStep !== 2 && (
                     <p className="text-xs text-muted mt-0.5 font-sans">
@@ -1164,7 +1181,7 @@ interface CheckoutAddressItem {
                   className="text-xs font-semibold text-forest hover:text-forest-deep flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-mint/60 transition-colors cursor-pointer"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
-                  <span>Change</span>
+                  <span>{t('checkout.change')}</span>
                 </button>
               )}
             </div>
@@ -1237,14 +1254,14 @@ interface CheckoutAddressItem {
                       onClick={() => setActiveStep(1)}
                       className="text-xs text-muted hover:text-ink font-semibold"
                     >
-                      ← Back to address
+                      {t('checkout.backToAddress')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveStep(3)}
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-forest text-white hover:bg-forest-deep text-xs sm:text-sm font-semibold transition-all shadow-xs cursor-pointer"
                     >
-                      <span>Continue to Payment</span>
+                      <span>{t('checkout.continueToPayment')}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -1276,17 +1293,17 @@ interface CheckoutAddressItem {
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="font-heading text-lg sm:text-xl font-medium text-ink">
-                      Payment method
+                      {t('checkout.step3Title')}
                     </h2>
-                    <span className="text-[11px] font-mono text-muted uppercase">Step 3 of 3</span>
+                    <span className="text-[11px] font-mono text-muted uppercase">{t('checkout.step3Of3')}</span>
                   </div>
                   {activeStep !== 3 && (
                     <p className="text-xs text-muted mt-0.5 font-sans">
                       {paymentMethod === 'upi'
-                        ? 'UPI (Google Pay, PhonePe, Paytm)'
+                        ? t('checkout.upiShort')
                         : paymentMethod === 'card_netbanking'
-                          ? 'Credit / Debit Card / NetBanking'
-                          : 'Cash on Delivery'}
+                          ? t('checkout.cardShort')
+                          : t('checkout.codShort')}
                     </p>
                   )}
                 </div>
@@ -1299,7 +1316,7 @@ interface CheckoutAddressItem {
                   className="text-xs font-semibold text-forest hover:text-forest-deep flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-mint/60 transition-colors cursor-pointer"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
-                  <span>Choose</span>
+                  <span>{t('checkout.choose')}</span>
                 </button>
               )}
             </div>
@@ -1323,12 +1340,12 @@ interface CheckoutAddressItem {
                         </div>
                         <div>
                           <span className="font-semibold text-ink text-sm block">
-                            Apply Farm Wallet Balance ({formatCurrency(currentCustomer.walletBalance)})
+                            {t('checkout.applyWallet', { balance: formatCurrency(currentCustomer.walletBalance) })}
                           </span>
                           <p className="text-muted text-[11.5px]">
                             {useWalletBalance
-                              ? `Deducting ${formatCurrency(maxWalletDeduction)} from your wallet credits`
-                              : 'Tap checkbox to apply available cashback & wallet credits'}
+                              ? t('checkout.deductingWallet', { amount: formatCurrency(maxWalletDeduction) })
+                              : t('checkout.tapWallet')}
                           </p>
                         </div>
                       </div>
@@ -1337,7 +1354,7 @@ interface CheckoutAddressItem {
                         checked={useWalletBalance}
                         onChange={(e) => setUseWalletBalance(e.target.checked)}
                         className="w-5 h-5 rounded text-forest accent-forest cursor-pointer"
-                        aria-label="Use wallet balance"
+                        aria-label={t('checkout.useWalletAria')}
                       />
                     </div>
                   )}
@@ -1359,10 +1376,10 @@ interface CheckoutAddressItem {
                           </div>
                           <div>
                             <span className="font-semibold text-ink text-sm block">
-                              UPI Instant Transfer
+                              {t('checkout.upiTitle')}
                             </span>
                             <span className="text-[11.5px] text-muted">
-                              Google Pay, PhonePe, Paytm, BHIM, Cred
+                              {t('checkout.upiSubtitle')}
                             </span>
                           </div>
                         </div>
@@ -1381,17 +1398,17 @@ interface CheckoutAddressItem {
                       {paymentMethod === 'upi' && (
                         <div className="mt-4 pt-3 border-t border-line/60 space-y-2">
                           <label className="block text-[11px] font-mono uppercase tracking-wider text-muted font-semibold">
-                            Enter UPI ID / VPA
+                            {t('checkout.enterUpiId')}
                           </label>
                           <input
                             type="text"
                             value={upiIdInput}
                             onChange={(e) => setUpiIdInput(e.target.value)}
-                            placeholder="e.g. mobile@upi or username@okhdfcbank"
+                            placeholder={t('checkoutPlaceholders.upiId')}
                             className="w-full bg-white border border-line rounded-lg px-3.5 py-2 text-xs font-mono text-ink placeholder:text-muted focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/20"
                           />
                           <p className="text-[11px] text-muted">
-                            A collect request will be sent to your UPI app for authorization.
+                            {t('checkout.upiHint')}
                           </p>
                         </div>
                       )}
@@ -1412,10 +1429,10 @@ interface CheckoutAddressItem {
                           </div>
                           <div>
                             <span className="font-semibold text-ink text-sm block">
-                              Credit / Debit Card &amp; NetBanking
+                              {t('checkout.cardTitle')}
                             </span>
                             <span className="text-[11.5px] text-muted">
-                              Visa, MasterCard, RuPay, Amex &amp; all major Indian banks
+                              {t('checkout.cardSubtitle')}
                             </span>
                           </div>
                         </div>
@@ -1437,32 +1454,32 @@ interface CheckoutAddressItem {
                         <div className="mt-4 pt-3 border-t border-line/60 space-y-3">
                           <div>
                             <label className="block text-[11px] font-mono uppercase tracking-wider text-muted font-semibold mb-1">
-                              Card Number
+                              {t('checkout.cardNumber')}
                             </label>
                             <input
                               type="text"
                               value={cardNumberInput}
                               onChange={(e) => setCardNumberInput(e.target.value)}
-                              placeholder="16-digit card number"
+                              placeholder={t('checkout.cardNumberPlaceholder')}
                               className="w-full bg-white border border-line rounded-lg px-3.5 py-2 text-xs font-mono text-ink focus:outline-none focus:border-forest"
                             />
                           </div>
                           <div className="grid grid-cols-2 gap-3">
                             <div>
                               <label className="block text-[11px] font-mono uppercase tracking-wider text-muted font-semibold mb-1">
-                                Expiry Date
+                                {t('checkout.expiryDate')}
                               </label>
                               <input
                                 type="text"
                                 value={cardExpiryInput}
                                 onChange={(e) => setCardExpiryInput(e.target.value)}
-                                placeholder="MM/YY"
+                                placeholder={t('checkoutPlaceholders.expiry')}
                                 className="w-full bg-white border border-line rounded-lg px-3.5 py-2 text-xs font-mono text-ink focus:outline-none focus:border-forest"
                               />
                             </div>
                             <div>
                               <label className="block text-[11px] font-mono uppercase tracking-wider text-muted font-semibold mb-1">
-                                CVV
+                                {t('checkout.cvv')}
                               </label>
                               <input
                                 type="password"
@@ -1475,7 +1492,7 @@ interface CheckoutAddressItem {
                             </div>
                           </div>
                           <p className="text-[11px] text-muted">
-                            Demo sandbox: no actual card charge is processed.
+                            {t('checkout.demoSandboxNote')}
                           </p>
                         </div>
                       )}
@@ -1496,10 +1513,10 @@ interface CheckoutAddressItem {
                           </div>
                           <div>
                             <span className="font-semibold text-ink text-sm block">
-                              Cash on Delivery (COD)
+                              {t('checkout.codTitle')}
                             </span>
                             <span className="text-[11.5px] text-muted">
-                              Pay in cash or scan delivery partner's QR code upon arrival
+                              {t('checkout.codSubtitle')}
                             </span>
                           </div>
                         </div>
@@ -1522,7 +1539,7 @@ interface CheckoutAddressItem {
                       onClick={() => setActiveStep(2)}
                       className="text-xs text-muted hover:text-ink font-semibold"
                     >
-                      ← Back to delivery slot
+                      {t('checkout.backToSlot')}
                     </button>
                   </div>
                 </motion.div>
@@ -1536,10 +1553,10 @@ interface CheckoutAddressItem {
           <div className="rounded-2xl bg-white/95 border border-line/80 shadow-soft p-5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-line/70">
               <h3 className="font-heading text-lg font-medium text-ink">
-                Harvest basket
+                {t('checkout.harvestBasket')}
               </h3>
               <span className="text-xs font-mono text-muted">
-                {detailedCart.reduce((sum, item) => sum + item.quantity, 0)} items
+                {t('checkout.itemsCount', { count: detailedCart.reduce((sum, item) => sum + item.quantity, 0) })}
               </span>
             </div>
 
@@ -1566,7 +1583,7 @@ interface CheckoutAddressItem {
             {/* Price Calculations */}
             <div className="space-y-2.5 text-xs pt-3.5 border-t border-line/70">
               <div className="flex justify-between text-muted">
-                <span>Items subtotal</span>
+                <span>{t('checkout.itemsSubtotal')}</span>
                 <span className="font-semibold text-ink tabular-nums">
                   {formatCurrency(cartSubtotal)}
                 </span>
@@ -1574,16 +1591,16 @@ interface CheckoutAddressItem {
 
               <div className="flex justify-between text-muted">
                 <span className="flex items-center gap-1.5">
-                  <span>Sunrise delivery</span>
+                  <span>{t('checkout.sunriseDelivery')}</span>
                   {cartSubtotal >= pricingConfig.freeDeliveryThreshold && (
                     <span className="text-[10px] font-mono text-leaf bg-mint px-1.5 py-0.2 rounded font-semibold">
-                      Threshold reached
+                      {t('checkout.thresholdReached')}
                     </span>
                   )}
                 </span>
                 <span>
                   {cartDeliveryFee === 0 ? (
-                    <span className="text-forest font-bold tracking-wider">FREE</span>
+                    <span className="text-forest font-bold tracking-wider">{t('checkout.free')}</span>
                   ) : (
                     formatCurrency(cartDeliveryFee)
                   )}
@@ -1592,14 +1609,14 @@ interface CheckoutAddressItem {
 
               {cartDiscount > 0 && (
                 <div className="flex justify-between text-forest font-medium">
-                  <span>Coupon &amp; promo discount</span>
+                  <span>{t('checkout.couponDiscount')}</span>
                   <span>-{formatCurrency(cartDiscount)}</span>
                 </div>
               )}
 
               {maxWalletDeduction > 0 && (
                 <div className="flex justify-between text-forest font-medium">
-                  <span>Farm wallet credits applied</span>
+                  <span>{t('checkout.walletCreditsApplied')}</span>
                   <span>-{formatCurrency(maxWalletDeduction)}</span>
                 </div>
               )}
@@ -1607,10 +1624,10 @@ interface CheckoutAddressItem {
               <div className="pt-3.5 border-t border-line/80 flex justify-between items-baseline">
                 <div>
                   <span className="font-heading text-base font-medium text-ink block">
-                    Total payable
+                    {t('checkout.totalPayable')}
                   </span>
                   <span className="text-[11px] text-muted font-mono">
-                    Includes all harvest &amp; packing taxes
+                    {t('checkout.taxesNote')}
                   </span>
                 </div>
                 <span className="font-heading text-2xl font-semibold text-ink tabular-nums">
@@ -1629,11 +1646,11 @@ interface CheckoutAddressItem {
                 isLoading={isSubmitting}
                 className="py-3.5 text-sm font-bold shadow-soft"
               >
-                Place Order • {formatCurrency(finalPayable)}
+                {t('checkout.placeOrderCta', { amount: formatCurrency(finalPayable) })}
               </Button>
 
               <p className="text-[11px] text-muted text-center leading-normal">
-                Demo environment: no payment will be charged to your account.
+                {t('checkout.demoNoCharge')}
               </p>
             </div>
           </div>
@@ -1642,7 +1659,7 @@ interface CheckoutAddressItem {
           <div className="p-4 rounded-xl bg-cream/60 border border-line/70 flex items-center gap-3 text-xs text-muted">
             <ShieldCheck className="w-5 h-5 text-forest shrink-0" />
             <p className="leading-snug">
-              Every morning batch is quality inspected. 100% replacement guarantee if produce is not garden-fresh.
+              {t('checkout.trustGuarantee')}
             </p>
           </div>
         </div>

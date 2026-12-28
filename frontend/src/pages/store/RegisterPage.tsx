@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
+import { translateApiError } from '../../i18n/formatters';
 import { ArrowRight, Lock, Mail, Phone, User } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { authApi } from '../../lib/api/auth';
-import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 
 export const RegisterPage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const [name, setName] = useState('');
@@ -32,16 +35,16 @@ export const RegisterPage: React.FC = () => {
       password?: string;
     } = {};
     if (name.trim().length < 2) {
-      nextErrors.name = 'Enter your full name (at least 2 characters).';
+      nextErrors.name = t('auth.fullNameError');
     }
     if (!/^[0-9]{10}$/.test(phone.trim())) {
-      nextErrors.phone = 'Enter a valid 10-digit mobile number.';
+      nextErrors.phone = t('auth.mobileError');
     }
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      nextErrors.email = 'Enter a valid email address.';
+      nextErrors.email = t('auth.emailError');
     }
     if (password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters.';
+      nextErrors.password = t('auth.passwordMinError');
     }
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -54,9 +57,7 @@ export const RegisterPage: React.FC = () => {
     if (!validate()) return;
 
     if (demoMode) {
-      setStatusMessage(
-        'Demo mode uses the built-in sample customer profile. Account creation is disabled.'
-      );
+      setStatusMessage(t('auth.registerDemoSubmitMsg'));
       return;
     }
 
@@ -70,11 +71,7 @@ export const RegisterPage: React.FC = () => {
       });
       navigate('/account', { replace: true });
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setApiError(err.message);
-      } else {
-        setApiError(err instanceof Error ? err.message : 'Unable to create account right now.');
-      }
+      setApiError(translateApiError(err, t('auth.unableToRegister'), t));
     } finally {
       setSubmitting(false);
     }
@@ -85,10 +82,10 @@ export const RegisterPage: React.FC = () => {
       <div className="w-full max-w-md bg-white rounded-card border border-line p-8 space-y-6 shadow-2xs">
         <div className="space-y-1.5">
           <h1 className="font-heading text-2xl sm:text-3xl font-medium text-ink">
-            Create account
+            {t('auth.registerTitle')}
           </h1>
           <p className="text-xs text-muted">
-            Save delivery addresses and track your Annapurna orders.
+            {t('auth.registerSubtitle')}
           </p>
         </div>
 
@@ -97,17 +94,17 @@ export const RegisterPage: React.FC = () => {
             role="note"
             className="p-3.5 rounded-[10px] border border-amber-200 bg-amber-50 text-xs text-amber-800"
           >
-            Demo mode active: registration is disabled in demo mode.
+            {t('auth.registerDemoNote')}
           </div>
         )}
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <Input
-            label="Full Name"
+            label={t('auth.fullNameLabel')}
             type="text"
             name="name"
             autoComplete="name"
-            placeholder="Your full name"
+            placeholder={t('auth.fullNamePlaceholder')}
             value={name}
             onChange={(e) => setName(e.target.value)}
             error={errors.name}
@@ -116,11 +113,11 @@ export const RegisterPage: React.FC = () => {
           />
 
           <Input
-            label="Mobile Number"
+            label={t('auth.mobileLabel')}
             type="tel"
             name="phone"
             autoComplete="tel"
-            placeholder="10-digit mobile number"
+            placeholder={t('auth.mobilePlaceholder')}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             error={errors.phone}
@@ -129,11 +126,11 @@ export const RegisterPage: React.FC = () => {
           />
 
           <Input
-            label="Email (Optional)"
+            label={t('auth.emailOptionalLabel')}
             type="email"
             name="email"
             autoComplete="email"
-            placeholder="you@example.com"
+            placeholder={t('auth.emailPlaceholder')}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             error={errors.email}
@@ -141,11 +138,11 @@ export const RegisterPage: React.FC = () => {
           />
 
           <Input
-            label="Password"
+            label={t('auth.passwordLabel')}
             type="password"
             name="password"
             autoComplete="new-password"
-            placeholder="Minimum 8 characters"
+            placeholder={t('auth.passwordMinPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             error={errors.password}
@@ -173,14 +170,14 @@ export const RegisterPage: React.FC = () => {
             isLoading={submitting}
             icon={<ArrowRight className="w-4 h-4" />}
           >
-            {demoMode ? 'Validate Form (Demo)' : 'Create account'}
+            {demoMode ? t('auth.validateDemo') : t('auth.createAccountCta')}
           </Button>
         </form>
 
         <div className="pt-2 border-t border-line flex items-center justify-between text-xs text-muted">
-          <span>Already have an account?</span>
+          <span>{t('auth.alreadyHaveAccount')}</span>
           <Link to="/login" className="font-semibold text-forest hover:underline">
-            Sign in
+            {t('auth.signInCta')}
           </Link>
         </div>
       </div>

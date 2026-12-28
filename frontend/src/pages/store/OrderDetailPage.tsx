@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
+import { translateApiError, translateStatus } from '../../i18n/formatters';
 import { useAppStore } from '../../store/AppStoreContext';
 import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
@@ -41,6 +44,7 @@ const ORDER_STEPS: OrderStatus[] = [
 const API_CANCELLABLE_STATUSES = new Set(['pending_payment', 'confirmed', 'processing']);
 
 export const OrderDetailPage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
@@ -87,7 +91,7 @@ export const OrderDetailPage: React.FC = () => {
           if (err instanceof ApiClientError && err.status === 404) {
             setNotFound(true);
           } else {
-            setError(err instanceof Error ? err.message : 'Failed to load order');
+            setError(translateApiError(err, '__FAILED_TO_LOAD__', i18n.t.bind(i18n)));
           }
         }
       } finally {
@@ -115,11 +119,11 @@ export const OrderDetailPage: React.FC = () => {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.success('Order Receipt downloaded', filename);
+      toast.success(t('orderDetail.receiptDownloaded'), filename);
     } catch (err) {
       toast.error(
-        'Receipt download failed',
-        err instanceof Error ? err.message : 'Unable to download Order Receipt.'
+        t('orderDetail.receiptFailedTitle'),
+        translateApiError(err, t('orderDetail.receiptFailedDesc'), t)
       );
     } finally {
       setDownloadingReceipt(false);
@@ -139,11 +143,17 @@ export const OrderDetailPage: React.FC = () => {
       setApiOrder(updated);
       setIsCancelConfirmOpen(false);
       setCancelReason('');
-      toast.success('Order cancelled', `Order ${updated.number} is now ${updated.status}.`);
+      toast.success(
+        t('orderDetail.orderCancelledTitle'),
+        t('orderDetail.orderCancelledApiDesc', {
+          number: updated.number,
+          status: translateStatus(updated.status, t),
+        })
+      );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to cancel order.';
+      const msg = translateApiError(err, t('orderDetail.unableToCancel'), t);
       setCancelError(msg);
-      toast.error('Cancel failed', msg);
+      toast.error(t('orderDetail.cancelFailedTitle'), msg);
       if (err instanceof ApiClientError && err.status === 409) {
         try {
           const fresh = await ordersApi.getOrderById(apiOrder.id);
@@ -168,7 +178,10 @@ export const OrderDetailPage: React.FC = () => {
     if (error) {
       return (
         <div className="max-w-4xl mx-auto px-4 py-12">
-          <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+          <ErrorState
+            message={error === '__FAILED_TO_LOAD__' ? t('orderDetail.failedToLoad') : error}
+            onRetry={() => setRetryTick((t) => t + 1)}
+          />
         </div>
       );
     }
@@ -176,9 +189,9 @@ export const OrderDetailPage: React.FC = () => {
       return (
         <div className="max-w-[1280px] mx-auto px-4 py-20 text-center">
           <EmptyState
-            title="Order not found"
-            description={`No recorded order found with reference "${orderId}".`}
-            actionLabel="View All Orders"
+            title={t('orderDetail.notFoundTitle')}
+            description={t('orderDetail.notFoundDesc', { id: orderId ?? '' })}
+            actionLabel={t('orderDetail.viewAllOrders')}
             onAction={() => navigate('/orders')}
           />
         </div>
@@ -198,21 +211,23 @@ export const OrderDetailPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-mono px-2.5 py-1 rounded bg-cream border border-line text-ink">
-              {apiOrder.status}
+              {translateStatus(apiOrder.status, t)}
             </span>
             <span className="text-xs font-mono px-2.5 py-1 rounded bg-mint/40 text-forest">
-              {apiOrder.payment_status}
+              {translateStatus(apiOrder.payment_status, t)}
             </span>
             {apiOrder.payment_method && (
               <span className="text-xs font-mono px-2.5 py-1 rounded bg-cream border border-line text-muted uppercase">
-                {apiOrder.payment_method}
+                {i18n.language === 'hi'
+                  ? t(`paymentMethods.${apiOrder.payment_method}`, { defaultValue: apiOrder.payment_method })
+                  : apiOrder.payment_method}
               </span>
             )}
           </div>
         </div>
 
         <div className="bg-white rounded-card border border-line p-6 space-y-4">
-          <h2 className="font-heading text-lg font-medium text-ink">Items</h2>
+          <h2 className="font-heading text-lg font-medium text-ink">{t('orderDetail.itemsHeading')}</h2>
           <div className="divide-y divide-line text-xs">
             {apiOrder.items.map((item) => (
               <div key={item.variant_id} className="py-3 flex justify-between gap-4">
@@ -223,7 +238,7 @@ export const OrderDetailPage: React.FC = () => {
                   </p>
                   <p className="text-muted">
                     {item.quantity} x {formatCurrency(item.unit_price.amount_minor / 100)}
-                    {item.sku ? ` • SKU: ${item.sku}` : ''}
+                    {item.sku ? ` • ${t('orderDetail.skuPrefix', { sku: item.sku })}` : ''}
                   </p>
                 </div>
                 <span className="font-semibold text-ink tabular-nums">
@@ -233,14 +248,14 @@ export const OrderDetailPage: React.FC = () => {
             ))}
           </div>
           <div className="flex justify-between text-sm font-semibold text-ink pt-3 border-t border-line">
-            <span>Total</span>
+            <span>{t('orderDetail.total')}</span>
             <span className="tabular-nums">{formatCurrency(apiOrder.total.amount_minor / 100)}</span>
           </div>
         </div>
 
         {apiOrder.status === 'cancelled' && cancellationReason && (
           <div className="bg-red/5 border border-red/20 rounded-card p-4 text-xs text-ink">
-            <span className="font-semibold text-red">Cancellation reason:</span>{' '}
+            <span className="font-semibold text-red">{t('orderDetail.cancellationReasonLabel')}</span>{' '}
             <span>{cancellationReason}</span>
           </div>
         )}
@@ -256,7 +271,7 @@ export const OrderDetailPage: React.FC = () => {
             onClick={handleDownloadReceipt}
             icon={<FileText className="w-4 h-4 text-forest" />}
           >
-            Download Receipt
+            {t('orderDetail.downloadReceipt')}
           </Button>
           {apiCanCancel && (
             <Button
@@ -268,7 +283,7 @@ export const OrderDetailPage: React.FC = () => {
               }}
               icon={<XCircle className="w-4 h-4 text-red" />}
             >
-              Cancel Order
+              {t('orderDetail.cancelOrder')}
             </Button>
           )}
         </div>
@@ -278,22 +293,22 @@ export const OrderDetailPage: React.FC = () => {
           onClose={() => {
             if (!cancelling) setIsCancelConfirmOpen(false);
           }}
-          title="Cancel this order?"
+          title={t('orderDetail.cancelModalTitle')}
         >
           <form onSubmit={handleApiCancel} className="space-y-4 text-xs">
             <p className="text-muted">
-              Are you sure you want to cancel order <span className="font-mono text-ink">{apiOrder.number}</span>?
+              {t('orderDetail.cancelModalPrompt', { number: apiOrder.number })}
             </p>
             <div>
               <label htmlFor="cancel-order-reason" className="block text-[11px] font-medium text-ink mb-1">
-                Cancellation reason
+                {t('orderDetail.cancelReasonField')}
               </label>
               <textarea
                 id="cancel-order-reason"
                 rows={3}
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="Tell us why you are cancelling (optional, or required if specified)..."
+                placeholder={t('orderDetail.cancelReasonPlaceholder')}
                 className="w-full rounded-[8px] border border-line px-3 py-2 text-xs text-ink focus:outline-none focus:border-forest"
               />
             </div>
@@ -310,10 +325,10 @@ export const OrderDetailPage: React.FC = () => {
                 disabled={cancelling}
                 onClick={() => setIsCancelConfirmOpen(false)}
               >
-                Keep Order
+                {t('orderDetail.keepOrder')}
               </Button>
               <Button type="submit" variant="primary-red" size="sm" isLoading={cancelling}>
-                Confirm Cancel
+                {t('orderDetail.confirmCancel')}
               </Button>
             </div>
           </form>
@@ -328,9 +343,9 @@ export const OrderDetailPage: React.FC = () => {
     return (
       <div className="max-w-[1280px] mx-auto px-4 py-20 text-center">
         <EmptyState
-          title="Order not found"
-          description={`No recorded order found with reference "${orderId}".`}
-          actionLabel="View All Orders"
+          title={t('orderDetail.notFoundTitle')}
+          description={t('orderDetail.notFoundDesc', { id: orderId ?? '' })}
+          actionLabel={t('orderDetail.viewAllOrders')}
           onAction={() => navigate('/orders')}
         />
       </div>
@@ -345,28 +360,28 @@ export const OrderDetailPage: React.FC = () => {
     order.items.forEach((item) => {
       addToCart(item.productId, item.quantity);
     });
-    toast.success('Items added to basket', 'Items re-added to your basket.');
+    toast.success(t('orderDetail.reorderedTitle'), t('orderDetail.reorderedDesc'));
     navigate('/cart');
   };
 
   const handleDownloadInvoice = () => {
-    toast.info('Invoice generated', `Invoice for ${order.id} downloaded.`);
+    toast.info(t('orderDetail.invoiceGenerated'), t('orderDetail.invoiceDownloaded', { id: order.id }));
   };
 
   const handleConfirmCancel = () => {
     cancelOrder(order.id, 'Customer cancelled through customer portal');
     setIsCancelConfirmOpen(false);
-    toast.success('Order cancelled', 'Reserved produce returned to inventory.');
+    toast.success(t('orderDetail.orderCancelledTitle'), t('orderDetail.cancelDemoSuccessDesc'));
   };
 
   const paymentMethodLabel =
     order.paymentMethod === 'upi'
-      ? 'UPI'
+      ? t('paymentMethods.upi')
       : order.paymentMethod === 'card_netbanking'
-      ? 'Card / NetBanking'
+      ? t('paymentMethods.card_netbanking')
       : order.paymentMethod === 'wallet'
-      ? 'Annapurna Wallet'
-      : 'Cash on Delivery';
+      ? t('paymentMethods.wallet')
+      : t('paymentMethods.cod');
 
   return (
     <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-8 pb-20">
@@ -374,11 +389,11 @@ export const OrderDetailPage: React.FC = () => {
       <div>
         <nav className="flex items-center gap-1.5 text-xs text-muted mb-2">
           <Link to="/" className="hover:text-forest transition-colors">
-            Home
+            {t('orderDetail.home')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5" />
           <Link to="/orders" className="hover:text-forest transition-colors">
-            Orders
+            {t('orderDetail.orders')}
           </Link>
           <ChevronRight className="w-3.5 h-3.5" />
           <span className="font-semibold text-ink font-mono">{order.id}</span>
@@ -388,12 +403,12 @@ export const OrderDetailPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="font-heading text-2xl sm:text-3xl font-medium text-ink">
-                Order {order.id}
+                {t('orderDetail.orderHeading', { id: order.id })}
               </h1>
               <StatusBadge status={order.orderStatus} />
             </div>
             <p className="text-xs text-muted mt-1">
-              Placed on {formatDateTime(order.createdAt)}
+              {t('orderDetail.placedOn', { date: formatDateTime(order.createdAt) })}
             </p>
           </div>
 
@@ -404,7 +419,7 @@ export const OrderDetailPage: React.FC = () => {
               onClick={handleDownloadInvoice}
               icon={<FileText className="w-3.5 h-3.5" />}
             >
-              Invoice
+              {t('orderDetail.invoice')}
             </Button>
             <Button
               variant="outline"
@@ -412,7 +427,7 @@ export const OrderDetailPage: React.FC = () => {
               onClick={() => setIsHelpDrawerOpen(true)}
               icon={<HelpCircle className="w-3.5 h-3.5" />}
             >
-              Help
+              {t('orderDetail.help')}
             </Button>
           </div>
         </div>
@@ -421,14 +436,14 @@ export const OrderDetailPage: React.FC = () => {
       {/* Order Tracking: Horizontal Timeline (Desktop) / Vertical (Mobile) per Section 6 */}
       <section className="bg-white rounded-card border border-line p-6 space-y-4">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
-          Order fulfillment timeline
+          {t('orderDetail.timelineHeading')}
         </h2>
 
         {isCancelled ? (
           <div className="p-4 bg-red/10 rounded-[10px] border border-red/20 text-xs text-red">
-            <span className="font-semibold block">Order Cancelled</span>
+            <span className="font-semibold block">{t('orderDetail.orderCancelledBannerTitle')}</span>
             <p className="mt-0.5 text-ink/70">
-              This order was cancelled and inventory was restocked.
+              {t('orderDetail.orderCancelledBannerDesc')}
             </p>
           </div>
         ) : (
@@ -467,7 +482,7 @@ export const OrderDetailPage: React.FC = () => {
                         isCurrent ? 'text-forest font-semibold' : isPassed ? 'text-ink' : 'text-muted'
                       }`}
                     >
-                      {step}
+                      {translateStatus(step, t)}
                     </span>
                   </div>
                 );
@@ -498,7 +513,7 @@ export const OrderDetailPage: React.FC = () => {
                         isCurrent ? 'text-forest font-semibold' : isPassed ? 'text-ink' : 'text-muted'
                       }`}
                     >
-                      {step}
+                      {translateStatus(step, t)}
                     </span>
                   </div>
                 );
@@ -514,7 +529,7 @@ export const OrderDetailPage: React.FC = () => {
         <div className="lg:col-span-8 space-y-6">
           <div className="bg-white rounded-card border border-line p-6 space-y-4">
             <h3 className="font-heading text-base font-medium text-ink pb-3 border-b border-line">
-              Items in this harvest ({order.items.length})
+              {t('orderDetail.itemsInHarvest', { count: order.items.length })}
             </h3>
 
             <div className="divide-y divide-line">
@@ -546,7 +561,7 @@ export const OrderDetailPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="bg-white rounded-card border border-line p-5 space-y-2">
               <span className="font-semibold uppercase tracking-wider text-muted text-[11px] flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-forest" /> Delivery destination
+                <MapPin className="w-3.5 h-3.5 text-forest" /> {t('orderDetail.deliveryDestination')}
               </span>
               <p className="font-semibold text-ink">{order.deliveryAddress.name}</p>
               <p className="text-muted leading-relaxed">
@@ -554,17 +569,21 @@ export const OrderDetailPage: React.FC = () => {
                 <br />
                 {order.deliveryAddress.city} – {order.deliveryAddress.pinCode}
               </p>
-              <p className="text-muted text-[11px] pt-1">Phone: {order.deliveryAddress.mobile}</p>
+              <p className="text-muted text-[11px] pt-1">
+                {t('orderDetail.phonePrefix', { phone: order.deliveryAddress.mobile })}
+              </p>
             </div>
 
             <div className="bg-white rounded-card border border-line p-5 space-y-2">
               <span className="font-semibold uppercase tracking-wider text-muted text-[11px] flex items-center gap-1.5">
-                <CreditCard className="w-3.5 h-3.5 text-forest" /> Payment details
+                <CreditCard className="w-3.5 h-3.5 text-forest" /> {t('orderDetail.paymentDetails')}
               </span>
               <p className="font-semibold text-ink">{paymentMethodLabel}</p>
-              <p className="text-muted">Payment status: {order.paymentStatus}</p>
+              <p className="text-muted">
+                {t('orderDetail.paymentStatusLabel', { status: translateStatus(order.paymentStatus, t) })}
+              </p>
               <p className="text-muted text-[11px] pt-1">
-                Scheduled slot: {order.deliverySlot || 'Morning 6:00 AM – 9:00 AM'}
+                {t('orderDetail.scheduledSlotLabel', { slot: order.deliverySlot || t('orderDetail.defaultSlot') })}
               </p>
             </div>
           </div>
@@ -574,26 +593,26 @@ export const OrderDetailPage: React.FC = () => {
         <div className="lg:col-span-4 space-y-4 sticky top-24">
           <div className="bg-white rounded-card border border-line p-5 space-y-4">
             <h3 className="font-heading text-base font-medium text-ink pb-2 border-b border-line">
-              Price breakdown
+              {t('orderDetail.priceBreakdown')}
             </h3>
 
             <div className="space-y-2 text-xs">
               <div className="flex justify-between text-muted">
-                <span>Items subtotal</span>
+                <span>{t('orderDetail.itemsSubtotal')}</span>
                 <span className="tabular-nums font-semibold text-ink">{formatCurrency(order.subtotal)}</span>
               </div>
               <div className="flex justify-between text-muted">
-                <span>Delivery charge</span>
-                <span>{order.deliveryCharge === 0 ? 'FREE' : formatCurrency(order.deliveryCharge)}</span>
+                <span>{t('orderDetail.deliveryCharge')}</span>
+                <span>{order.deliveryCharge === 0 ? t('orderDetail.free') : formatCurrency(order.deliveryCharge)}</span>
               </div>
               {order.discount > 0 && (
                 <div className="flex justify-between text-forest font-medium">
-                  <span>Discount</span>
+                  <span>{t('orderDetail.discount')}</span>
                   <span className="tabular-nums">-{formatCurrency(order.discount)}</span>
                 </div>
               )}
               <div className="pt-3 border-t border-line flex justify-between items-baseline font-semibold text-ink">
-                <span className="text-sm">Total paid</span>
+                <span className="text-sm">{t('orderDetail.totalPaid')}</span>
                 <span className="text-base tabular-nums">{formatCurrency(order.total)}</span>
               </div>
             </div>
@@ -607,7 +626,7 @@ export const OrderDetailPage: React.FC = () => {
                 onClick={handleReorder}
                 icon={<RotateCcw className="w-4 h-4" />}
               >
-                Reorder harvest
+                {t('orderDetail.reorderHarvest')}
               </Button>
 
               {canCancel && (
@@ -618,7 +637,7 @@ export const OrderDetailPage: React.FC = () => {
                   onClick={() => setIsCancelConfirmOpen(true)}
                   icon={<XCircle className="w-4 h-4" />}
                 >
-                  Cancel order
+                  {t('orderDetail.cancelDemoOrder')}
                 </Button>
               )}
             </div>
@@ -631,10 +650,10 @@ export const OrderDetailPage: React.FC = () => {
         isOpen={isCancelConfirmOpen}
         onClose={() => setIsCancelConfirmOpen(false)}
         onConfirm={handleConfirmCancel}
-        title="Cancel Harvest Order?"
-        description="Are you sure you want to cancel this order? Produce reserved in today's harvest batch will be restocked to inventory."
-        confirmText="Yes, cancel order"
-        cancelText="Keep order"
+        title={t('orderDetail.cancelConfirmTitle')}
+        description={t('orderDetail.cancelConfirmDesc')}
+        confirmText={t('orderDetail.cancelConfirmBtn')}
+        cancelText={t('orderDetail.keepOrderBtn')}
         isDestructive={true}
       />
 
@@ -642,14 +661,14 @@ export const OrderDetailPage: React.FC = () => {
       <Drawer
         isOpen={isHelpDrawerOpen}
         onClose={() => setIsHelpDrawerOpen(false)}
-        title="Need help with this order?"
-        subtitle={`Reference: ${order.id}`}
+        title={t('orderDetail.helpDrawerTitle')}
+        subtitle={t('orderDetail.helpDrawerSubtitle', { id: order.id })}
       >
         <div className="space-y-4 text-xs text-ink">
           <div className="p-4 bg-cream rounded-[10px] border border-line space-y-2">
-            <p className="font-semibold text-ink">Farm Dispatch Helpline</p>
+            <p className="font-semibold text-ink">{t('orderDetail.helplineHeading')}</p>
             <p className="text-muted leading-relaxed">
-              If you need to change your morning delivery instructions or report an item issue, reach out to customer care.
+              {t('orderDetail.helplineDesc')}
             </p>
             <div className="pt-2 space-y-1.5">
               {(demoMode ? businessInfo : getApprovedBusinessInfo()) ? (
@@ -665,7 +684,7 @@ export const OrderDetailPage: React.FC = () => {
                 </>
               ) : (
                 <p className="text-[11px] text-muted">
-                  Customer support contact details will be displayed once configured.
+                  {t('orderDetail.helplineUnconfigured')}
                 </p>
               )}
             </div>
@@ -677,10 +696,10 @@ export const OrderDetailPage: React.FC = () => {
             fullWidth
             onClick={() => {
               setIsHelpDrawerOpen(false);
-              toast.info('Support ticket opened', `Support team notified regarding ${order.id}.`);
+              toast.info(t('orderDetail.supportOpenedTitle'), t('orderDetail.supportOpenedDesc', { id: order.id }));
             }}
           >
-            Report an issue with this delivery
+            {t('orderDetail.reportIssueBtn')}
           </Button>
         </div>
       </Drawer>

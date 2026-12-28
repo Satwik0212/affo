@@ -1,4 +1,6 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { Modal } from './Modal';
 import { Button } from './Button';
 import { AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
@@ -24,12 +26,16 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   title,
   description,
   preview,
-  confirmText = 'Confirm',
-  cancelText = 'Cancel',
+  confirmText,
+  cancelText,
   isDestructive = false,
   isLoading = false,
   iconType = 'warning',
 }) => {
+  const { t } = useTranslation();
+  const displayConfirm = confirmText ?? t('shared.confirmDialog.confirm');
+  const displayCancel = cancelText ?? t('shared.confirmDialog.cancel');
+
   return (
     <Modal isOpen={isOpen} onClose={onClose} maxWidth="sm" showCloseButton={false}>
       <div className="flex flex-col items-center text-center">
@@ -69,7 +75,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             onClick={onClose}
             disabled={isLoading}
           >
-            {cancelText}
+            {displayCancel}
           </Button>
           <Button
             type="button"
@@ -79,11 +85,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             onClick={onConfirm}
             isLoading={isLoading}
           >
-            {confirmText}
+            {displayConfirm}
           </Button>
         </div>
       </div>
     </Modal>
   );
 };
-

@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
+import { translateApiError, translateStatus } from '../../i18n/formatters';
 import confetti from 'canvas-confetti';
 import { useAppStore } from '../../store/AppStoreContext';
 import { ApiClientError } from '../../lib/api/client';
@@ -19,6 +22,7 @@ import {
 } from 'lucide-react';
 
 export const OrderSuccessPage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
@@ -59,7 +63,7 @@ export const OrderSuccessPage: React.FC = () => {
           if (err instanceof ApiClientError && err.status === 404) {
             setNotFound(true);
           } else {
-            setError(err instanceof Error ? err.message : 'Failed to load order');
+            setError(translateApiError(err, '__FAILED_TO_LOAD__', i18n.t.bind(i18n)));
           }
         }
       } finally {
@@ -97,7 +101,10 @@ export const OrderSuccessPage: React.FC = () => {
     if (error) {
       return (
         <div className="max-w-2xl mx-auto px-4 py-16">
-          <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+          <ErrorState
+            message={error === '__FAILED_TO_LOAD__' ? t('orderSuccess.failedToLoad') : error}
+            onRetry={() => setRetryTick((t) => t + 1)}
+          />
         </div>
       );
     }
@@ -105,9 +112,9 @@ export const OrderSuccessPage: React.FC = () => {
       return (
         <div className="max-w-[1280px] mx-auto px-4 py-20 text-center">
           <EmptyState
-            title="Order not found"
-            description={`No recorded order found with reference ID "${orderId}".`}
-            actionLabel="View All Orders"
+            title={t('orderSuccess.notFoundTitle')}
+            description={t('orderSuccess.notFoundDesc', { id: orderId ?? '' })}
+            actionLabel={t('orderSuccess.viewAllOrders')}
             onAction={() => navigate('/orders')}
           />
         </div>
@@ -120,25 +127,38 @@ export const OrderSuccessPage: React.FC = () => {
             <Check className="w-6 h-6 stroke-[2]" />
           </div>
           <h1 className="font-heading text-3xl font-medium text-ink">
-            Order placed successfully
+            {t('orderSuccess.heading')}
           </h1>
           <p className="text-sm text-muted max-w-sm mx-auto">
-            Order <span className="font-mono font-semibold text-ink">{apiOrder.number}</span> is{' '}
-            <span className="font-semibold text-ink">{apiOrder.status}</span>.
+            {i18n.language === 'hi' ? (
+              <>
+                ऑर्डर <span className="font-mono font-semibold text-ink">{apiOrder.number}</span> की स्थिति{' '}
+                <span className="font-semibold text-ink">{translateStatus(apiOrder.status, t)}</span> है।
+              </>
+            ) : (
+              <>
+                Order <span className="font-mono font-semibold text-ink">{apiOrder.number}</span> is{' '}
+                <span className="font-semibold text-ink">{translateStatus(apiOrder.status, t)}</span>.
+              </>
+            )}
           </p>
         </div>
 
         <div className="bg-white rounded-card border border-line p-6 sm:p-8 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-line pb-3">
             <div>
-              <span className="text-muted">Payment Status: </span>
-              <span className="font-mono font-semibold text-ink">{apiOrder.payment_status}</span>
+              <span className="text-muted">{t('orderSuccess.paymentStatus')} </span>
+              <span className="font-mono font-semibold text-ink">
+                {translateStatus(apiOrder.payment_status, t)}
+              </span>
             </div>
             {apiOrder.payment_method && (
               <div>
-                <span className="text-muted">Method: </span>
+                <span className="text-muted">{t('orderSuccess.method')} </span>
                 <span className="font-mono font-semibold text-ink uppercase">
-                  {apiOrder.payment_method === 'cod' ? 'Cash on Delivery (COD)' : apiOrder.payment_method}
+                  {apiOrder.payment_method === 'cod'
+                    ? t('orderSuccess.codLabel')
+                    : t(`paymentMethods.${apiOrder.payment_method}`, { defaultValue: apiOrder.payment_method })}
                 </span>
               </div>
             )}
@@ -152,7 +172,9 @@ export const OrderSuccessPage: React.FC = () => {
                     {item.unit ? ` (${item.unit})` : ''} x {item.quantity}
                   </p>
                   {item.sku && (
-                    <p className="text-[11px] text-muted font-mono">SKU: {item.sku}</p>
+                    <p className="text-[11px] text-muted font-mono">
+                      {t('orderSuccess.skuPrefix', { sku: item.sku })}
+                    </p>
                   )}
                 </div>
                 <span className="font-medium tabular-nums shrink-0">
@@ -162,15 +184,15 @@ export const OrderSuccessPage: React.FC = () => {
             ))}
           </div>
           <div className="flex justify-between text-sm font-semibold text-ink pt-3 border-t border-line">
-            <span>Total</span>
+            <span>{t('orderSuccess.total')}</span>
             <span className="tabular-nums">{formatCurrency(apiOrder.total.amount_minor / 100)}</span>
           </div>
           <div className="pt-2 flex gap-3">
             <Button variant="primary" size="md" fullWidth onClick={() => navigate(`/orders/${apiOrder.id}`)}>
-              View Order Details
+              {t('orderSuccess.viewOrderDetails')}
             </Button>
             <Button variant="outline" size="md" fullWidth onClick={() => navigate('/shop')}>
-              Continue Shopping
+              {t('orderSuccess.continueShopping')}
             </Button>
           </div>
         </div>
@@ -184,9 +206,9 @@ export const OrderSuccessPage: React.FC = () => {
     return (
       <div className="max-w-[1280px] mx-auto px-4 py-20 text-center">
         <EmptyState
-          title="Order not found"
-          description={`No recorded order found with reference ID "${orderId}".`}
-          actionLabel="View All Orders"
+          title={t('orderSuccess.notFoundTitle')}
+          description={t('orderSuccess.notFoundDesc', { id: orderId ?? '' })}
+          actionLabel={t('orderSuccess.viewAllOrders')}
           onAction={() => navigate('/orders')}
         />
       </div>
@@ -195,12 +217,12 @@ export const OrderSuccessPage: React.FC = () => {
 
   const paymentMethodLabel =
     order.paymentMethod === 'upi'
-      ? 'UPI'
+      ? t('paymentMethods.upi')
       : order.paymentMethod === 'card_netbanking'
-      ? 'Card / NetBanking'
+      ? t('paymentMethods.card_netbanking')
       : order.paymentMethod === 'wallet'
-      ? 'Annapurna Wallet'
-      : 'Cash on Delivery';
+      ? t('paymentMethods.wallet')
+      : t('paymentMethods.cod');
 
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16 space-y-8 pb-24">
@@ -210,10 +232,10 @@ export const OrderSuccessPage: React.FC = () => {
           <Check className="w-6 h-6 stroke-[2]" />
         </div>
         <h1 className="font-heading text-3xl font-medium text-ink">
-          Order placed successfully
+          {t('orderSuccess.heading')}
         </h1>
         <p className="text-sm text-muted max-w-sm mx-auto">
-          Your harvest order has been received and scheduled for morning dispatch.
+          {t('orderSuccess.demoSummary')}
         </p>
       </div>
 
@@ -221,13 +243,13 @@ export const OrderSuccessPage: React.FC = () => {
       <div className="bg-white rounded-card border border-line p-6 sm:p-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-line gap-2">
           <div>
-            <span className="text-xs text-muted block">Order ID</span>
+            <span className="text-xs text-muted block">{t('orderSuccess.orderId')}</span>
             <div className="font-mono text-base font-semibold text-ink mt-0.5">
               {order.id}
             </div>
           </div>
           <div className="text-left sm:text-right">
-            <span className="text-xs text-muted block">Placed on</span>
+            <span className="text-xs text-muted block">{t('orderSuccess.placedOn')}</span>
             <div className="text-xs font-medium text-ink mt-0.5">
               {formatDateTime(order.createdAt)}
             </div>
@@ -239,17 +261,17 @@ export const OrderSuccessPage: React.FC = () => {
           <div className="p-3 bg-cream rounded-[8px] border border-line space-y-1">
             <div className="flex items-center gap-1.5 text-muted font-medium">
               <Clock className="w-3.5 h-3.5 text-forest" />
-              <span>Delivery Slot</span>
+              <span>{t('orderSuccess.deliverySlot')}</span>
             </div>
             <div className="font-semibold text-ink">
-              {order.deliverySlot || 'Morning 6:00 AM – 9:00 AM'}
+              {order.deliverySlot || t('orderSuccess.defaultSlot')}
             </div>
           </div>
 
           <div className="p-3 bg-cream rounded-[8px] border border-line space-y-1">
             <div className="flex items-center gap-1.5 text-muted font-medium">
               <MapPin className="w-3.5 h-3.5 text-forest" />
-              <span>Delivery Address</span>
+              <span>{t('orderSuccess.deliveryAddress')}</span>
             </div>
             <div className="font-semibold text-ink truncate">
               {order.deliveryAddress.locality}, {order.deliveryAddress.city}
@@ -259,7 +281,7 @@ export const OrderSuccessPage: React.FC = () => {
           <div className="p-3 bg-cream rounded-[8px] border border-line space-y-1">
             <div className="flex items-center gap-1.5 text-muted font-medium">
               <CreditCard className="w-3.5 h-3.5 text-forest" />
-              <span>Payment</span>
+              <span>{t('orderSuccess.payment')}</span>
             </div>
             <div className="font-semibold text-ink truncate">
               {paymentMethodLabel}
@@ -270,7 +292,7 @@ export const OrderSuccessPage: React.FC = () => {
         {/* Items List Summary */}
         <div className="pt-2 border-t border-line space-y-2">
           <span className="text-xs font-semibold text-muted uppercase tracking-wider block">
-            Items Ordered ({order.items.length})
+            {t('orderSuccess.itemsOrdered', { count: order.items.length })}
           </span>
           <div className="divide-y divide-line">
             {order.items.map((item, idx) => (
@@ -290,21 +312,21 @@ export const OrderSuccessPage: React.FC = () => {
         {/* Price Breakdown */}
         <div className="pt-3 border-t border-line space-y-1.5 text-xs">
           <div className="flex justify-between text-muted">
-            <span>Subtotal</span>
+            <span>{t('orderSuccess.subtotal')}</span>
             <span className="tabular-nums">{formatCurrency(order.subtotal)}</span>
           </div>
           <div className="flex justify-between text-muted">
-            <span>Delivery</span>
-            <span>{order.deliveryCharge === 0 ? 'FREE' : formatCurrency(order.deliveryCharge)}</span>
+            <span>{t('orderSuccess.delivery')}</span>
+            <span>{order.deliveryCharge === 0 ? t('orderSuccess.free') : formatCurrency(order.deliveryCharge)}</span>
           </div>
           {order.discount > 0 && (
             <div className="flex justify-between text-forest font-medium">
-              <span>Discount</span>
+              <span>{t('orderSuccess.discount')}</span>
               <span className="tabular-nums">-{formatCurrency(order.discount)}</span>
             </div>
           )}
           <div className="pt-2 border-t border-line flex justify-between items-baseline font-semibold text-ink">
-            <span className="text-sm">Total</span>
+            <span className="text-sm">{t('orderSuccess.total')}</span>
             <span className="text-base tabular-nums">{formatCurrency(order.total)}</span>
           </div>
         </div>
@@ -317,7 +339,7 @@ export const OrderSuccessPage: React.FC = () => {
             fullWidth
             onClick={() => navigate(`/orders/${order.id}`)}
           >
-            Track Order
+            {t('orderSuccess.trackOrder')}
           </Button>
           <Button
             variant="outline"
@@ -325,7 +347,7 @@ export const OrderSuccessPage: React.FC = () => {
             fullWidth
             onClick={() => navigate('/shop')}
           >
-            Continue Shopping
+            {t('orderSuccess.continueShopping')}
           </Button>
         </div>
       </div>

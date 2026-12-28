@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { Product } from '../../types';
 import { useAppStore } from '../../store/AppStoreContext';
 import { isDemoMode } from '../../lib/api/config';
@@ -41,6 +43,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   hasMultipleVariants,
   singleVariantId,
 }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { cart, addToCart, updateCartQty, removeFromCart, getCategoryById } = useAppStore();
   const toast = useToast();
@@ -101,8 +104,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const trimmedDescription = product.description?.trim() ?? '';
 
   const displayPrice =
-    priceLabel ??
-    (product.price !== undefined ? formatCurrency(product.price) : 'View options');
+    priceLabel === 'View options'
+      ? t('common.viewOptions')
+      : priceLabel ??
+        (product.price !== undefined ? formatCurrency(product.price) : t('common.viewOptions'));
 
   const imageUrl = getProductImageUrl(product.id, product.image);
 
@@ -116,7 +121,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     }
     if (demoMode) {
       addToCart(product.id, 1);
-      toast.success('Added to basket', `${product.name} (${product.unitLabel})`);
+      toast.success(t('productCard.addedTitle'), `${product.name} (${product.unitLabel})`);
       return;
     }
     if (!singleVariantId || apiBusy) return;
@@ -125,14 +130,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       const res = await ordersApi.upsertCartItem(singleVariantId, 1);
       const line = res.items?.find((item) => item.variant_id === singleVariantId);
       setApiCartQty(line?.quantity ?? 1);
-      toast.success('Added to basket', `${product.name} (${product.unitLabel})`);
+      toast.success(t('productCard.addedTitle'), `${product.name} (${product.unitLabel})`);
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
-        toast.info('Sign in required', 'Please sign in to add items to your basket.');
+        toast.info(t('productCard.signInRequired'), t('productCard.signInToAdd'));
         navigate('/login');
         return;
       }
-      toast.error('Could not add item', err instanceof Error ? err.message : 'Please try again.');
+      toast.error(t('productCard.addFailed'), err instanceof Error ? err.message : t('productCard.tryAgain'));
     } finally {
       setApiBusy(false);
     }
@@ -161,11 +166,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       }
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
-        toast.info('Sign in required', 'Please sign in to update your basket.');
+        toast.info(t('productCard.signInRequired'), t('productCard.signInToUpdate'));
         navigate('/login');
         return;
       }
-      toast.error('Could not update quantity', err instanceof Error ? err.message : 'Please try again.');
+      toast.error(t('productCard.updateFailed'), err instanceof Error ? err.message : t('productCard.tryAgain'));
     } finally {
       setApiBusy(false);
     }
@@ -183,7 +188,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     if (isOutOfStock) {
       return (
         <span className="px-2.5 py-1 text-[11px] text-muted bg-cream rounded-[8px] border border-line select-none font-medium whitespace-nowrap">
-          Sold out
+          {t('common.soldOut')}
         </span>
       );
     }
@@ -193,7 +198,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           to={`/product/${product.id}`}
           className="h-9 sm:h-8 px-2.5 sm:px-3 bg-white hover:bg-mint/40 text-forest border border-forest rounded-[8px] text-xs font-bold transition-colors inline-flex items-center justify-center whitespace-nowrap"
         >
-          Options
+          {t('common.options')}
         </Link>
       );
     }
@@ -201,9 +206,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       return (
         <span
           className="px-2.5 py-1 text-[11px] text-muted bg-cream rounded-[8px] border border-line select-none font-medium whitespace-nowrap"
-          title="Live cart requires variant-aware cart integration"
+          title={t('productCard.cartUnavailableApi')}
         >
-          Unavailable
+          {t('common.unavailable')}
         </span>
       );
     }
@@ -230,7 +235,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           compactBtn ? 'h-9 sm:h-8 px-2.5' : 'h-9 sm:h-8 px-3 sm:px-4'
         }`}
       >
-        ADD
+        {t('common.add')}
       </button>
     );
   };
@@ -261,17 +266,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <div className="absolute top-2 left-2 flex flex-col gap-1 z-10">
               {discountPercent !== null && discountPercent > 0 && !isOutOfStock && (
                 <span className="bg-red text-white text-[11px] font-bold px-2 py-0.5 rounded-[6px] shadow-2xs tracking-tight">
-                  {discountPercent}% OFF
+                  {t('common.offBadge', { percent: discountPercent })}
                 </span>
               )}
               {isOutOfStock && (
                 <span className="bg-ink/80 backdrop-blur-xs text-white text-[11px] font-medium px-2 py-0.5 rounded-[6px] shadow-2xs">
-                  Sold out
+                  {t('common.soldOut')}
                 </span>
               )}
               {isLowStock && (
                 <span className="bg-marigold text-white text-[11px] font-medium px-2 py-0.5 rounded-[6px] shadow-2xs">
-                  Low stock
+                  {t('common.lowStock')}
                 </span>
               )}
             </div>
@@ -291,8 +296,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 setIsQuickViewOpen(true);
               }}
               className="hidden [@media(hover:hover)]:flex absolute top-2 right-2 z-10 w-7 h-7 rounded-lg bg-white/95 text-ink border border-line items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-xs"
-              title="Quick preview"
-              aria-label="Quick preview"
+              title={t('common.quickPreview')}
+              aria-label={t('common.quickPreview')}
             >
               <Eye className="w-3.5 h-3.5 stroke-[1.5]" />
             </button>
@@ -365,12 +370,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <div className="absolute top-1.5 left-1.5 flex flex-col gap-1 z-10">
               {discountPercent !== null && discountPercent > 0 && !isOutOfStock && (
                 <span className="bg-red text-white text-[10px] font-bold px-1.5 py-0.5 rounded-[5px] shadow-2xs">
-                  {discountPercent}% OFF
+                  {t('common.offBadge', { percent: discountPercent })}
                 </span>
               )}
               {isOutOfStock && (
                 <span className="bg-ink/80 text-white text-[10px] font-medium px-1.5 py-0.5 rounded-[5px] shadow-2xs">
-                  Sold out
+                  {t('common.soldOut')}
                 </span>
               )}
             </div>
@@ -456,17 +461,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="absolute top-2 left-2 flex flex-col items-start gap-1 z-10">
             {discountPercent !== null && discountPercent > 0 && !isOutOfStock && (
               <span className="bg-red text-white text-[11px] font-bold px-2 py-0.5 rounded-[6px] shadow-2xs tracking-tight">
-                {discountPercent}% OFF
+                {t('common.offBadge', { percent: discountPercent })}
               </span>
             )}
             {isOutOfStock && (
               <span className="bg-ink/80 backdrop-blur-xs text-white text-[11px] font-medium px-2 py-0.5 rounded-[6px] shadow-2xs">
-                Sold out
+                {t('common.soldOut')}
               </span>
             )}
             {isLowStock && (
               <span className="bg-marigold text-white text-[11px] font-semibold px-2 py-0.5 rounded-[6px] shadow-2xs">
-                Only {product.stockQuantity} left
+                {t('common.onlyLeft', { count: product.stockQuantity })}
               </span>
             )}
           </div>
@@ -479,8 +484,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               setIsQuickViewOpen(true);
             }}
             className="hidden [@media(hover:hover)]:flex absolute top-2 right-2 z-10 w-7 h-7 rounded-lg bg-white/95 text-ink border border-line items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shadow-xs hover:bg-forest hover:text-white hover:border-forest"
-            title="Quick preview"
-            aria-label="Quick preview"
+            title={t('common.quickPreview')}
+            aria-label={t('common.quickPreview')}
           >
             <Eye className="w-3.5 h-3.5 stroke-[1.5]" />
           </button>
@@ -555,7 +560,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             />
             {discountPercent !== null && discountPercent > 0 && (
               <span className="absolute top-2.5 left-2.5 bg-red text-white text-xs font-bold px-2 py-0.5 rounded-[6px] shadow-2xs">
-                {discountPercent}% OFF
+                {t('common.offBadge', { percent: discountPercent })}
               </span>
             )}
           </div>
@@ -563,7 +568,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="space-y-4 text-left">
             <div>
               <span className="text-[12px] font-mono uppercase tracking-wider text-leaf font-semibold">
-                {category?.name || 'Farm Produce'}
+                {category?.name || t('productCard.farmProduceFallback')}
               </span>
               <h3 className="font-heading text-xl sm:text-2xl font-medium text-ink mt-1">
                 {product.name}
@@ -579,10 +584,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
             <div className="p-3 bg-cream/80 rounded-xl border border-line/60 space-y-1">
               <div className="text-[12px] font-semibold uppercase text-forest flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" /> Direct Harvest Standard
+                <ShieldCheck className="w-3.5 h-3.5" /> {t('productCard.directHarvestStandard')}
               </div>
               <p className="text-[12px] text-muted leading-tight">
-                Ozone bubble washed and screened for safe morning delivery.
+                {t('productCard.directHarvestDesc')}
               </p>
             </div>
 
@@ -600,7 +605,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <div className="pt-2">
               {isOutOfStock ? (
                 <span className="text-xs text-muted font-medium bg-cream px-4 py-2 rounded-lg border border-line inline-block">
-                  Currently out of stock
+                  {t('productCard.currentlyOutOfStock')}
                 </span>
               ) : requiresVariantSelection ? (
                 <Button
@@ -612,7 +617,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     navigate(`/product/${product.id}`);
                   }}
                 >
-                  View options
+                  {t('common.viewOptions')}
                 </Button>
               ) : !demoMode && !singleVariantId ? (
                 <Button
@@ -621,7 +626,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   fullWidth
                   disabled
                 >
-                  Cart unavailable in API mode
+                  {t('productCard.cartUnavailableApi')}
                 </Button>
               ) : cartQty > 0 ? (
                 <div className="flex items-center gap-3">
@@ -635,7 +640,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     onChange={handleQtyChange}
                     size="md"
                   />
-                  <span className="text-xs text-forest font-medium">In your basket</span>
+                  <span className="text-xs text-forest font-medium">{t('productCard.inYourBasket')}</span>
                 </div>
               ) : (
                 <Button
@@ -646,7 +651,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   onClick={handleAddToCart}
                   icon={<Plus className="w-4 h-4 stroke-[2.5]" />}
                 >
-                  Add to basket ({displayPrice})
+                  {t('productCard.addToBasket', { price: displayPrice })}
                 </Button>
               )}
             </div>

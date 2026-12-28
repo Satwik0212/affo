@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
+import i18n, { syncDocumentLanguage } from '../../i18n';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminTopbar } from './AdminTopbar';
 import { useAppStore } from '../../store/AppStoreContext';
@@ -26,6 +27,13 @@ export const AdminLayout: React.FC = () => {
   const [apiAuthError, setApiAuthError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const location = useLocation();
+
+  useEffect(() => {
+    syncDocumentLanguage('en');
+    if (i18n.language !== 'en') {
+      void i18n.changeLanguage('en');
+    }
+  }, []);
 
   useEffect(() => {
     if (demoMode) return;

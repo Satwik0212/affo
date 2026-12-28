@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
+import { translateApiError } from '../../i18n/formatters';
 import { ArrowRight, Lock, Mail } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { authApi } from '../../lib/api/auth';
-import { ApiClientError } from '../../lib/api/client';
 import { isDemoMode } from '../../lib/api/config';
 
 export const LoginPage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const location = useLocation();
@@ -23,10 +26,10 @@ export const LoginPage: React.FC = () => {
   const validate = (): boolean => {
     const nextErrors: { identifier?: string; password?: string } = {};
     if (!identifier.trim()) {
-      nextErrors.identifier = 'Enter your email address or mobile number.';
+      nextErrors.identifier = t('auth.identifierRequired');
     }
     if (!password) {
-      nextErrors.password = 'Enter your password.';
+      nextErrors.password = t('auth.passwordRequired');
     }
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -39,9 +42,7 @@ export const LoginPage: React.FC = () => {
     if (!validate()) return;
 
     if (demoMode) {
-      setStatusMessage(
-        'Demo mode uses the built-in sample customer profile. Live sign-in is disabled.'
-      );
+      setStatusMessage(t('auth.loginDemoSubmitMsg'));
       return;
     }
 
@@ -50,11 +51,7 @@ export const LoginPage: React.FC = () => {
       await authApi.login({ identifier: identifier.trim(), password });
       navigate(from, { replace: true });
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setApiError(err.message);
-      } else {
-        setApiError(err instanceof Error ? err.message : 'Unable to sign in right now.');
-      }
+      setApiError(translateApiError(err, t('auth.unableToSignIn'), t));
     } finally {
       setSubmitting(false);
     }
@@ -65,10 +62,10 @@ export const LoginPage: React.FC = () => {
       <div className="w-full max-w-md bg-white rounded-card border border-line p-8 space-y-6 shadow-2xs">
         <div className="space-y-1.5">
           <h1 className="font-heading text-2xl sm:text-3xl font-medium text-ink">
-            Sign in
+            {t('auth.loginTitle')}
           </h1>
           <p className="text-xs text-muted">
-            Access your orders, saved addresses, and account settings.
+            {t('auth.loginSubtitle')}
           </p>
         </div>
 
@@ -77,17 +74,17 @@ export const LoginPage: React.FC = () => {
             role="note"
             className="p-3.5 rounded-[10px] border border-amber-200 bg-amber-50 text-xs text-amber-800"
           >
-            Demo mode active: browse the sample customer profile on the Account page without signing in.
+            {t('auth.loginDemoNote')}
           </div>
         )}
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <Input
-            label="Email or Mobile"
+            label={t('auth.identifierLabel')}
             type="text"
             name="identifier"
             autoComplete="username"
-            placeholder="you@example.com or 9876543210"
+            placeholder={t('auth.identifierPlaceholder')}
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
             error={errors.identifier}
@@ -96,11 +93,11 @@ export const LoginPage: React.FC = () => {
           />
 
           <Input
-            label="Password"
+            label={t('auth.passwordLabel')}
             type="password"
             name="password"
             autoComplete="current-password"
-            placeholder="Enter your password"
+            placeholder={t('auth.passwordPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             error={errors.password}
@@ -128,14 +125,14 @@ export const LoginPage: React.FC = () => {
             isLoading={submitting}
             icon={<ArrowRight className="w-4 h-4" />}
           >
-            {demoMode ? 'Continue in Demo Mode' : 'Sign in'}
+            {demoMode ? t('auth.continueDemo') : t('auth.signInCta')}
           </Button>
         </form>
 
         <div className="pt-2 border-t border-line flex items-center justify-between text-xs text-muted">
-          <span>New to Annapurna?</span>
+          <span>{t('auth.newToAnnapurna')}</span>
           <Link to="/register" className="font-semibold text-forest hover:underline">
-            Create an account
+            {t('auth.createAccountLink')}
           </Link>
         </div>
       </div>

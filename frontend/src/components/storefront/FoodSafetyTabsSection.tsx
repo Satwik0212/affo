@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import {
   ChevronLeft,
   ChevronRight,
@@ -72,34 +74,6 @@ const WASH_STAGES = [
   },
 ];
 
-const NITRATE_COMPARISON = [
-  {
-    level: 'Normal Natural Levels (Benefits)',
-    tone: 'good' as const,
-    effect:
-      'Natural nitrates found in fresh vegetables convert into Nitric Oxide in the body, helping relax blood vessels, support healthy blood pressure (BP), and promote heart health.',
-  },
-  {
-    level: 'Excess Levels (Risks)',
-    tone: 'risk' as const,
-    effect:
-      'When farms overuse urea or chemical fertilizers, or produce is stale and poorly stored, nitrate can convert into nitrite.',
-  },
-];
-
-const NITRATE_RISKS = [
-  {
-    title: 'Blue Baby Syndrome (Methemoglobinemia)',
-    description:
-      'In infants (especially under 6 months), excess nitrate reduces the blood’s ability to carry oxygen, which can cause bluish skin.',
-  },
-  {
-    title: 'Long-Term Cancer Risk',
-    description:
-      'Excess nitrite can combine with certain compounds in the stomach to form nitrosamines, linked to a higher long-term risk of stomach and intestinal cancers.',
-  },
-];
-
 const NEWS_CLIPPINGS: NewsClipping[] = [
   {
     id: 'db-star-drain-water',
@@ -143,17 +117,62 @@ const NEWS_CLIPPINGS: NewsClipping[] = [
   },
 ];
 
-const TABS: { id: SafetyTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'news', label: 'News Reports', icon: Newspaper },
-  { id: 'ozone', label: 'Ozone Wash', icon: Sparkles },
-  { id: 'nitrate', label: 'Nitrate Guide', icon: FlaskConical },
-];
-
 export const FoodSafetyTabsSection: React.FC = () => {
+  const { t } = useTranslation();
   const location = useLocation();
   const [activeTab, setActiveTab] = useState<SafetyTab>('news');
   const [slideIndex, setSlideIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+
+  const tabs: { id: SafetyTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: 'news', label: t('foodSafety.tabs.news'), icon: Newspaper },
+    { id: 'ozone', label: t('foodSafety.tabs.ozone'), icon: Sparkles },
+    { id: 'nitrate', label: t('foodSafety.tabs.nitrate'), icon: FlaskConical },
+  ];
+
+  const localizedClippings = NEWS_CLIPPINGS.map((clip) => ({
+    ...clip,
+    dateLabel: t(`foodSafety.clippings.${clip.id}.dateLabel`),
+    title: t(`foodSafety.clippings.${clip.id}.title`),
+    summary: t(`foodSafety.clippings.${clip.id}.summary`),
+  }));
+
+  const localizedStages = WASH_STAGES.map((stage) => ({
+    ...stage,
+    title: t(`foodSafety.ozoneStages.${stage.step}.title`),
+    description: t(`foodSafety.ozoneStages.${stage.step}.description`),
+  }));
+
+  const benefitKeys = ['pesticide', 'bacteria', 'molds', 'waxes'] as const;
+  const localizedBenefits = OZONE_BENEFITS.map((item, idx) => ({
+    ...item,
+    title: t(`foodSafety.ozoneBenefits.${benefitKeys[idx]}.title`),
+    description: t(`foodSafety.ozoneBenefits.${benefitKeys[idx]}.description`),
+  }));
+
+  const localizedNitrateComparison = [
+    {
+      level: t('foodSafety.nitrateComparison.goodLevel'),
+      tone: 'good' as const,
+      effect: t('foodSafety.nitrateComparison.goodEffect'),
+    },
+    {
+      level: t('foodSafety.nitrateComparison.riskLevel'),
+      tone: 'risk' as const,
+      effect: t('foodSafety.nitrateComparison.riskEffect'),
+    },
+  ];
+
+  const localizedNitrateRisks = [
+    {
+      title: t('foodSafety.nitrateRisks.blueBabyTitle'),
+      description: t('foodSafety.nitrateRisks.blueBabyDesc'),
+    },
+    {
+      title: t('foodSafety.nitrateRisks.cancerTitle'),
+      description: t('foodSafety.nitrateRisks.cancerDesc'),
+    },
+  ];
 
   useEffect(() => {
     if (location.hash === '#ozone-wash') {
@@ -165,8 +184,8 @@ export const FoodSafetyTabsSection: React.FC = () => {
     }
   }, [location.hash]);
 
-  const selectedClipping = selectedIndex !== null ? NEWS_CLIPPINGS[selectedIndex] : null;
-  const maxDesktopSlide = Math.max(0, NEWS_CLIPPINGS.length - 3);
+  const selectedClipping = selectedIndex !== null ? localizedClippings[selectedIndex] : null;
+  const maxDesktopSlide = Math.max(0, localizedClippings.length - 3);
 
   const handleSliderPrev = () => {
     const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
@@ -212,27 +231,23 @@ export const FoodSafetyTabsSection: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-5 border-b border-line">
           <div className="space-y-2 max-w-2xl">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] font-semibold uppercase tracking-eyebrow text-forest">
-              <span>Food-Safety Awareness</span>
-              <span className="text-muted/60" aria-hidden="true">•</span>
-              <span>Serving Health</span>
-              <span className="text-muted/60" aria-hidden="true">•</span>
-              <span>Naturally • Scientifically • Responsibly</span>
+              <span>{t('foodSafety.eyebrow')}</span>
             </div>
             <h2 className="font-heading text-2xl sm:text-3xl font-medium text-ink">
-              Why ozone cleaning &amp; nitrate screening matter
+              {t('foodSafety.heading')}
             </h2>
             <p className="font-sans text-xs sm:text-sm text-muted leading-relaxed">
-              Transparent food-safety practices — from triple-stage ozone bubble washing and batch nitrate screening to published local news clippings.
+              {t('foodSafety.subheading')}
             </p>
           </div>
 
           {/* 3 Interactive Tabs */}
           <div
             role="tablist"
-            aria-label="Food safety and news report tabs"
+            aria-label={t('foodSafety.tabListAria')}
             className="inline-flex flex-wrap items-center gap-1.5 rounded-[12px] bg-white border border-line p-1.5 self-start lg:self-auto"
           >
-            {TABS.map((tab) => {
+            {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
@@ -268,27 +283,33 @@ export const FoodSafetyTabsSection: React.FC = () => {
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="font-sans text-xs sm:text-sm text-muted leading-relaxed max-w-2xl">
-                Recent local newspaper clippings showing why polluted irrigation water, chemical adulteration, and unscreened produce require careful handling. Click any clipping to read full-size.
+                {t('foodSafety.newsDesc')}
               </p>
               <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                 <button
                   type="button"
                   onClick={handleSliderPrev}
-                  aria-label="Previous news clippings"
+                  aria-label={t('foodSafety.prevClippings')}
                   className="w-9 h-9 rounded-full border border-line bg-white hover:bg-mint/40 flex items-center justify-center text-ink transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <span className="text-[13px] font-mono text-ink/80 px-1">
-                  <span className="lg:hidden">{slideIndex + 1} of {NEWS_CLIPPINGS.length}</span>
+                  <span className="lg:hidden">
+                    {t('foodSafety.mobileCounter', { current: slideIndex + 1, total: localizedClippings.length })}
+                  </span>
                   <span className="hidden lg:inline">
-                    {desktopStart + 1}–{Math.min(desktopStart + 3, NEWS_CLIPPINGS.length)} of {NEWS_CLIPPINGS.length}
+                    {t('foodSafety.desktopCounter', {
+                      start: desktopStart + 1,
+                      end: Math.min(desktopStart + 3, localizedClippings.length),
+                      total: localizedClippings.length,
+                    })}
                   </span>
                 </span>
                 <button
                   type="button"
                   onClick={handleSliderNext}
-                  aria-label="Next news clippings"
+                  aria-label={t('foodSafety.nextClippings')}
                   className="w-9 h-9 rounded-full border border-line bg-white hover:bg-mint/40 flex items-center justify-center text-ink transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -300,7 +321,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
             <div className="overflow-hidden">
               {/* Mobile: 1 card visible; Desktop (lg+): 3 cards visible */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                {NEWS_CLIPPINGS.map((clip, idx) => {
+                {localizedClippings.map((clip, idx) => {
                   const isVisibleMobile = idx === slideIndex;
                   const isVisibleDesktop = idx >= desktopStart && idx < desktopStart + 3;
                   return (
@@ -321,7 +342,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
                         />
                         <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-forest-deep/90 text-white px-3 py-1.5 text-[12px] font-semibold backdrop-blur-xs">
                           <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
-                          Read Clipping
+                          {t('foodSafety.readClipping')}
                         </span>
                       </div>
                       <div className="p-5 space-y-2 flex-1 flex flex-col">
@@ -343,7 +364,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
             </div>
 
             <p className="font-sans text-[12px] text-muted border-t border-line pt-4 leading-relaxed">
-              Note: Published newspaper clippings are shared strictly for public food-safety awareness and remain credited to their respective newspapers.
+              {t('foodSafety.disclaimer')}
             </p>
           </div>
         )}
@@ -357,13 +378,13 @@ export const FoodSafetyTabsSection: React.FC = () => {
             className="space-y-6"
           >
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {WASH_STAGES.map((stage) => (
+              {localizedStages.map((stage) => (
                 <div
                   key={stage.step}
                   className="rounded-card border border-line bg-white p-5 space-y-2 shadow-soft"
                 >
                   <span className="inline-flex items-center justify-center rounded-full bg-mint px-2.5 py-0.5 text-[12px] font-mono font-semibold text-forest-deep">
-                    Step {stage.step}
+                    {t('process.stepLabel', { step: stage.step })}
                   </span>
                   <h3 className="font-heading text-lg font-medium text-ink">
                     {stage.title}
@@ -377,10 +398,10 @@ export const FoodSafetyTabsSection: React.FC = () => {
 
             <div className="space-y-3">
               <h3 className="font-heading text-xl font-medium text-ink">
-                What Ozonated Water Helps Reduce on Produce
+                {t('foodSafety.ozoneBenefitsHeading')}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {OZONE_BENEFITS.map((item) => {
+                {localizedBenefits.map((item) => {
                   const Icon = item.icon;
                   return (
                     <div
@@ -417,15 +438,15 @@ export const FoodSafetyTabsSection: React.FC = () => {
                 <thead className="bg-mint/40 border-b border-line">
                   <tr>
                     <th scope="col" className="px-5 py-3.5 font-semibold text-ink w-[34%]">
-                      Nitrate Level
+                      {t('foodSafety.nitrateLevelCol')}
                     </th>
                     <th scope="col" className="px-5 py-3.5 font-semibold text-ink">
-                      Effect on the Body
+                      {t('foodSafety.nitrateEffectCol')}
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {NITRATE_COMPARISON.map((row) => (
+                  {localizedNitrateComparison.map((row) => (
                     <tr key={row.level}>
                       <td
                         className={`px-5 py-4 align-top font-semibold ${
@@ -447,11 +468,11 @@ export const FoodSafetyTabsSection: React.FC = () => {
               <div className="flex items-center gap-2 text-amber-900">
                 <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <h3 className="font-sans text-[13px] font-semibold uppercase tracking-wider">
-                  Key Risks of Excess Nitrate / Nitrite
+                  {t('foodSafety.nitrateRisksHeading')}
                 </h3>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {NITRATE_RISKS.map((risk) => (
+                {localizedNitrateRisks.map((risk) => (
                   <div
                     key={risk.title}
                     className="rounded-[12px] bg-white/90 border border-amber-200/80 p-4 space-y-1"
@@ -471,10 +492,10 @@ export const FoodSafetyTabsSection: React.FC = () => {
               <div className="space-y-1">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-amber-800">
                   <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                  HACCP Certification — In Progress
+                  {t('foodSafety.haccpBadge')}
                 </span>
                 <p className="font-sans text-[13px] text-muted leading-relaxed">
-                  Our packing stations follow sanitized, gloved handling and freshness checkpoints while our formal HACCP certification process is underway.
+                  {t('foodSafety.haccpDesc')}
                 </p>
               </div>
             </div>
@@ -513,22 +534,22 @@ export const FoodSafetyTabsSection: React.FC = () => {
                   variant="outline"
                   size="sm"
                   onClick={handlePrevClipping}
-                  aria-label="Previous clipping"
+                  aria-label={t('foodSafety.prevClipping')}
                 >
                   <ChevronLeft className="w-4 h-4 mr-1" aria-hidden="true" />
-                  Previous
+                  {t('foodSafety.previous')}
                 </Button>
                 <span className="text-[12px] font-mono text-muted px-1">
-                  {(selectedIndex ?? 0) + 1} / {NEWS_CLIPPINGS.length}
+                  {(selectedIndex ?? 0) + 1} / {localizedClippings.length}
                 </span>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleNextClipping}
-                  aria-label="Next clipping"
+                  aria-label={t('foodSafety.nextClipping')}
                 >
-                  Next
+                  {t('foodSafety.next')}
                   <ChevronRight className="w-4 h-4 ml-1" aria-hidden="true" />
                 </Button>
               </div>
@@ -538,7 +559,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
                 size="sm"
                 onClick={() => setSelectedIndex(null)}
               >
-                Close
+                {t('foodSafety.close')}
               </Button>
             </div>
           </div>

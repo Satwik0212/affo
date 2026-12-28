@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
+import { translateApiError } from '../../i18n/formatters';
 import { useAppStore } from '../../store/AppStoreContext';
 import { authApi, type AuthCustomer } from '../../lib/api/auth';
 import { addressesApi, type AddressDto } from '../../lib/api/addresses';
@@ -23,6 +26,7 @@ import {
 } from 'lucide-react';
 
 export const AccountPage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const { currentCustomer, orders, resetDemoData } = useAppStore();
@@ -55,7 +59,7 @@ export const AccountPage: React.FC = () => {
             navigate('/login', { replace: true });
             return;
           }
-          setError(err instanceof Error ? err.message : 'Failed to load account');
+          setError(translateApiError(err, '__FAILED_TO_LOAD__', i18n.t.bind(i18n)));
         }
       } finally {
         if (!cancelled) {
@@ -74,7 +78,7 @@ export const AccountPage: React.FC = () => {
       await authApi.logout();
       navigate('/login', { replace: true });
     } catch (err) {
-      toast.error('Sign out failed', err instanceof Error ? err.message : 'Please try again.');
+      toast.error(t('account.signOutFailed'), translateApiError(err, t('account.tryAgain'), t));
     }
   };
 
@@ -89,7 +93,10 @@ export const AccountPage: React.FC = () => {
   if (!demoMode && error) {
     return (
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12">
-        <ErrorState message={error} onRetry={() => setRetryTick((t) => t + 1)} />
+        <ErrorState
+          message={error === '__FAILED_TO_LOAD__' ? t('account.failedToLoad') : error}
+          onRetry={() => setRetryTick((t) => t + 1)}
+        />
       </div>
     );
   }
@@ -103,37 +110,39 @@ export const AccountPage: React.FC = () => {
 
   const handleReset = () => {
     resetDemoData();
-    toast.success('Demo Reset', 'Catalog, orders, and wallet balance reset.');
+    toast.success(t('account.demoResetTitle'), t('account.demoResetDesc'));
   };
 
   const navMenuItems = [
     {
-      title: 'Orders & Tracking',
-      subtitle: demoMode ? `${customerOrders.length} orders placed` : 'View order history',
+      title: t('account.ordersTracking'),
+      subtitle: demoMode ? t('account.ordersPlaced', { count: customerOrders.length }) : t('account.viewOrderHistory'),
       icon: ShoppingBag,
       to: '/orders',
     },
     ...(demoMode
       ? [
           {
-            title: 'Annapurna Wallet',
-            subtitle: `Balance: ${formatCurrency(currentCustomer.walletBalance)}`,
+            title: t('account.walletTitle'),
+            subtitle: t('account.walletSubtitle', { balance: formatCurrency(currentCustomer.walletBalance) }),
             icon: Wallet,
             to: '/wallet',
           },
           {
-            title: 'Refer & Earn',
-            subtitle: `Code: ${currentCustomer.referralCode}`,
+            title: t('account.referTitle'),
+            subtitle: t('account.referSubtitle', { code: currentCustomer.referralCode }),
             icon: Gift,
             to: '/referrals',
           },
         ]
       : []),
     {
-      title: 'Profile & Addresses',
+      title: t('account.profileAddresses'),
       subtitle: demoMode
-        ? `${currentCustomer.addresses.length} delivery addresses`
-        : `${apiAddresses.length} saved address${apiAddresses.length === 1 ? '' : 'es'}`,
+        ? t('account.demoAddressesCount', { count: currentCustomer.addresses.length })
+        : apiAddresses.length === 1
+        ? t('account.apiAddressesCountSingular', { count: apiAddresses.length })
+        : t('account.apiAddressesCountPlural', { count: apiAddresses.length }),
       icon: MapPin,
       to: '/profile',
     },
@@ -142,11 +151,9 @@ export const AccountPage: React.FC = () => {
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8 pb-20">
       <div>
-        <h1 className="font-heading text-3xl font-medium text-ink">My Account</h1>
+        <h1 className="font-heading text-3xl font-medium text-ink">{t('account.title')}</h1>
         <p className="text-xs text-muted mt-1">
-          {demoMode
-            ? 'Personal details, orders, and wallet balance'
-            : 'Personal details, orders, and saved addresses'}
+          {demoMode ? t('account.demoSubtitle') : t('account.apiSubtitle')}
         </p>
       </div>
 
@@ -199,14 +206,14 @@ export const AccountPage: React.FC = () => {
                 onClick={handleReset}
                 className="text-xs text-muted hover:text-forest flex items-center gap-1.5 transition-colors"
               >
-                <RotateCcw className="w-3.5 h-3.5" /> Reset demo seed data
+                <RotateCcw className="w-3.5 h-3.5" /> {t('account.resetDemoData')}
               </button>
             ) : (
               <button
                 onClick={handleLogout}
                 className="text-xs text-red hover:underline flex items-center gap-1.5 transition-colors font-medium"
               >
-                Sign out
+                {t('account.signOut')}
               </button>
             )}
           </div>
@@ -220,7 +227,7 @@ export const AccountPage: React.FC = () => {
               <div className="p-5 bg-mint rounded-card border border-line flex items-center justify-between">
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-muted font-medium">
-                    Wallet Balance
+                    {t('account.walletBalanceLabel')}
                   </span>
                   <div className="font-heading text-2xl font-semibold text-ink mt-0.5 tabular-nums">
                     {formatCurrency(currentCustomer.walletBalance)}
@@ -231,7 +238,7 @@ export const AccountPage: React.FC = () => {
                   size="sm"
                   onClick={() => navigate('/wallet')}
                 >
-                  View ledger
+                  {t('account.viewLedger')}
                 </Button>
               </div>
 
@@ -239,13 +246,13 @@ export const AccountPage: React.FC = () => {
               <div className="bg-white rounded-card border border-line p-6 space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-line">
                   <h3 className="font-heading text-base font-medium text-ink">
-                    Recent order
+                    {t('account.recentOrder')}
                   </h3>
                   <Link
                     to="/orders"
                     className="text-xs font-semibold text-forest hover:underline flex items-center gap-1"
                   >
-                    <span>All orders ({customerOrders.length})</span>
+                    <span>{t('account.allOrders', { count: customerOrders.length })}</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -255,7 +262,9 @@ export const AccountPage: React.FC = () => {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <span className="font-mono font-semibold text-ink">{recentOrder.id}</span>
-                        <span className="text-muted ml-2">Placed {formatDate(recentOrder.createdAt)}</span>
+                        <span className="text-muted ml-2">
+                          {t('account.placedOn', { date: formatDate(recentOrder.createdAt) })}
+                        </span>
                       </div>
                       <StatusBadge status={recentOrder.orderStatus} />
                     </div>
@@ -284,7 +293,7 @@ export const AccountPage: React.FC = () => {
 
                     <div className="flex items-center justify-between pt-2 border-t border-line">
                       <div>
-                        <span className="text-muted text-[11px]">Total:</span>
+                        <span className="text-muted text-[11px]">{t('account.totalLabel')}</span>
                         <span className="font-semibold text-ink tabular-nums ml-1.5">
                           {formatCurrency(recentOrder.total)}
                         </span>
@@ -295,28 +304,29 @@ export const AccountPage: React.FC = () => {
                         onClick={() => navigate(`/orders/${recentOrder.id}`)}
                         icon={<ArrowRight className="w-3.5 h-3.5" />}
                       >
-                        View order
+                        {t('account.viewOrder')}
                       </Button>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-muted py-4 text-center">No orders placed yet.</p>
+                  <p className="text-xs text-muted py-4 text-center">{t('account.noOrdersYet')}</p>
                 )}
               </div>
             </>
           ) : (
             <div className="bg-white rounded-card border border-line p-6 space-y-4">
               <h3 className="font-heading text-base font-medium text-ink">
-                Account Overview
+                {t('account.overviewHeading')}
               </h3>
               <p className="text-xs text-muted">
-                Signed in as <span className="font-medium text-ink">{displayName || 'Customer'}</span>
+                {t('account.signedInAs')}{' '}
+                <span className="font-medium text-ink">{displayName || t('account.customerFallback')}</span>
                 {apiCustomer?.email ? ` (${apiCustomer.email})` : ''}.
               </p>
               {apiAddresses.length > 0 && (
                 <div className="p-3.5 rounded-[10px] bg-cream/60 border border-line text-xs space-y-1">
                   <p className="font-semibold text-ink">
-                    {apiAddresses.some((a) => a.is_default) ? 'Default Delivery Address' : 'Saved Delivery Address'}
+                    {apiAddresses.some((a) => a.is_default) ? t('account.defaultAddress') : t('account.savedAddress')}
                   </p>
                   {(() => {
                     const primary = apiAddresses.find((a) => a.is_default) ?? apiAddresses[0];
@@ -330,10 +340,10 @@ export const AccountPage: React.FC = () => {
               )}
               <div className="flex flex-wrap gap-3 pt-2">
                 <Button variant="outline" size="sm" onClick={() => navigate('/orders')}>
-                  View Orders
+                  {t('account.viewOrdersBtn')}
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => navigate('/profile')}>
-                  Manage Profile &amp; Addresses
+                  {t('account.manageProfileBtn')}
                 </Button>
               </div>
             </div>

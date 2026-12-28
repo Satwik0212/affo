@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Home, Compass, ShoppingBag, Wallet, User } from 'lucide-react';
+import '../../i18n';
 import { isDemoMode } from '../../lib/api/config';
 import { ordersApi } from '../../lib/api/orders';
 import { useAppStore } from '../../store/AppStoreContext';
@@ -10,18 +12,20 @@ export const MobileBottomTabBar: React.FC = () =>
   isDemoMode() ? <DemoMobileBottomTabBar /> : <ApiMobileBottomTabBar />;
 
 const DemoMobileBottomTabBar: React.FC = () => {
+  const { t } = useTranslation();
   const { cartCount } = useAppStore();
   const tabs = [
-    { to: '/', label: 'Home', icon: Home },
-    { to: '/shop', label: 'Shop', icon: Compass },
-    { to: '/cart', label: 'Cart', icon: ShoppingBag, badge: cartCount },
-    { to: '/wallet', label: 'Wallet', icon: Wallet },
-    { to: '/account', label: 'Account', icon: User },
+    { to: '/', label: t('mobileNav.home'), icon: Home },
+    { to: '/shop', label: t('mobileNav.shop'), icon: Compass },
+    { to: '/cart', label: t('mobileNav.cart'), icon: ShoppingBag, badge: cartCount },
+    { to: '/wallet', label: t('mobileNav.wallet'), icon: Wallet },
+    { to: '/account', label: t('mobileNav.account'), icon: User },
   ];
   return <MobileTabBarView tabs={tabs} />;
 };
 
 const ApiMobileBottomTabBar: React.FC = () => {
+  const { t } = useTranslation();
   const [apiCartCount, setApiCartCount] = useState(0);
 
   useEffect(() => {
@@ -42,10 +46,10 @@ const ApiMobileBottomTabBar: React.FC = () => {
   }, []);
 
   const tabs = [
-    { to: '/', label: 'Home', icon: Home },
-    { to: '/shop', label: 'Shop', icon: Compass },
-    { to: '/cart', label: 'Cart', icon: ShoppingBag, badge: apiCartCount },
-    { to: '/account', label: 'Account', icon: User },
+    { to: '/', label: t('mobileNav.home'), icon: Home },
+    { to: '/shop', label: t('mobileNav.shop'), icon: Compass },
+    { to: '/cart', label: t('mobileNav.cart'), icon: ShoppingBag, badge: apiCartCount },
+    { to: '/account', label: t('mobileNav.account'), icon: User },
   ];
   return <MobileTabBarView tabs={tabs} />;
 };
@@ -58,10 +62,11 @@ interface TabItem {
 }
 
 const MobileTabBarView: React.FC<{ tabs: TabItem[] }> = ({ tabs }) => {
+  const { t } = useTranslation();
 
   return (
     <nav
-      aria-label="Mobile navigation"
+      aria-label={t('mobileNav.ariaLabel')}
       className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-line sm:hidden flex items-center justify-around py-2 px-1 safe-bottom"
     >
       {tabs.map((tab) => {
@@ -72,7 +77,7 @@ const MobileTabBarView: React.FC<{ tabs: TabItem[] }> = ({ tabs }) => {
             to={tab.to}
             className={({ isActive }) =>
               cn(
-                'flex flex-col items-center justify-center py-1 px-3 text-[11px] font-medium transition-colors relative min-w-[56px]',
+                'flex flex-col items-center justify-center py-1 px-2 text-[11px] font-medium transition-colors relative min-w-[56px]',
                 isActive ? 'text-forest font-semibold' : 'text-muted hover:text-ink'
               )
             }
@@ -87,7 +92,7 @@ const MobileTabBarView: React.FC<{ tabs: TabItem[] }> = ({ tabs }) => {
                     </span>
                   ) : null}
                 </div>
-                <span>{tab.label}</span>
+                <span className="whitespace-nowrap">{tab.label}</span>
               </>
             )}
           </NavLink>

@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import i18n from '../i18n';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -13,10 +14,14 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
-export function formatDate(dateString: string): string {
+export function getStorefrontDateLocale(): string {
+  return i18n.language === 'hi' ? 'hi-IN' : 'en-IN';
+}
+
+export function formatDate(dateString: string, locale?: string): string {
   try {
     const d = new Date(dateString);
-    return new Intl.DateTimeFormat('en-IN', {
+    return new Intl.DateTimeFormat(locale ?? getStorefrontDateLocale(), {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -26,10 +31,10 @@ export function formatDate(dateString: string): string {
   }
 }
 
-export function formatDateTime(dateString: string): string {
+export function formatDateTime(dateString: string, locale?: string): string {
   try {
     const d = new Date(dateString);
-    return new Intl.DateTimeFormat('en-IN', {
+    return new Intl.DateTimeFormat(locale ?? getStorefrontDateLocale(), {
       day: 'numeric',
       month: 'short',
       year: 'numeric',

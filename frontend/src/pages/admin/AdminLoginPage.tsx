@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
+import i18n, { syncDocumentLanguage } from '../../i18n';
 import { useAppStore } from '../../store/AppStoreContext';
 import { authApi } from '../../lib/api/auth';
 import { ApiClientError } from '../../lib/api/client';
@@ -20,6 +21,13 @@ export const AdminLoginPage: React.FC = () => {
   const [password, setPassword] = useState(demoMode ? 'demo1234' : '');
   const [isLoading, setIsLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+
+  useEffect(() => {
+    syncDocumentLanguage('en');
+    if (i18n.language !== 'en') {
+      void i18n.changeLanguage('en');
+    }
+  }, []);
 
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/admin';
 

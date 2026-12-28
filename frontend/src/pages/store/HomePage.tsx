@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { motion } from 'framer-motion';
 import { isDemoMode } from '../../lib/api/config';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
@@ -29,6 +31,7 @@ import {
 } from 'lucide-react';
 
 export const HomePage: React.FC = () => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const location = useLocation();
@@ -242,10 +245,10 @@ export const HomePage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-forest">
-              From our collection
+              {t('home.collectionEyebrow')}
             </span>
             <h2 className="font-heading text-2xl sm:text-3xl font-medium text-ink mt-1">
-              Seasonal harvest picks
+              {t('home.collectionHeading')}
             </h2>
           </div>
 
@@ -253,9 +256,9 @@ export const HomePage: React.FC = () => {
           <div className="flex items-center gap-1 bg-cream p-1 rounded-[10px] border border-line self-start sm:self-auto">
             {(
               [
-                { id: 'best-sellers', label: 'Best sellers' },
-                { id: 'new-arrivals', label: 'New arrivals' },
-                ...(demoMode ? [{ id: 'offers' as const, label: 'Special offers' }] : []),
+                { id: 'best-sellers', label: t('home.tabs.bestSellers') },
+                { id: 'new-arrivals', label: t('home.tabs.newArrivals') },
+                ...(demoMode ? [{ id: 'offers' as const, label: t('home.tabs.offers') }] : []),
               ] as const
             ).map((t) => (
               <button
@@ -304,7 +307,7 @@ export const HomePage: React.FC = () => {
               size="md"
               onClick={() => navigate('/shop')}
             >
-              Explore all {activeProducts.length} items
+              {t('home.exploreAll', { count: activeProducts.length })}
             </Button>
           </div>
         )}
@@ -329,18 +332,18 @@ export const HomePage: React.FC = () => {
         <div className="relative aspect-[16/7] sm:aspect-[21/9] rounded-card overflow-hidden bg-forest-deep text-white border border-line">
           <img
             src="/images/banners/hero-harvest.jpg"
-            alt="Cold winter harvest"
+            alt={t('home.seasonalAlt')}
             className="w-full h-full object-cover opacity-60"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-forest-deep via-forest-deep/60 to-transparent p-6 sm:p-12 lg:p-16 flex flex-col justify-center">
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-lime">
-              Seasonal harvest
+              {t('home.seasonalEyebrow')}
             </span>
             <h3 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-medium max-w-lg mt-2 leading-tight">
-              Himachal apples &amp; winter greens, plucked fresh this morning.
+              {t('home.seasonalHeading')}
             </h3>
             <p className="text-[14px] sm:text-[15px] text-white/90 max-w-md mt-3 leading-relaxed">
-              Harvested and delivered within 24 hours. Order before cutoff for your next delivery slot.
+              {t('home.seasonalDesc')}
             </p>
             <div className="pt-5">
               <Button
@@ -348,7 +351,7 @@ export const HomePage: React.FC = () => {
                 size="md"
                 onClick={() => navigate('/shop')}
               >
-                Order seasonal basket
+                {t('home.seasonalCta')}
               </Button>
             </div>
           </div>
@@ -375,13 +378,13 @@ export const HomePage: React.FC = () => {
         <div className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
           <div className="max-w-xl mb-12">
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-lime">
-              Why Annapurna
+              {t('home.whyEyebrow')}
             </span>
             <h2 className="font-heading text-3xl sm:text-4xl font-medium mt-1">
-              Food grown with patience, not chemicals
+              {t('home.whyHeading')}
             </h2>
             <p className="text-[14px] sm:text-[15px] text-white/85 mt-2">
-              Everything we deliver is sourced from selected regional farm lots and handled hygienically.
+              {t('home.whySubheading')}
             </p>
           </div>
 
@@ -389,25 +392,25 @@ export const HomePage: React.FC = () => {
           <div className={`grid grid-cols-1 md:grid-cols-3 gap-8 ${demoMode ? 'pb-12 border-b border-white/10' : ''}`}>
             <div className="space-y-2">
               <Leaf className="w-5 h-5 stroke-[1.5] text-lime" />
-              <h3 className="font-heading text-lg font-medium text-white">Clean Farm Sourcing</h3>
+              <h3 className="font-heading text-lg font-medium text-white">{t('home.pillars.sourcingTitle')}</h3>
               <p className="text-[14px] text-white/85 leading-relaxed">
-                Selected from regional partner growers focused on fresh, seasonal fruits and vegetables.
+                {t('home.pillars.sourcingDesc')}
               </p>
             </div>
 
             <div className="space-y-2">
               <ShieldCheck className="w-5 h-5 stroke-[1.5] text-lime" />
-              <h3 className="font-heading text-lg font-medium text-white">Batch Screened</h3>
+              <h3 className="font-heading text-lg font-medium text-white">{t('home.pillars.screenedTitle')}</h3>
               <p className="text-[14px] text-white/85 leading-relaxed">
-                Incoming lots undergo chilled ozone bubble washing and batch-level nitrate screening.
+                {t('home.pillars.screenedDesc')}
               </p>
             </div>
 
             <div className="space-y-2">
               <Clock className="w-5 h-5 stroke-[1.5] text-lime" />
-              <h3 className="font-heading text-lg font-medium text-white">Within 24 Hours</h3>
+              <h3 className="font-heading text-lg font-medium text-white">{t('home.pillars.freshTitle')}</h3>
               <p className="text-[14px] text-white/85 leading-relaxed">
-                Harvested and routed directly through cold sorting to avoid lengthy wholesale delays.
+                {t('home.pillars.freshDesc')}
               </p>
             </div>
           </div>
@@ -416,7 +419,7 @@ export const HomePage: React.FC = () => {
           {demoMode && (
             <div className="pt-8">
               <div className="text-[12px] uppercase tracking-wider text-white/70 mb-4 text-center sm:text-left">
-                Our partner orchards &amp; growers
+                {t('home.partnerOrchards')}
               </div>
               <Marquee speed="slow" pauseOnHover={true} gap="gap-8" fadeColor="from-forest-deep">
                 <div className="flex items-center gap-8 text-[13px] text-white/90 font-medium">
@@ -451,13 +454,13 @@ export const HomePage: React.FC = () => {
                   <Wallet className="w-5 h-5 stroke-[1.5]" />
                 </div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-forest">
-                  Convenient checkout
+                  {t('home.walletEyebrow')}
                 </span>
                 <h3 className="font-heading text-xl font-medium text-ink">
-                  Your wallet, ready for checkout.
+                  {t('home.walletHeading')}
                 </h3>
                 <p className="text-xs text-muted leading-relaxed">
-                  Store balance for 1-click morning orders. Simple refunds and referral credits credited instantly.
+                  {t('home.walletDesc')}
                 </p>
               </div>
               <div className="pt-6">
@@ -466,7 +469,7 @@ export const HomePage: React.FC = () => {
                   size="sm"
                   onClick={() => navigate('/wallet')}
                 >
-                  View wallet balance
+                  {t('home.walletCta')}
                 </Button>
               </div>
             </div>
@@ -478,13 +481,13 @@ export const HomePage: React.FC = () => {
                   <Gift className="w-5 h-5 stroke-[1.5]" />
                 </div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-forest">
-                  Community programme
+                  {t('home.referEyebrow')}
                 </span>
                 <h3 className="font-heading text-xl font-medium text-ink">
-                  Share Annapurna. Earn rewards.
+                  {t('home.referHeading')}
                 </h3>
                 <p className="text-xs text-muted leading-relaxed">
-                  Invite neighbors with your personal code. Both receive ₹{pricingConfig.referralRewardAmount} in wallet credits after their first order.
+                  {t('home.referDesc', { amount: pricingConfig.referralRewardAmount })}
                 </p>
               </div>
               <div className="pt-6">
@@ -493,7 +496,7 @@ export const HomePage: React.FC = () => {
                   size="sm"
                   onClick={() => navigate('/referrals')}
                 >
-                  Get referral link
+                  {t('home.referCta')}
                 </Button>
               </div>
             </div>
@@ -511,10 +514,10 @@ export const HomePage: React.FC = () => {
         >
           <div className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 mb-4 text-center">
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-forest">
-              Community feedback
+              {t('home.testimonialsEyebrow')}
             </span>
             <h2 className="font-heading text-2xl sm:text-3xl font-medium text-ink mt-1">
-              Delivered across Delhi NCR
+              {t('home.testimonialsHeading')}
             </h2>
           </div>
 
@@ -575,10 +578,10 @@ export const HomePage: React.FC = () => {
           <div className="bg-white rounded-card border border-line p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="space-y-1 text-center md:text-left">
               <h3 className="font-heading text-xl sm:text-2xl font-medium text-ink">
-                Weekly harvest bulletin
+                {t('home.newsletterHeading')}
               </h3>
               <p className="text-[14px] text-ink/75">
-                Receive updates on seasonal produce, fresh orchard arrivals, and recipe ideas.
+                {t('home.newsletterDesc')}
               </p>
             </div>
 
@@ -586,7 +589,7 @@ export const HomePage: React.FC = () => {
               {newsletterSubscribed ? (
                 <div className="flex items-center gap-2 text-[13px] font-semibold text-forest bg-mint px-4 py-3 rounded-[10px] border border-line">
                   <Check className="w-4 h-4 stroke-[2]" />
-                  <span>Thank you. You are on the morning harvest list.</span>
+                  <span>{t('home.newsletterSuccess')}</span>
                 </div>
               ) : (
                 <form onSubmit={handleNewsletterSubmit} className="flex items-center gap-2 max-w-sm w-full">
@@ -595,11 +598,11 @@ export const HomePage: React.FC = () => {
                     required
                     value={newsletterEmail}
                     onChange={(e) => setNewsletterEmail(e.target.value)}
-                    placeholder="Enter your email"
+                    placeholder={t('home.newsletterPlaceholder')}
                     className="bg-cream text-ink text-[13px] px-4 py-2.5 rounded-[10px] border border-line focus:outline-none focus:border-forest w-full h-11"
                   />
                   <Button type="submit" variant="primary" size="sm" className="shrink-0 h-11">
-                    Subscribe
+                    {t('home.newsletterSubmit')}
                   </Button>
                 </form>
               )}
@@ -617,28 +620,26 @@ export const HomePage: React.FC = () => {
         <div className="rounded-card border border-line bg-cream p-6 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8 shadow-soft">
           <div className="space-y-3 max-w-2xl">
             <span className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-forest">
-              <span>Serving Health</span>
-              <span aria-hidden="true">•</span>
-              <span>Naturally • Scientifically • Responsibly</span>
+              {t('home.preFooterSlogan')}
             </span>
             <h2 className="font-heading text-2xl sm:text-3xl font-medium text-ink leading-tight">
-              Ready for cleaner, fresher morning produce?
+              {t('home.preFooterHeading')}
             </h2>
             <p className="font-sans text-sm text-ink/80 leading-relaxed">
-              Every batch of fruits and vegetables goes through triple-stage ozone bubble washing and batch-level nitrate screening, with pin-code delivery availability and charges checked transparently at checkout.
+              {t('home.preFooterDesc')}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-line px-3 py-1 text-[12px] font-medium text-ink">
                 <ShieldCheck className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
-                Triple-Stage Ozone Wash
+                {t('home.preFooterPillOzone')}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-line px-3 py-1 text-[12px] font-medium text-ink">
                 <Leaf className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
-                Batch Nitrate Screening
+                {t('home.preFooterPillNitrate')}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-line px-3 py-1 text-[12px] font-medium text-ink">
                 <Clock className="w-3.5 h-3.5 text-forest" aria-hidden="true" />
-                Within 24h • Cash on Delivery
+                {t('home.preFooterPillFresh')}
               </span>
             </div>
           </div>
@@ -649,14 +650,14 @@ export const HomePage: React.FC = () => {
               size="lg"
               onClick={() => navigate('/shop')}
             >
-              Shop Fresh Harvest →
+              {t('home.preFooterShopCta')}
             </Button>
             <Button
               variant="outline"
               size="lg"
               onClick={() => navigate('/#ozone-wash')}
             >
-              See How We Clean
+              {t('home.preFooterCleanCta')}
             </Button>
           </div>
         </div>

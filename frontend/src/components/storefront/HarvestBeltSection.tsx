@@ -1,5 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
+import { translateApiError } from '../../i18n/formatters';
 import DishOrbitCarousel, { Dish } from '../ui/dish-orbit-carousel';
 import { isDemoMode } from '../../lib/api/config';
 import { ApiClientError } from '../../lib/api/client';
@@ -93,6 +96,7 @@ export interface HarvestBeltSectionProps {
 export const HarvestBeltSection: React.FC<HarvestBeltSectionProps> = ({
   apiProducts = [],
 }) => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const { addToCart } = useAppStore();
@@ -102,9 +106,9 @@ export const HarvestBeltSection: React.FC<HarvestBeltSectionProps> = ({
     if (demoMode) {
       if (dish.productId) {
         addToCart(dish.productId, 1);
-        toast.success('Added to Basket!', `${dish.title} ${dish.subtitle} (${dish.price})`);
+        toast.success(t('harvestBelt.addedTitle'), `${dish.title} ${dish.subtitle} (${dish.price})`);
       } else {
-        toast.success('Added to Basket!', `${dish.title} ${dish.subtitle}`);
+        toast.success(t('harvestBelt.addedTitle'), `${dish.title} ${dish.subtitle}`);
       }
       return;
     }
@@ -115,7 +119,7 @@ export const HarvestBeltSection: React.FC<HarvestBeltSectionProps> = ({
         p.name.toLowerCase().includes(dish.subtitle.toLowerCase())
     );
     if (!matched) {
-      toast.info('Browse in Shop', 'Find fresh seasonal picks in the live catalogue.');
+      toast.info(t('harvestBelt.browseInShopTitle'), t('harvestBelt.browseInShopDesc'));
       navigate(`/shop?q=${encodeURIComponent(dish.subtitle)}`);
       return;
     }
@@ -125,24 +129,27 @@ export const HarvestBeltSection: React.FC<HarvestBeltSectionProps> = ({
     }
     const singleVariant = matched.variants[0];
     if (!singleVariant.available) {
-      toast.error('Unavailable', `${matched.name} is currently out of stock.`);
+      toast.error(t('harvestBelt.unavailableTitle'), t('harvestBelt.unavailableDesc', { name: matched.name }));
       return;
     }
     try {
       await ordersApi.upsertCartItem(singleVariant.id, 1);
-      toast.success('Added to Basket!', `${matched.name} (${singleVariant.unit})`);
+      toast.success(t('harvestBelt.addedTitle'), `${matched.name} (${singleVariant.unit})`);
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
-        toast.info('Sign in required', 'Please sign in to add items to your basket.');
+        toast.info(t('harvestBelt.signInRequired'), t('harvestBelt.signInToAdd'));
         navigate('/login');
         return;
       }
-      toast.error('Failed to add', err instanceof Error ? err.message : 'Unable to update cart');
+      toast.error(t('harvestBelt.failedToAdd'), translateApiError(err, t('harvestBelt.unableToUpdateCart'), t));
     }
   };
 
   const handlePlayStory = (dish: Dish) => {
-    toast.info(`Farm Origin: ${dish.kitchen}`, `Grown by ${dish.chef}. Verified 100% natural and pesticide-free.`);
+    toast.info(
+      t('harvestBelt.originToastTitle', { kitchen: dish.kitchen }),
+      t('harvestBelt.originToastDesc', { chef: dish.chef })
+    );
   };
 
   return (
@@ -153,15 +160,15 @@ export const HarvestBeltSection: React.FC<HarvestBeltSectionProps> = ({
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-forest animate-pulse" />
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-forest">
-              Morning Harvest Spotlight
+              {t('harvestBelt.eyebrow')}
             </span>
           </div>
           <h2 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-medium text-ink mt-2">
-            Fresh Harvest Belt
+            {t('harvestBelt.heading')}
           </h2>
         </div>
         <p className="text-xs sm:text-sm text-muted max-w-md leading-relaxed">
-          Explore this morning&apos;s featured farm harvest. Click or swipe to orbit through items and view origin notes.
+          {t('harvestBelt.subheading')}
         </p>
       </div>
 
@@ -173,8 +180,8 @@ export const HarvestBeltSection: React.FC<HarvestBeltSectionProps> = ({
           autoplay={true}
           interval={4500}
           loop={true}
-          orderLabel="Add to Basket"
-          playLabel="Farm Origin"
+          orderLabel={t('harvestBelt.orderLabel')}
+          playLabel={t('harvestBelt.playLabel')}
           onOrder={handleOrder}
           onPlay={handlePlayStory}
         />

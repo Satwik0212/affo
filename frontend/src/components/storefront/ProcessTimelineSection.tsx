@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { motion } from 'framer-motion';
 import {
   Sprout,
@@ -91,6 +93,7 @@ const stepCardVariants = {
 };
 
 export const ProcessTimelineSection: React.FC = () => {
+  const { t } = useTranslation();
   const [activeStep, setActiveStep] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isInView, setIsInView] = useState(() =>
@@ -151,14 +154,14 @@ export const ProcessTimelineSection: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-forest animate-pulse" />
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-forest">
-              Our process
+              {t('process.eyebrow')}
             </span>
           </div>
           <h2 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-medium text-ink mt-2">
-            From farm to your door
+            {t('process.heading')}
           </h2>
           <p className="text-sm sm:text-base text-muted mt-2 leading-relaxed">
-            We harvest solely against active daily demand. Zero warehouse holding means produce stays full of natural moisture, taste, and living nutrition.
+            {t('process.subheading')}
           </p>
         </div>
 
@@ -167,14 +170,14 @@ export const ProcessTimelineSection: React.FC = () => {
             to="/#ozone-wash"
             className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5"
           >
-            <span>How we clean</span>
+            <span>{t('process.howWeClean')}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
             to="/shop"
             className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5"
           >
-            <span>Browse today&apos;s harvest</span>
+            <span>{t('process.browseHarvest')}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
 
@@ -186,7 +189,7 @@ export const ProcessTimelineSection: React.FC = () => {
           >
             <button
               onClick={handlePrev}
-              aria-label="Previous process step"
+              aria-label={t('process.prevStep')}
               className="w-9 h-9 rounded-full border border-line bg-white hover:bg-cream flex items-center justify-center text-ink hover:text-forest transition-colors shadow-xs cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -196,7 +199,7 @@ export const ProcessTimelineSection: React.FC = () => {
             </span>
             <button
               onClick={handleNext}
-              aria-label="Next process step"
+              aria-label={t('process.nextStep')}
               className="w-9 h-9 rounded-full border border-line bg-white hover:bg-cream flex items-center justify-center text-ink hover:text-forest transition-colors shadow-xs cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
@@ -220,6 +223,10 @@ export const ProcessTimelineSection: React.FC = () => {
           const isActive = idx === activeStep;
           const isCompleted = idx < activeStep;
           const Icon = s.icon;
+          const stepTitle = t(`process.steps.${s.step}.title`);
+          const stepTimeframe = t(`process.steps.${s.step}.timeframe`);
+          const stepDesc = t(`process.steps.${s.step}.desc`);
+          const stepHighlights = t(`process.steps.${s.step}.highlights`, { returnObjects: true }) as string[];
 
           return (
             <motion.div
@@ -268,14 +275,14 @@ export const ProcessTimelineSection: React.FC = () => {
                       isActive ? 'text-forest font-bold' : 'text-ink/75 group-hover/btn:text-ink'
                     }`}
                   >
-                    Step {s.step}
+                    {t('process.stepLabel', { step: s.step })}
                   </span>
                   <span
                     className={`text-[13px] font-medium text-center mt-0.5 px-2 transition-colors ${
                       isActive ? 'text-ink font-semibold' : 'text-ink/75 group-hover/btn:text-ink'
                     }`}
                   >
-                    {s.title}
+                    {stepTitle}
                   </span>
                 </button>
               </div>
@@ -310,12 +317,12 @@ export const ProcessTimelineSection: React.FC = () => {
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      <span>STEP {s.step}</span>
+                      <span>{t('process.stepBadge', { step: s.step })}</span>
                     </span>
 
                     <span className="text-[13px] font-medium text-forest flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-leaf" />
-                      <span>{s.timeframe.split('•')[0]}</span>
+                      <span>{stepTimeframe.split('•')[0]}</span>
                     </span>
                   </div>
 
@@ -323,7 +330,7 @@ export const ProcessTimelineSection: React.FC = () => {
                   <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-cream border border-line">
                     <img
                       src={s.image}
-                      alt={s.title}
+                      alt={stepTitle}
                       className={`w-full h-full object-cover transition-transform duration-700 ${
                         isActive ? 'scale-105' : 'group-hover:scale-102 opacity-90'
                       }`}
@@ -332,7 +339,7 @@ export const ProcessTimelineSection: React.FC = () => {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
                     <div className="absolute bottom-2 left-2.5 right-2.5">
                       <span className="text-[12px] font-medium text-white bg-black/50 backdrop-blur-xs px-2 py-0.5 rounded-md">
-                        {s.timeframe}
+                        {stepTimeframe}
                       </span>
                     </div>
                   </div>
@@ -344,10 +351,10 @@ export const ProcessTimelineSection: React.FC = () => {
                         isActive ? 'text-forest font-semibold' : 'text-ink'
                       }`}
                     >
-                      {s.title}
+                      {stepTitle}
                     </h3>
                     <p className="text-sm text-ink/80 mt-2 leading-relaxed min-h-[60px]">
-                      {s.desc}
+                      {stepDesc}
                     </p>
                   </div>
                 </div>
@@ -355,7 +362,7 @@ export const ProcessTimelineSection: React.FC = () => {
                 {/* Card Footer: Highlights Chips */}
                 <div className="px-5 pb-5 pt-0">
                   <div className="pt-3 border-t border-line/60 flex flex-wrap gap-1.5">
-                    {s.highlights.map((h, i) => (
+                    {stepHighlights.map((h, i) => (
                       <span
                         key={i}
                         className={`text-[13px] px-2.5 py-0.5 rounded-full font-medium transition-colors ${

@@ -1,4 +1,7 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
+import { translateStatus } from '../../i18n/formatters';
 import { cn } from '../../lib/utils';
 import { OrderStatus, StockStatus, PaymentStatus } from '../../types';
 
@@ -9,6 +12,7 @@ export interface StatusBadgeProps {
 }
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'sm', className }) => {
+  const { t } = useTranslation();
   let colorStyle = 'bg-mint text-primary-dark border-mint-dark';
 
   switch (status) {
@@ -84,7 +88,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'sm', c
       )}
     >
       <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80" />
-      {status}
+      {translateStatus(status, t)}
     </span>
   );
 };

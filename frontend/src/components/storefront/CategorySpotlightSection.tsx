@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Sparkles, X, Leaf, CheckCircle2 } from 'lucide-react';
 import { isDemoMode } from '../../lib/api/config';
@@ -94,16 +96,26 @@ export interface CategorySpotlightSectionProps {
 export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> = ({
   categories = [],
 }) => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const displayCategories = useMemo<CategoryItem[]>(() => {
+    const localizedEditorial = CATEGORIES_DATA.map((item) => ({
+      ...item,
+      name: t(`categories.items.${item.id}.name`),
+      shortName: t(`categories.items.${item.id}.shortName`),
+      badge: t(`categories.items.${item.id}.badge`),
+      title: t(`categories.items.${item.id}.title`),
+      description: t(`categories.items.${item.id}.description`),
+      highlights: t(`categories.items.${item.id}.highlights`, { returnObjects: true }) as string[],
+    }));
     if (demoMode) {
-      return CATEGORIES_DATA;
+      return localizedEditorial;
     }
     if (categories.length === 0) {
       return [];
     }
     const spotlightBySlug = new Map(
-      CATEGORIES_DATA.map((item) => [item.href.replace('/category/', ''), item])
+      localizedEditorial.map((item) => [item.href.replace('/category/', ''), item])
     );
     return categories.map((cat) => {
       const editorial = spotlightBySlug.get(cat.slug);
@@ -111,17 +123,19 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
         id: cat.id,
         name: cat.name,
         shortName: cat.name,
-        badge: editorial?.badge || 'Fresh Harvest',
+        badge: editorial?.badge || t('categories.fallbackBadge'),
         title: editorial?.title || cat.name,
         description:
           editorial?.description ||
-          `Browse fresh ${cat.name.toLowerCase()} directly from partner farms.`,
-        highlights: editorial?.highlights || ['Farm fresh', 'Quality checked', 'Direct dispatch'],
+          t('categories.fallbackDesc', { name: cat.name }),
+        highlights:
+          editorial?.highlights ||
+          (t('categories.fallbackHighlights', { returnObjects: true }) as string[]),
         image: getCategoryImageUrl(cat.slug),
         href: `/category/${encodeURIComponent(cat.slug)}`,
       };
     });
-  }, [demoMode, categories]);
+  }, [demoMode, categories, t]);
 
   // Initially null: ONLY the category top strip is visible
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -195,21 +209,21 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-forest animate-pulse" />
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-forest">
-              Farm Categories
+              {t('categories.eyebrow')}
             </span>
           </div>
           <h2 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-medium text-ink mt-2">
-            Categories
+            {t('categories.heading')}
           </h2>
         </div>
         <div className="flex flex-col sm:items-end gap-1">
           <p className="text-[14px] text-ink/75 max-w-md leading-relaxed sm:text-right">
-            Daily harvested organic fruits, farm vegetables, and seasonal produce delivered fresh within 24 hours.
+            {t('categories.subheading')}
           </p>
           {displayCategories.length >= 3 && (
             <span className="text-[12px] font-mono text-forest font-medium flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              Hover any category to preview harvest details
+              {t('categories.hoverHint')}
             </span>
           )}
         </div>
@@ -258,7 +272,7 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
                   </p>
                   <div className="pt-1">
                     <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-forest group-hover:translate-x-0.5 transition-transform">
-                      <span>Explore {cat.shortName}</span>
+                      <span>{t('categories.exploreCategory', { name: cat.shortName })}</span>
                       <ArrowRight className="w-4 h-4" />
                     </span>
                   </div>
@@ -388,8 +402,8 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
                     type="button"
                     onClick={handleClose}
                     className="absolute top-4 right-4 p-1.5 rounded-full text-muted hover:text-ink hover:bg-black/5 transition-colors cursor-pointer"
-                    title="Collapse preview"
-                    aria-label="Collapse preview"
+                    title={t('categories.collapsePreview')}
+                    aria-label={t('categories.collapsePreview')}
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -409,10 +423,10 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-[11px] font-mono uppercase tracking-wider text-leaf font-semibold flex items-center gap-1.5">
                             <Leaf className="w-3.5 h-3.5" />
-                            Category Spotlight • {current.badge}
+                            {t('categories.spotlightLabel', { badge: current.badge })}
                           </span>
                           <span className="w-1.5 h-1.5 rounded-full bg-line" />
-                          <span className="text-[11px] font-mono text-muted">Ready for morning dispatch</span>
+                          <span className="text-[11px] font-mono text-muted">{t('categories.readyDispatch')}</span>
                         </div>
 
                         <h3 className="font-heading text-2xl sm:text-3xl lg:text-[34px] font-medium text-ink leading-[1.16] tracking-tight">
@@ -442,14 +456,14 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
                             to={current.href}
                             className="group inline-flex items-center gap-2 rounded-full bg-forest text-white hover:bg-forest-deep text-xs sm:text-sm font-semibold px-5 py-2.5 shadow-soft transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
                           >
-                            <span>Explore {current.shortName}</span>
+                            <span>{t('categories.exploreCategory', { name: current.shortName })}</span>
                             <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
                           </Link>
                           <Link
                             to="/shop"
                             className="inline-flex items-center gap-1.5 rounded-full bg-white text-ink border border-line hover:border-forest/40 hover:text-forest text-xs sm:text-sm font-medium px-4.5 py-2.5 transition-colors shadow-2xs cursor-pointer"
                           >
-                            <span>View all produce</span>
+                            <span>{t('categories.viewAllProduce')}</span>
                           </Link>
                         </div>
                       </div>
@@ -459,7 +473,7 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
                         <Link
                           to={current.href}
                           className="group relative aspect-square w-full max-w-[280px] sm:max-w-[310px] rounded-2xl overflow-hidden bg-mint border border-line shadow-card block"
-                          title={`Browse ${current.name}`}
+                          title={t('categories.browseCategory', { name: current.name })}
                         >
                           <img
                             src={current.image}
@@ -475,10 +489,10 @@ export const CategorySpotlightSection: React.FC<CategorySpotlightSectionProps> =
                           {/* Bottom gradient hint */}
                           <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-ink/80 via-ink/25 to-transparent p-4 flex items-center justify-between text-white transition-opacity duration-300">
                             <span className="text-[11px] font-medium tracking-wide">
-                              Plucked fresh daily
+                              {t('categories.pluckedDaily')}
                             </span>
                             <span className="text-[11px] font-semibold flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                              Browse {current.shortName} <ArrowRight className="w-3 h-3" />
+                              {t('categories.browseCategory', { name: current.shortName })} <ArrowRight className="w-3 h-3" />
                             </span>
                           </div>
                         </Link>

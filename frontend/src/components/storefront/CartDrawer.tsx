@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
+import { translateApiError } from '../../i18n/formatters';
 import { Drawer } from '../ui/Drawer';
 import { Button } from '../ui/Button';
 import { ErrorState } from '../ui/ErrorState';
@@ -20,6 +23,7 @@ export interface CartDrawerProps {
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
+  const { t } = useTranslation();
   const demoMode = isDemoMode();
   const navigate = useNavigate();
   const {
@@ -61,7 +65,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
           if (err instanceof ApiClientError && err.status === 401) {
             setApiUnauthorized(true);
           } else {
-            setApiError(err instanceof Error ? err.message : 'Failed to load basket');
+            setApiError(translateApiError(err, '__FAILED_TO_LOAD__', i18n.t.bind(i18n)));
           }
         }
       } finally {
@@ -94,7 +98,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
         navigate('/login');
         return;
       }
-      setApiError(err instanceof Error ? err.message : 'Failed to update basket');
+      setApiError(translateApiError(err, t('cartDrawer.failedToUpdate'), t));
     }
   };
 
@@ -108,22 +112,22 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
         title={
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-primary" />
-            <span>Your Basket ({apiItems.length})</span>
+            <span>{t('cartDrawer.title', { count: apiItems.length })}</span>
           </div>
         }
-        subtitle="Server-persisted basket"
+        subtitle={t('cartDrawer.apiSubtitle')}
         footer={
           apiItems.length > 0 ? (
             <div className="space-y-2 pt-1">
               {hasUnavailableItems && (
                 <p className="text-[11px] text-red-700 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span>Remove or adjust unavailable items before checkout.</span>
+                  <span>{t('cartDrawer.unavailableWarning')}</span>
                 </p>
               )}
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="md" onClick={() => { onClose(); navigate('/cart'); }} className="flex-1">
-                  View Full Cart
+                  {t('cartDrawer.viewFullCart')}
                 </Button>
                 <Button
                   variant="primary-red"
@@ -133,7 +137,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                   className="flex-1"
                   icon={<ArrowRight className="w-4 h-4" />}
                 >
-                  Checkout
+                  {t('cartDrawer.checkout')}
                 </Button>
               </div>
             </div>
@@ -141,24 +145,27 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
         }
       >
         {apiLoading ? (
-          <div className="py-12 text-center text-xs text-muted">Loading basket...</div>
+          <div className="py-12 text-center text-xs text-muted">{t('cartDrawer.loading')}</div>
         ) : apiUnauthorized ? (
           <div className="py-12 text-center space-y-3">
-            <p className="text-xs text-muted">Sign in to view your saved basket.</p>
+            <p className="text-xs text-muted">{t('cartDrawer.signInPrompt')}</p>
             <Button variant="primary" size="sm" onClick={() => { onClose(); navigate('/login'); }}>
-              Sign in
+              {t('cartDrawer.signInBtn')}
             </Button>
           </div>
         ) : apiError ? (
-          <ErrorState message={apiError} onRetry={() => setRetryTick((t) => t + 1)} />
+          <ErrorState
+            message={apiError === '__FAILED_TO_LOAD__' ? t('cartDrawer.failedToLoad') : apiError}
+            onRetry={() => setRetryTick((t) => t + 1)}
+          />
         ) : apiItems.length === 0 ? (
-          <div className="py-12 text-center text-xs text-muted">Your basket is empty.</div>
+          <div className="py-12 text-center text-xs text-muted">{t('cartDrawer.emptyTitle')}</div>
         ) : (
           <div className="divide-y divide-border/60">
             {apiItems.map((item) => {
               const meta = variantMeta[item.variant_id];
-              const productName = item.product_name ?? meta?.productName ?? 'Produce item';
-              const unitText = item.unit || item.variant_label || meta?.unit || 'Item details unavailable';
+              const productName = item.product_name ?? meta?.productName ?? t('cartDrawer.produceFallback');
+              const unitText = item.unit || item.variant_label || meta?.unit || t('cartDrawer.detailsUnavailable');
               const imageSrc = item.image_url ?? meta?.image;
               const isAvailable = item.available !== false;
               return (
@@ -184,7 +191,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                       {!isAvailable && (
                         <p className="text-[11px] text-red-700 flex items-center gap-1 mt-0.5">
                           <AlertCircle className="w-3 h-3 shrink-0" />
-                          <span>{item.unavailable_reason || 'Currently unavailable'}</span>
+                          <span>{item.unavailable_reason || t('cartDrawer.currentlyUnavailable')}</span>
                         </p>
                       )}
                     </div>
@@ -227,24 +234,24 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
       title={
         <div className="flex items-center gap-2">
           <ShoppingBag className="w-5 h-5 text-primary" />
-          <span>Your Basket ({cartCount})</span>
+          <span>{t('cartDrawer.title', { count: cartCount })}</span>
         </div>
       }
-      subtitle="Fresh harvest reserved for 15 mins"
+      subtitle={t('cartDrawer.demoSubtitle')}
       footer={
         detailedCart.length > 0 ? (
           <div className="space-y-3">
             {/* Price breakdown summary */}
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between text-muted">
-                <span>Items Subtotal</span>
+                <span>{t('cartDrawer.itemsSubtotal')}</span>
                 <span className="font-medium text-app-text">{formatCurrency(cartSubtotal)}</span>
               </div>
               <div className="flex justify-between text-muted">
-                <span>Delivery (Sample Demo Pricing)</span>
+                <span>{t('cartDrawer.deliveryDemo')}</span>
                 <span>
                   {cartDeliveryFee === 0 ? (
-                    <span className="text-success font-semibold">FREE</span>
+                    <span className="text-success font-semibold">{t('cartDrawer.free')}</span>
                   ) : (
                     formatCurrency(cartDeliveryFee)
                   )}
@@ -252,12 +259,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
               </div>
               {cartDiscount > 0 && (
                 <div className="flex justify-between text-leaf font-medium">
-                  <span>Discount Applied</span>
+                  <span>{t('cartDrawer.discountApplied')}</span>
                   <span>-{formatCurrency(cartDiscount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm font-bold text-app-text pt-2 border-t border-border">
-                <span>Estimated Total</span>
+                <span>{t('cartDrawer.estimatedTotal')}</span>
                 <span className="text-primary-dark font-heading text-base">
                   {formatCurrency(cartTotal)}
                 </span>
@@ -272,7 +279,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                 onClick={handleViewCart}
                 className="flex-1"
               >
-                View Full Cart
+                {t('cartDrawer.viewFullCart')}
               </Button>
               <Button
                 variant="primary-red"
@@ -281,7 +288,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                 className="flex-1"
                 icon={<ArrowRight className="w-4 h-4" />}
               >
-                Checkout
+                {t('cartDrawer.checkout')}
               </Button>
             </div>
           </div>
@@ -293,9 +300,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
           <div className="w-16 h-16 rounded-full bg-mint flex items-center justify-center text-primary mb-4">
             <ShoppingBag className="w-8 h-8 opacity-60" />
           </div>
-          <h4 className="font-heading text-lg font-bold text-app-text">Your basket is empty</h4>
+          <h4 className="font-heading text-lg font-bold text-app-text">{t('cartDrawer.emptyTitle')}</h4>
           <p className="text-xs text-muted max-w-xs mt-1">
-            Add seasonal greens, orchard fruits or organic cold-pressed essentials to start.
+            {t('cartDrawer.emptyDesc')}
           </p>
           <Button
             variant="primary"
@@ -306,7 +313,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
               navigate('/shop');
             }}
           >
-            Explore Fresh Harvest
+            {t('cartDrawer.exploreHarvest')}
           </Button>
         </div>
       ) : (
@@ -317,8 +324,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
               <span className="flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-lime-dark" />
                 {amountToFree === 0
-                  ? '🎉 You unlocked FREE Delivery!'
-                  : `Add ${formatCurrency(amountToFree)} more for FREE Delivery`}
+                  ? t('cartDrawer.freeDeliveryUnlocked')
+                  : t('cartDrawer.addForFreeDelivery', { amount: formatCurrency(amountToFree) })}
               </span>
               <span>{freeProgress}%</span>
             </div>
@@ -364,7 +371,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                     </div>
                     {isOutOfStock && (
                       <p className="text-[11px] text-brand-red font-semibold flex items-center gap-1 mt-0.5">
-                        <AlertCircle className="w-3 h-3" /> Out of stock in farm inventory
+                        <AlertCircle className="w-3 h-3" /> {t('cartDrawer.outOfStock')}
                       </p>
                     )}
                   </div>
