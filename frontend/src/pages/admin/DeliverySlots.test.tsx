@@ -157,4 +157,84 @@ describe('Configurable Delivery Slots & Capacity (F13)', () => {
       await screen.findByText('No open delivery slots configured right now.')
     ).toBeTruthy();
   });
+
+  it('AdminDeliveryPage supports creating and editing optional slot notes', async () => {
+    vi.spyOn(config, 'isDemoMode').mockReturnValue(false);
+    vi.spyOn(deliveryApi, 'listAdminSlots').mockResolvedValue({
+      items: [],
+      next_cursor: null,
+    });
+    const createSpy = vi.spyOn(deliveryApi, 'createAdminSlot').mockResolvedValue({
+      id: 'slot-notes-1',
+      slot_date: '2026-12-14',
+      label: 'Afternoon Window',
+      start_time: '12:00:00',
+      end_time: '15:00:00',
+      cutoff_time: '11:00:00',
+      capacity: 10,
+      reserved_count: 0,
+      remaining_capacity: 10,
+      is_active: true,
+      notes: 'Dispatch chilled vans only',
+      created_at: '2026-12-10T10:00:00Z',
+      updated_at: '2026-12-10T10:00:00Z',
+    });
+    const updateSpy = vi.spyOn(deliveryApi, 'updateAdminSlot').mockResolvedValue({
+      id: 'slot-notes-1',
+      slot_date: '2026-12-14',
+      label: 'Afternoon Window',
+      start_time: '12:00:00',
+      end_time: '15:00:00',
+      cutoff_time: '11:00:00',
+      capacity: 10,
+      reserved_count: 0,
+      remaining_capacity: 10,
+      is_active: true,
+      notes: null,
+      created_at: '2026-12-10T10:00:00Z',
+      updated_at: '2026-12-10T10:05:00Z',
+    });
+
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <AppStoreProvider>
+            <AdminDeliveryPage />
+          </AppStoreProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText('Slot date'), { target: { value: '2026-12-14' } });
+    fireEvent.change(screen.getByLabelText('Slot label'), { target: { value: 'Afternoon Window' } });
+    fireEvent.change(screen.getByLabelText('Capacity'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Slot notes (optional)'), {
+      target: { value: '  Dispatch chilled vans only  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Slot' }));
+
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith({
+        slot_date: '2026-12-14',
+        label: 'Afternoon Window',
+        start_time: '06:00',
+        end_time: '09:00',
+        cutoff_time: '05:30',
+        capacity: 10,
+        is_active: true,
+        notes: 'Dispatch chilled vans only',
+      });
+    });
+    expect(await screen.findByText('Dispatch chilled vans only')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit notes for Afternoon Window' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit notes for Afternoon Window' }), {
+      target: { value: '   ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith('slot-notes-1', { notes: null });
+    });
+  });
 });

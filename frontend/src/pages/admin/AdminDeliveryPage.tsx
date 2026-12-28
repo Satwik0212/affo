@@ -545,6 +545,9 @@ const DeliverySlotsSection: React.FC = () => {
   const [endTime, setEndTime] = useState('09:00');
   const [cutoffTime, setCutoffTime] = useState('05:30');
   const [capacity, setCapacity] = useState('20');
+  const [slotNotes, setSlotNotes] = useState('');
+  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
+  const [editSlotNotes, setEditSlotNotes] = useState('');
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -589,9 +592,11 @@ const DeliverySlotsSection: React.FC = () => {
         cutoff_time: cutoffTime,
         capacity: Math.max(0, Number(capacity) || 0),
         is_active: true,
+        ...(slotNotes.trim() ? { notes: slotNotes.trim() } : {}),
       });
       setSlots((prev) => [created, ...prev]);
       setLabel('');
+      setSlotNotes('');
       toast.success('Delivery slot created', created.label);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to create delivery slot';
@@ -609,6 +614,19 @@ const DeliverySlotsSection: React.FC = () => {
       });
       setSlots((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
       toast.success('Slot updated', `${updated.label} is now ${updated.is_active ? 'active' : 'inactive'}.`);
+    } catch (err) {
+      toast.error('Update failed', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  const handleSaveSlotNotes = async (slot: AdminDeliverySlot) => {
+    try {
+      const updated = await deliveryApi.updateAdminSlot(slot.id, {
+        notes: editSlotNotes.trim() || null,
+      });
+      setSlots((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      setEditingSlotId(null);
+      toast.success('Slot notes updated', updated.label);
     } catch (err) {
       toast.error('Update failed', err instanceof Error ? err.message : 'Please try again.');
     }
@@ -705,6 +723,15 @@ const DeliverySlotsSection: React.FC = () => {
             className="px-3 py-1.5 rounded-[8px] border border-line text-ink"
           />
         </div>
+        <input
+          type="text"
+          maxLength={500}
+          aria-label="Slot notes (optional)"
+          value={slotNotes}
+          onChange={(e) => setSlotNotes(e.target.value)}
+          placeholder="Notes (optional, max 500 chars)"
+          className="w-full px-3 py-1.5 rounded-[8px] border border-line text-ink"
+        />
         <Button type="submit" variant="primary" size="sm" isLoading={creating}>
           Create Slot
         </Button>
@@ -756,8 +783,53 @@ const DeliverySlotsSection: React.FC = () => {
                     {slot.is_active ? 'Active' : 'Inactive'}
                   </span>
                 </p>
+                {editingSlotId === slot.id ? (
+                  <div className="flex flex-wrap items-center gap-2 mt-2">
+                    <input
+                      type="text"
+                      maxLength={500}
+                      aria-label={`Edit notes for ${slot.label}`}
+                      value={editSlotNotes}
+                      onChange={(e) => setEditSlotNotes(e.target.value)}
+                      placeholder="Notes (optional)"
+                      className="px-2.5 py-1 rounded-[8px] border border-line text-ink min-w-[220px]"
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => handleSaveSlotNotes(slot)}
+                    >
+                      Save
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setEditingSlotId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
+                  slot.notes && <p className="text-muted mt-0.5">{slot.notes}</p>
+                )}
               </div>
               <div className="flex items-center gap-2">
+                {editingSlotId !== slot.id && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Edit notes for ${slot.label}`}
+                    onClick={() => {
+                      setEditingSlotId(slot.id);
+                      setEditSlotNotes(slot.notes ?? '');
+                    }}
+                  >
+                    Edit Notes
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"
