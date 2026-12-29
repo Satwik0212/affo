@@ -123,6 +123,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
   const [activeTab, setActiveTab] = useState<SafetyTab>('news');
   const [slideIndex, setSlideIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
 
   const tabs: { id: SafetyTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'news', label: t('foodSafety.tabs.news'), icon: Newspaper },
@@ -185,24 +186,41 @@ export const FoodSafetyTabsSection: React.FC = () => {
   }, [location.hash]);
 
   const selectedClipping = selectedIndex !== null ? localizedClippings[selectedIndex] : null;
-  const maxDesktopSlide = Math.max(0, localizedClippings.length - 3);
+  const maxDesktopSlide = Math.max(0, localizedClippings.length - 2);
+
+  const scrollToCard = (targetIndex: number) => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const child = container.children[targetIndex] as HTMLElement | undefined;
+    if (child) {
+      container.scrollTo({ left: child.offsetLeft, behavior: 'smooth' });
+    }
+  };
 
   const handleSliderPrev = () => {
     const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
-    if (isDesktop) {
-      setSlideIndex((prev) => (prev <= 0 ? maxDesktopSlide : prev - 1));
-    } else {
-      setSlideIndex((prev) => (prev <= 0 ? NEWS_CLIPPINGS.length - 1 : prev - 1));
-    }
+    const nextIdx = isDesktop
+      ? slideIndex <= 0
+        ? maxDesktopSlide
+        : Math.max(0, slideIndex - 2)
+      : slideIndex <= 0
+        ? NEWS_CLIPPINGS.length - 1
+        : slideIndex - 1;
+    setSlideIndex(nextIdx);
+    scrollToCard(nextIdx);
   };
 
   const handleSliderNext = () => {
     const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
-    if (isDesktop) {
-      setSlideIndex((prev) => (prev >= maxDesktopSlide ? 0 : prev + 1));
-    } else {
-      setSlideIndex((prev) => (prev >= NEWS_CLIPPINGS.length - 1 ? 0 : prev + 1));
-    }
+    const nextIdx = isDesktop
+      ? slideIndex >= maxDesktopSlide
+        ? 0
+        : Math.min(maxDesktopSlide, slideIndex + 2)
+      : slideIndex >= NEWS_CLIPPINGS.length - 1
+        ? 0
+        : slideIndex + 1;
+    setSlideIndex(nextIdx);
+    scrollToCard(nextIdx);
   };
 
   const handlePrevClipping = () => {
@@ -217,7 +235,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
     );
   };
 
-  // On desktop (3 visible), clamp start index cleanly for slide indicator;
+  // On desktop (2 visible), clamp start index cleanly for slide indicator;
   // on mobile (1 visible), slideIndex steps 0..3.
   const desktopStart = Math.min(slideIndex, maxDesktopSlide);
 
@@ -301,7 +319,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
                   <span className="hidden lg:inline">
                     {t('foodSafety.desktopCounter', {
                       start: desktopStart + 1,
-                      end: Math.min(desktopStart + 3, localizedClippings.length),
+                      end: Math.min(desktopStart + 2, localizedClippings.length),
                       total: localizedClippings.length,
                     })}
                   </span>
@@ -317,22 +335,31 @@ export const FoodSafetyTabsSection: React.FC = () => {
               </div>
             </div>
 
-            {/* Horizontal Slider */}
-            <div className="overflow-hidden">
-              {/* Mobile: 1 card visible; Desktop (lg+): 3 cards visible */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                {localizedClippings.map((clip, idx) => {
-                  const isVisibleMobile = idx === slideIndex;
-                  const isVisibleDesktop = idx >= desktopStart && idx < desktopStart + 3;
-                  return (
-                    <button
-                      key={clip.id}
-                      type="button"
-                      onClick={() => setSelectedIndex(idx)}
-                      className={`group flex-col text-left rounded-card border border-line bg-white overflow-hidden shadow-soft hover:shadow-floating transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 cursor-pointer ${
-                        isVisibleMobile ? 'flex' : 'hidden'
-                      } ${isVisibleDesktop ? 'lg:flex' : 'lg:hidden'}`}
-                    >
+            {/* Horizontal Scroll Slider: 2-2 layout on desktop, swipeable on mobile */}
+            <div
+              ref={scrollContainerRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                const firstCard = el.children[0] as HTMLElement | undefined;
+                if (!firstCard) return;
+                const cardStep = firstCard.offsetWidth + 20;
+                const idx = Math.round(el.scrollLeft / cardStep);
+                const maxIdx =
+                  typeof window !== 'undefined' && window.innerWidth >= 1024
+                    ? maxDesktopSlide
+                    : localizedClippings.length - 1;
+                const clamped = Math.max(0, Math.min(maxIdx, idx));
+                if (clamped !== slideIndex) setSlideIndex(clamped);
+              }}
+              className="flex overflow-x-auto snap-x snap-mandatory gap-5 pb-3 scroll-smooth"
+            >
+              {localizedClippings.map((clip, idx) => (
+                <button
+                  key={clip.id}
+                  type="button"
+                  onClick={() => setSelectedIndex(idx)}
+                  className="group flex flex-col shrink-0 snap-start w-[88%] sm:w-[75%] lg:w-[calc(50%-0.625rem)] text-left rounded-card border border-line bg-white overflow-hidden shadow-soft hover:shadow-floating transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 cursor-pointer"
+                >
                       <div className="relative aspect-[4/3] w-full bg-cream overflow-hidden border-b border-line">
                         <img
                           src={clip.image}
@@ -358,9 +385,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
                         </p>
                       </div>
                     </button>
-                  );
-                })}
-              </div>
+              ))}
             </div>
 
             <p className="font-sans text-[12px] text-muted border-t border-line pt-4 leading-relaxed">
