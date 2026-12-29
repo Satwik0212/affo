@@ -343,28 +343,29 @@ export const HomePage: React.FC = () => {
             alt={t('home.seasonalAlt')}
             className="absolute inset-0 w-full h-full object-cover opacity-55"
           />
-          <div className="relative z-10 w-full bg-gradient-to-r from-forest-deep/95 via-forest-deep/80 to-forest-deep/20 px-6 py-9 sm:p-12 lg:p-16 flex flex-col justify-center">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-lime/35 bg-forest-deep/70 backdrop-blur-sm px-3.5 py-1 text-[11px] sm:text-[12px] font-semibold uppercase tracking-[0.16em] text-lime">
+          <div className="absolute inset-0 bg-gradient-to-r from-forest-deep/95 via-forest-deep/75 to-forest-deep/15" aria-hidden="true" />
+          <div className="relative z-10 w-full px-6 py-7 sm:p-10 lg:p-12 flex flex-col justify-center">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-lime/35 bg-forest-deep/70 backdrop-blur-sm px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-lime">
               <span className="w-1.5 h-1.5 rounded-full bg-lime" aria-hidden="true" />
               {t('home.seasonalEyebrow')}
             </span>
-            <h3 className="font-heading text-2xl sm:text-3xl lg:text-[42px] font-medium max-w-2xl mt-3.5 leading-[1.12] tracking-tight text-white">
+            <h3 className="font-heading text-xl sm:text-2xl lg:text-3xl font-medium max-w-xl mt-2.5 leading-snug tracking-tight text-white">
               {t('home.seasonalHeading')}
             </h3>
-            <p className="font-sans text-[14px] sm:text-[15px] text-white/90 max-w-xl mt-3.5 leading-relaxed">
+            <p className="font-sans text-[13px] sm:text-[14px] text-white/90 max-w-lg mt-2.5 leading-relaxed">
               {t('home.seasonalDesc')}
             </p>
-            <div className="flex flex-wrap items-center gap-2.5 mt-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-sm px-3 py-1 text-[12px] font-medium text-white">
+            <div className="flex flex-wrap items-center gap-2 mt-3.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-sm px-2.5 py-1 text-[12px] font-medium text-white">
                 <Leaf className="w-3.5 h-3.5 text-lime" aria-hidden="true" />
                 {t('home.seasonalBadgeOzone')}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-sm px-3 py-1 text-[12px] font-medium text-white">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-sm px-2.5 py-1 text-[12px] font-medium text-white">
                 <ShieldCheck className="w-3.5 h-3.5 text-lime" aria-hidden="true" />
                 {t('home.seasonalBadgeNitrate')}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3 pt-6">
+            <div className="flex flex-wrap items-center gap-3 pt-5">
               <Button
                 variant="primary"
                 size="md"
