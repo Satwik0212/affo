@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { isDemoMode } from '../../lib/api/config';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
 import type { CatalogueProduct } from '../../lib/api/types';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { GridSkeleton } from '../../components/ui/Skeleton';
 import { ProductCard, type StorefrontCardProduct } from '../../components/storefront/ProductCard';
@@ -280,6 +281,13 @@ export const HomePage: React.FC = () => {
           <GridSkeleton count={4} />
         ) : catalogueError ? (
           <ErrorState message={catalogueError} onRetry={retryCatalogue} />
+        ) : tabProducts.length === 0 ? (
+          <EmptyState
+            title={t('shop.emptyTitle', 'No products found')}
+            description={t('shop.emptyDesc', 'Please check back soon for fresh harvest stock.')}
+            actionLabel={t('common.retry', 'Retry')}
+            onAction={retryCatalogue}
+          />
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
             {tabProducts.map((product) => {
@@ -329,13 +337,13 @@ export const HomePage: React.FC = () => {
         {...sectionReveal}
         className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
       >
-        <div className="relative rounded-card overflow-hidden bg-forest-deep text-white border border-line min-h-[280px] sm:aspect-[21/9] flex items-center">
+        <div className="relative rounded-card overflow-hidden bg-forest-deep text-white border border-line sm:aspect-[21/9] flex items-center">
           <img
             src="/images/banners/hero-harvest.jpg"
             alt={t('home.seasonalAlt')}
             className="absolute inset-0 w-full h-full object-cover opacity-60"
           />
-          <div className="relative z-10 w-full bg-gradient-to-r from-forest-deep via-forest-deep/70 to-transparent p-6 sm:p-12 lg:p-16 flex flex-col justify-center">
+          <div className="relative z-10 w-full bg-gradient-to-r from-forest-deep via-forest-deep/75 to-transparent px-6 py-8 sm:p-12 lg:p-16 flex flex-col justify-center">
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-lime">
               {t('home.seasonalEyebrow')}
             </span>

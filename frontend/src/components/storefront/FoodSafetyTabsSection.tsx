@@ -340,8 +340,8 @@ export const FoodSafetyTabsSection: React.FC = () => {
                           loading="lazy"
                           className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
                         />
-                        <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-forest-deep/90 text-white px-3 py-1.5 text-[12px] font-semibold backdrop-blur-xs">
-                          <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span className="absolute bottom-2.5 right-2.5 max-w-[calc(100%-1.25rem)] truncate inline-flex items-center gap-1.5 rounded-full bg-forest-deep/90 text-white px-3 py-1.5 text-[12px] font-semibold backdrop-blur-xs">
+                          <ZoomIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           {t('foodSafety.readClipping')}
                         </span>
                       </div>

@@ -165,25 +165,27 @@ export const ProcessTimelineSection: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-x-4 gap-y-3">
-          <Link
-            to="/#ozone-wash"
-            className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5 whitespace-nowrap min-h-[44px]"
-          >
-            <span>{t('process.howWeClean')}</span>
-            <ArrowRight className="w-4 h-4 shrink-0" />
-          </Link>
-          <Link
-            to="/shop"
-            className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5 whitespace-nowrap min-h-[44px]"
-          >
-            <span>{t('process.browseHarvest')}</span>
-            <ArrowRight className="w-4 h-4 shrink-0" />
-          </Link>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-4 flex-nowrap overflow-x-auto no-scrollbar">
+            <Link
+              to="/#ozone-wash"
+              className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[44px]"
+            >
+              <span>{t('process.howWeClean')}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </Link>
+            <Link
+              to="/shop"
+              className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[44px]"
+            >
+              <span>{t('process.browseHarvest')}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </Link>
+          </div>
 
           {/* Stepper controls */}
           <div
-            className="flex items-center gap-1.5 sm:ml-4 sm:pl-4 sm:border-l sm:border-line shrink-0"
+            className="flex items-center gap-1.5 sm:ml-4 sm:pl-4 sm:border-l sm:border-line shrink-0 self-start sm:self-auto"
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
           >
@@ -232,7 +234,7 @@ export const ProcessTimelineSection: React.FC = () => {
             <motion.div
               key={s.step}
               variants={stepCardVariants}
-              className="flex flex-col h-full group"
+              className={`${isActive ? 'flex' : 'hidden md:flex'} flex-col h-full group`}
             >
               {/* TOP: Perfectly Centered Milestone Node + Connecting Rail */}
               <div className="relative mb-6 hidden lg:flex flex-col items-center">
