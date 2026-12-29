@@ -347,34 +347,34 @@ export const HomePage: React.FC = () => {
             aria-hidden="true"
             className="absolute inset-0 bg-gradient-to-b from-forest-deep/90 via-forest-deep/72 to-forest-deep/40 sm:bg-gradient-to-r sm:from-forest-deep/92 sm:via-forest-deep/65 sm:to-transparent"
           />
-          <div className="relative z-10 w-full px-6 py-9 sm:px-12 sm:py-12 lg:px-16 lg:py-16 flex flex-col justify-center space-y-4">
+          <div className="relative z-10 w-full px-6 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16 flex flex-col justify-center">
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-lime">
               {t('home.seasonalEyebrow')}
             </span>
             <h3
-              className={`font-heading text-3xl sm:text-4xl lg:text-[46px] font-medium max-w-xl tracking-tight text-white [text-wrap:balance] ${
+              className={`font-heading text-[28px] sm:text-[36px] lg:text-[42px] font-medium max-w-xl tracking-tight text-white mt-[14px] [text-wrap:balance] ${
                 t('home.seasonalHeading').match(/[\u0900-\u097F]/)
-                  ? 'leading-[1.35]'
-                  : 'leading-[1.15]'
+                  ? 'leading-[1.45]'
+                  : 'leading-[1.28]'
               }`}
             >
               {t('home.seasonalHeading')}
             </h3>
-            <p className="font-sans text-[15px] sm:text-base text-white/90 max-w-md leading-relaxed">
+            <p className="font-sans text-[15px] sm:text-[16px] text-white/90 max-w-lg mt-[16px] leading-[1.6]">
               {t('home.seasonalDesc')}
             </p>
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-[12px] pt-[28px] w-full sm:w-auto">
               <Button
                 variant="primary"
                 size="md"
-                className="w-full sm:w-auto"
+                className="w-full sm:w-auto h-[44px] sm:h-[48px]"
                 onClick={() => navigate('/shop')}
               >
                 {t('home.seasonalCta')}
               </Button>
               <a
                 href="#ozone-wash"
-                className="inline-flex items-center justify-center h-12 w-full sm:w-auto px-5 rounded-[10px] border border-white/45 bg-white/10 hover:bg-white/20 backdrop-blur-xs text-white text-sm font-semibold transition-colors"
+                className="inline-flex items-center justify-center h-[44px] sm:h-[48px] w-full sm:w-auto px-5 rounded-[10px] border border-white/45 bg-white/10 hover:bg-white/20 backdrop-blur-xs text-white text-[14px] font-semibold transition-colors"
               >
                 {t('home.seasonalSecondaryCta')}
               </a>
