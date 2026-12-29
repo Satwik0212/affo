@@ -341,19 +341,18 @@ export const HomePage: React.FC = () => {
           <img
             src="/images/banners/hero-harvest.jpg"
             alt={t('home.seasonalAlt')}
-            className="absolute inset-0 w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover object-center"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-forest-deep/90 via-forest-deep/75 to-forest-deep/45 sm:bg-gradient-to-r sm:from-forest-deep/95 sm:via-forest-deep/70 sm:to-transparent"
+            className="absolute inset-0 bg-gradient-to-b from-forest-deep/90 via-forest-deep/72 to-forest-deep/40 sm:bg-gradient-to-r sm:from-forest-deep/92 sm:via-forest-deep/65 sm:to-transparent"
           />
-          <div className="relative z-10 w-full px-6 py-8 sm:px-12 sm:py-12 lg:px-16 lg:py-14 flex flex-col justify-center space-y-4">
-            <span className="inline-flex w-fit max-w-full flex-wrap items-center gap-2 rounded-full border border-lime/35 bg-forest-deep/70 backdrop-blur-sm px-3.5 py-1 text-[11px] sm:text-[12px] font-semibold uppercase tracking-[0.14em] text-lime">
-              <span className="w-1.5 h-1.5 rounded-full bg-lime shrink-0" aria-hidden="true" />
-              <span>{t('home.seasonalEyebrow')}</span>
+          <div className="relative z-10 w-full px-6 py-9 sm:px-12 sm:py-12 lg:px-16 lg:py-16 flex flex-col justify-center space-y-4">
+            <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-lime">
+              {t('home.seasonalEyebrow')}
             </span>
             <h3
-              className={`font-heading text-3xl sm:text-4xl lg:text-[44px] font-medium max-w-2xl tracking-tight text-white ${
+              className={`font-heading text-3xl sm:text-4xl lg:text-[46px] font-medium max-w-xl tracking-tight text-white [text-wrap:balance] ${
                 t('home.seasonalHeading').match(/[\u0900-\u097F]/)
                   ? 'leading-[1.35]'
                   : 'leading-[1.15]'
@@ -361,21 +360,21 @@ export const HomePage: React.FC = () => {
             >
               {t('home.seasonalHeading')}
             </h3>
-            <p className="font-sans text-[15px] sm:text-base text-white/90 max-w-xl leading-relaxed">
+            <p className="font-sans text-[15px] sm:text-base text-white/90 max-w-md leading-relaxed">
               {t('home.seasonalDesc')}
             </p>
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
               <Button
                 variant="primary"
                 size="md"
-                className="min-h-[44px] w-full sm:w-auto"
+                className="w-full sm:w-auto"
                 onClick={() => navigate('/shop')}
               >
                 {t('home.seasonalCta')}
               </Button>
               <a
                 href="#ozone-wash"
-                className="inline-flex items-center justify-center min-h-[44px] w-full sm:w-auto px-5 rounded-full border border-white/50 bg-black/20 hover:bg-black/35 backdrop-blur-sm text-white text-sm font-semibold transition-colors"
+                className="inline-flex items-center justify-center h-12 w-full sm:w-auto px-5 rounded-[10px] border border-white/45 bg-white/10 hover:bg-white/20 backdrop-blur-xs text-white text-sm font-semibold transition-colors"
               >
                 {t('home.seasonalSecondaryCta')}
               </a>
