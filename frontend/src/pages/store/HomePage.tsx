@@ -329,13 +329,13 @@ export const HomePage: React.FC = () => {
         {...sectionReveal}
         className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
       >
-        <div className="relative aspect-[16/7] sm:aspect-[21/9] rounded-card overflow-hidden bg-forest-deep text-white border border-line">
+        <div className="relative rounded-card overflow-hidden bg-forest-deep text-white border border-line min-h-[280px] sm:aspect-[21/9] flex items-center">
           <img
             src="/images/banners/hero-harvest.jpg"
             alt={t('home.seasonalAlt')}
-            className="w-full h-full object-cover opacity-60"
+            className="absolute inset-0 w-full h-full object-cover opacity-60"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-forest-deep via-forest-deep/60 to-transparent p-6 sm:p-12 lg:p-16 flex flex-col justify-center">
+          <div className="relative z-10 w-full bg-gradient-to-r from-forest-deep via-forest-deep/70 to-transparent p-6 sm:p-12 lg:p-16 flex flex-col justify-center">
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-lime">
               {t('home.seasonalEyebrow')}
             </span>
@@ -349,6 +349,7 @@ export const HomePage: React.FC = () => {
               <Button
                 variant="primary"
                 size="md"
+                className="min-h-[44px]"
                 onClick={() => navigate('/shop')}
               >
                 {t('home.seasonalCta')}

@@ -245,7 +245,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
           <div
             role="tablist"
             aria-label={t('foodSafety.tabListAria')}
-            className="inline-flex flex-wrap items-center gap-1.5 rounded-[12px] bg-white border border-line p-1.5 self-start lg:self-auto"
+            className="flex w-full sm:w-auto sm:inline-flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1.5 rounded-[12px] bg-white border border-line p-1.5 self-start lg:self-auto"
           >
             {tabs.map((tab) => {
               const Icon = tab.icon;
@@ -259,7 +259,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
                   aria-selected={isActive}
                   aria-controls={`tabpanel-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-[8px] px-3.5 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-[8px] px-3.5 py-2 min-h-[44px] sm:min-h-0 text-[13px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-forest-deep text-white shadow-xs'
                       : 'text-ink/80 hover:text-forest-deep hover:bg-cream'

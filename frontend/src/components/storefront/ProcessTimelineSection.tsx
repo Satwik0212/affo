@@ -165,42 +165,42 @@ export const ProcessTimelineSection: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-x-4 gap-y-3">
           <Link
             to="/#ozone-wash"
-            className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5"
+            className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5 whitespace-nowrap min-h-[44px]"
           >
             <span>{t('process.howWeClean')}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
           <Link
             to="/shop"
-            className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5"
+            className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5 whitespace-nowrap min-h-[44px]"
           >
             <span>{t('process.browseHarvest')}</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </Link>
 
           {/* Stepper controls */}
           <div
-            className="flex items-center gap-1.5 ml-4 pl-4 border-l border-line"
+            className="flex items-center gap-1.5 sm:ml-4 sm:pl-4 sm:border-l sm:border-line shrink-0"
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
           >
             <button
               onClick={handlePrev}
               aria-label={t('process.prevStep')}
-              className="w-9 h-9 rounded-full border border-line bg-white hover:bg-cream flex items-center justify-center text-ink hover:text-forest transition-colors shadow-xs cursor-pointer"
+              className="w-11 h-11 sm:w-9 sm:h-9 rounded-full border border-line bg-white hover:bg-cream flex items-center justify-center text-ink hover:text-forest transition-colors shadow-xs cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="text-xs font-mono font-medium text-muted px-1.5">
+            <span className="text-xs font-mono font-medium text-muted px-1.5 whitespace-nowrap">
               0{activeStep + 1} / 0{totalSteps}
             </span>
             <button
               onClick={handleNext}
               aria-label={t('process.nextStep')}
-              className="w-9 h-9 rounded-full border border-line bg-white hover:bg-cream flex items-center justify-center text-ink hover:text-forest transition-colors shadow-xs cursor-pointer"
+              className="w-11 h-11 sm:w-9 sm:h-9 rounded-full border border-line bg-white hover:bg-cream flex items-center justify-center text-ink hover:text-forest transition-colors shadow-xs cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
