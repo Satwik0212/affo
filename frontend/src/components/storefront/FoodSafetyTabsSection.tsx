@@ -186,7 +186,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
   }, [location.hash]);
 
   const selectedClipping = selectedIndex !== null ? localizedClippings[selectedIndex] : null;
-  const maxDesktopSlide = Math.max(0, localizedClippings.length - 2);
+  const maxDesktopSlide = Math.max(0, localizedClippings.length - 3);
 
   const scrollToCard = (targetIndex: number) => {
     const container = scrollContainerRef.current;
@@ -202,7 +202,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
     const nextIdx = isDesktop
       ? slideIndex <= 0
         ? maxDesktopSlide
-        : Math.max(0, slideIndex - 2)
+        : slideIndex - 1
       : slideIndex <= 0
         ? NEWS_CLIPPINGS.length - 1
         : slideIndex - 1;
@@ -215,7 +215,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
     const nextIdx = isDesktop
       ? slideIndex >= maxDesktopSlide
         ? 0
-        : Math.min(maxDesktopSlide, slideIndex + 2)
+        : slideIndex + 1
       : slideIndex >= NEWS_CLIPPINGS.length - 1
         ? 0
         : slideIndex + 1;
@@ -319,7 +319,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
                   <span className="hidden lg:inline">
                     {t('foodSafety.desktopCounter', {
                       start: desktopStart + 1,
-                      end: Math.min(desktopStart + 2, localizedClippings.length),
+                      end: Math.min(desktopStart + 3, localizedClippings.length),
                       total: localizedClippings.length,
                     })}
                   </span>
@@ -335,7 +335,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
               </div>
             </div>
 
-            {/* Horizontal Scroll Slider: 2-2 layout on desktop, swipeable on mobile */}
+            {/* Horizontal Scroll Slider: 3 desktop / 2 tablet / 1 mobile */}
             <div
               ref={scrollContainerRef}
               onScroll={(e) => {
@@ -351,16 +351,16 @@ export const FoodSafetyTabsSection: React.FC = () => {
                 const clamped = Math.max(0, Math.min(maxIdx, idx));
                 if (clamped !== slideIndex) setSlideIndex(clamped);
               }}
-              className="flex overflow-x-auto snap-x snap-mandatory gap-5 pb-3 scroll-smooth"
+              className="flex items-stretch overflow-x-auto no-scrollbar snap-x snap-mandatory gap-5 pb-1 scroll-smooth"
             >
               {localizedClippings.map((clip, idx) => (
                 <button
                   key={clip.id}
                   type="button"
                   onClick={() => setSelectedIndex(idx)}
-                  className="group flex flex-col shrink-0 snap-start w-[88%] sm:w-[75%] lg:w-[calc(50%-0.625rem)] text-left rounded-card border border-line bg-white overflow-hidden shadow-soft hover:shadow-floating transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 cursor-pointer"
+                  className="group flex flex-col h-full shrink-0 snap-start w-full md:w-[calc(50%-0.625rem)] lg:w-[calc((100%-2.5rem)/3)] text-left rounded-card border border-line bg-white overflow-hidden shadow-soft hover:shadow-floating transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 cursor-pointer"
                 >
-                      <div className="relative aspect-[4/3] w-full bg-cream overflow-hidden border-b border-line">
+                  <div className="relative h-[clamp(180px,30vh,260px)] w-full shrink-0 bg-cream overflow-hidden border-b border-line">
                         <img
                           src={clip.image}
                           alt={clip.alt}
@@ -380,7 +380,7 @@ export const FoodSafetyTabsSection: React.FC = () => {
                         <h3 className="font-heading text-lg font-medium text-ink leading-snug">
                           {clip.title}
                         </h3>
-                        <p className="font-sans text-[13px] text-muted leading-relaxed line-clamp-3">
+                        <p className="font-sans text-[13px] text-muted leading-relaxed line-clamp-2">
                           {clip.summary}
                         </p>
                       </div>
