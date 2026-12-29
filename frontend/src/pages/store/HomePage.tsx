@@ -341,19 +341,30 @@ export const HomePage: React.FC = () => {
           <img
             src="/images/banners/hero-harvest.jpg"
             alt={t('home.seasonalAlt')}
-            className="absolute inset-0 w-full h-full object-cover opacity-60"
+            className="absolute inset-0 w-full h-full object-cover opacity-55"
           />
-          <div className="relative z-10 w-full bg-gradient-to-r from-forest-deep via-forest-deep/75 to-transparent px-6 py-8 sm:p-12 lg:p-16 flex flex-col justify-center">
-            <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-lime">
+          <div className="relative z-10 w-full bg-gradient-to-r from-forest-deep/95 via-forest-deep/80 to-forest-deep/20 px-6 py-9 sm:p-12 lg:p-16 flex flex-col justify-center">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-lime/35 bg-forest-deep/70 backdrop-blur-sm px-3.5 py-1 text-[11px] sm:text-[12px] font-semibold uppercase tracking-[0.16em] text-lime">
+              <span className="w-1.5 h-1.5 rounded-full bg-lime" aria-hidden="true" />
               {t('home.seasonalEyebrow')}
             </span>
-            <h3 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-medium max-w-lg mt-2 leading-tight">
+            <h3 className="font-heading text-2xl sm:text-3xl lg:text-[42px] font-medium max-w-2xl mt-3.5 leading-[1.12] tracking-tight text-white">
               {t('home.seasonalHeading')}
             </h3>
-            <p className="text-[14px] sm:text-[15px] text-white/90 max-w-md mt-3 leading-relaxed">
+            <p className="font-sans text-[14px] sm:text-[15px] text-white/90 max-w-xl mt-3.5 leading-relaxed">
               {t('home.seasonalDesc')}
             </p>
-            <div className="pt-5">
+            <div className="flex flex-wrap items-center gap-2.5 mt-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-sm px-3 py-1 text-[12px] font-medium text-white">
+                <Leaf className="w-3.5 h-3.5 text-lime" aria-hidden="true" />
+                {t('home.seasonalBadgeOzone')}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-sm px-3 py-1 text-[12px] font-medium text-white">
+                <ShieldCheck className="w-3.5 h-3.5 text-lime" aria-hidden="true" />
+                {t('home.seasonalBadgeNitrate')}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 pt-6">
               <Button
                 variant="primary"
                 size="md"
@@ -362,6 +373,12 @@ export const HomePage: React.FC = () => {
               >
                 {t('home.seasonalCta')}
               </Button>
+              <a
+                href="#ozone-wash"
+                className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-full border border-white/50 bg-black/20 hover:bg-black/35 backdrop-blur-sm text-white text-sm font-semibold transition-colors"
+              >
+                {t('home.seasonalSecondaryCta')}
+              </a>
             </div>
           </div>
         </div>
