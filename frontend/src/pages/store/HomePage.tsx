@@ -337,46 +337,45 @@ export const HomePage: React.FC = () => {
         {...sectionReveal}
         className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
       >
-        <div className="relative rounded-card overflow-hidden bg-forest-deep text-white border border-line sm:aspect-[21/9] flex items-center">
+        <div className="relative rounded-card overflow-hidden bg-forest-deep text-white border border-line lg:min-h-[440px] flex items-center">
           <img
             src="/images/banners/hero-harvest.jpg"
             alt={t('home.seasonalAlt')}
-            className="absolute inset-0 w-full h-full object-cover opacity-55"
+            className="absolute inset-0 w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-forest-deep/95 via-forest-deep/75 to-forest-deep/15" aria-hidden="true" />
-          <div className="relative z-10 w-full px-6 py-7 sm:p-10 lg:p-12 flex flex-col justify-center">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-lime/35 bg-forest-deep/70 backdrop-blur-sm px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-lime">
-              <span className="w-1.5 h-1.5 rounded-full bg-lime" aria-hidden="true" />
-              {t('home.seasonalEyebrow')}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-forest-deep/90 via-forest-deep/75 to-forest-deep/45 sm:bg-gradient-to-r sm:from-forest-deep/95 sm:via-forest-deep/70 sm:to-transparent"
+          />
+          <div className="relative z-10 w-full px-6 py-8 sm:px-12 sm:py-12 lg:px-16 lg:py-14 flex flex-col justify-center space-y-4">
+            <span className="inline-flex w-fit max-w-full flex-wrap items-center gap-2 rounded-full border border-lime/35 bg-forest-deep/70 backdrop-blur-sm px-3.5 py-1 text-[11px] sm:text-[12px] font-semibold uppercase tracking-[0.14em] text-lime">
+              <span className="w-1.5 h-1.5 rounded-full bg-lime shrink-0" aria-hidden="true" />
+              <span>{t('home.seasonalEyebrow')}</span>
             </span>
-            <h3 className="font-heading text-xl sm:text-2xl lg:text-3xl font-medium max-w-xl mt-2.5 leading-snug tracking-tight text-white">
+            <h3
+              className={`font-heading text-3xl sm:text-4xl lg:text-[44px] font-medium max-w-2xl tracking-tight text-white ${
+                t('home.seasonalHeading').match(/[\u0900-\u097F]/)
+                  ? 'leading-[1.35]'
+                  : 'leading-[1.15]'
+              }`}
+            >
               {t('home.seasonalHeading')}
             </h3>
-            <p className="font-sans text-[13px] sm:text-[14px] text-white/90 max-w-lg mt-2.5 leading-relaxed">
+            <p className="font-sans text-[15px] sm:text-base text-white/90 max-w-xl leading-relaxed">
               {t('home.seasonalDesc')}
             </p>
-            <div className="flex flex-wrap items-center gap-2 mt-3.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-sm px-2.5 py-1 text-[12px] font-medium text-white">
-                <Leaf className="w-3.5 h-3.5 text-lime" aria-hidden="true" />
-                {t('home.seasonalBadgeOzone')}
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 backdrop-blur-sm px-2.5 py-1 text-[12px] font-medium text-white">
-                <ShieldCheck className="w-3.5 h-3.5 text-lime" aria-hidden="true" />
-                {t('home.seasonalBadgeNitrate')}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 pt-5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
               <Button
                 variant="primary"
                 size="md"
-                className="min-h-[44px]"
+                className="min-h-[44px] w-full sm:w-auto"
                 onClick={() => navigate('/shop')}
               >
                 {t('home.seasonalCta')}
               </Button>
               <a
                 href="#ozone-wash"
-                className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-full border border-white/50 bg-black/20 hover:bg-black/35 backdrop-blur-sm text-white text-sm font-semibold transition-colors"
+                className="inline-flex items-center justify-center min-h-[44px] w-full sm:w-auto px-5 rounded-full border border-white/50 bg-black/20 hover:bg-black/35 backdrop-blur-sm text-white text-sm font-semibold transition-colors"
               >
                 {t('home.seasonalSecondaryCta')}
               </a>
