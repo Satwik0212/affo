@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { isDemoMode } from '../../lib/api/config';
 import { useCatalogueData } from '../../lib/api/useCatalogueData';
 import type { CatalogueProduct } from '../../lib/api/types';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { GridSkeleton } from '../../components/ui/Skeleton';
 import { ProductCard, type StorefrontCardProduct } from '../../components/storefront/ProductCard';
@@ -280,6 +281,13 @@ export const HomePage: React.FC = () => {
           <GridSkeleton count={4} />
         ) : catalogueError ? (
           <ErrorState message={catalogueError} onRetry={retryCatalogue} />
+        ) : tabProducts.length === 0 ? (
+          <EmptyState
+            title={t('shop.emptyTitle', 'No products found')}
+            description={t('shop.emptyDesc', 'Please check back soon for fresh harvest stock.')}
+            actionLabel={t('common.retry', 'Retry')}
+            onAction={retryCatalogue}
+          />
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
             {tabProducts.map((product) => {
@@ -329,30 +337,47 @@ export const HomePage: React.FC = () => {
         {...sectionReveal}
         className="max-w-[1536px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12"
       >
-        <div className="relative aspect-[16/7] sm:aspect-[21/9] rounded-card overflow-hidden bg-forest-deep text-white border border-line">
+        <div className="relative rounded-card overflow-hidden bg-forest-deep text-white border border-line lg:min-h-[440px] flex items-center">
           <img
             src="/images/banners/hero-harvest.jpg"
             alt={t('home.seasonalAlt')}
-            className="w-full h-full object-cover opacity-60"
+            className="absolute inset-0 w-full h-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-forest-deep via-forest-deep/60 to-transparent p-6 sm:p-12 lg:p-16 flex flex-col justify-center">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-forest-deep/90 via-forest-deep/72 to-forest-deep/40 sm:bg-gradient-to-r sm:from-forest-deep/92 sm:via-forest-deep/65 sm:to-transparent"
+          />
+          <div className="relative z-10 w-full px-6 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16 flex flex-col justify-center">
             <span className="text-[12px] font-semibold uppercase tracking-eyebrow text-lime">
               {t('home.seasonalEyebrow')}
             </span>
-            <h3 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-medium max-w-lg mt-2 leading-tight">
+            <h3
+              className={`font-heading text-[28px] sm:text-[36px] lg:text-[42px] font-medium max-w-xl tracking-tight text-white mt-[14px] [text-wrap:balance] ${
+                t('home.seasonalHeading').match(/[\u0900-\u097F]/)
+                  ? 'leading-[1.45]'
+                  : 'leading-[1.28]'
+              }`}
+            >
               {t('home.seasonalHeading')}
             </h3>
-            <p className="text-[14px] sm:text-[15px] text-white/90 max-w-md mt-3 leading-relaxed">
+            <p className="font-sans text-[15px] sm:text-[16px] text-white/90 max-w-lg mt-[16px] leading-[1.6]">
               {t('home.seasonalDesc')}
             </p>
-            <div className="pt-5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-[12px] pt-[28px] w-full sm:w-auto">
               <Button
                 variant="primary"
                 size="md"
+                className="w-full sm:w-auto h-[44px] sm:h-[48px]"
                 onClick={() => navigate('/shop')}
               >
                 {t('home.seasonalCta')}
               </Button>
+              <a
+                href="#ozone-wash"
+                className="inline-flex items-center justify-center h-[44px] sm:h-[48px] w-full sm:w-auto px-5 rounded-[10px] border border-white/45 bg-white/10 hover:bg-white/20 backdrop-blur-xs text-white text-[14px] font-semibold transition-colors"
+              >
+                {t('home.seasonalSecondaryCta')}
+              </a>
             </div>
           </div>
         </div>

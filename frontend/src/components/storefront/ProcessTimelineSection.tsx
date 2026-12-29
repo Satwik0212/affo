@@ -165,42 +165,44 @@ export const ProcessTimelineSection: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Link
-            to="/#ozone-wash"
-            className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5"
-          >
-            <span>{t('process.howWeClean')}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-          <Link
-            to="/shop"
-            className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5"
-          >
-            <span>{t('process.browseHarvest')}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-4 flex-nowrap overflow-x-auto no-scrollbar">
+            <Link
+              to="/#ozone-wash"
+              className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[44px]"
+            >
+              <span>{t('process.howWeClean')}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </Link>
+            <Link
+              to="/shop"
+              className="text-xs sm:text-sm font-semibold text-forest hover:text-forest-deep underline underline-offset-4 decoration-forest/40 hover:decoration-forest transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[44px]"
+            >
+              <span>{t('process.browseHarvest')}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </Link>
+          </div>
 
           {/* Stepper controls */}
           <div
-            className="flex items-center gap-1.5 ml-4 pl-4 border-l border-line"
+            className="flex items-center gap-1.5 sm:ml-4 sm:pl-4 sm:border-l sm:border-line shrink-0 self-start sm:self-auto"
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
           >
             <button
               onClick={handlePrev}
               aria-label={t('process.prevStep')}
-              className="w-9 h-9 rounded-full border border-line bg-white hover:bg-cream flex items-center justify-center text-ink hover:text-forest transition-colors shadow-xs cursor-pointer"
+              className="w-11 h-11 sm:w-9 sm:h-9 rounded-full border border-line bg-white hover:bg-cream flex items-center justify-center text-ink hover:text-forest transition-colors shadow-xs cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="text-xs font-mono font-medium text-muted px-1.5">
+            <span className="text-xs font-mono font-medium text-muted px-1.5 whitespace-nowrap">
               0{activeStep + 1} / 0{totalSteps}
             </span>
             <button
               onClick={handleNext}
               aria-label={t('process.nextStep')}
-              className="w-9 h-9 rounded-full border border-line bg-white hover:bg-cream flex items-center justify-center text-ink hover:text-forest transition-colors shadow-xs cursor-pointer"
+              className="w-11 h-11 sm:w-9 sm:h-9 rounded-full border border-line bg-white hover:bg-cream flex items-center justify-center text-ink hover:text-forest transition-colors shadow-xs cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -232,7 +234,7 @@ export const ProcessTimelineSection: React.FC = () => {
             <motion.div
               key={s.step}
               variants={stepCardVariants}
-              className="flex flex-col h-full group"
+              className={`${isActive ? 'flex' : 'hidden md:flex'} flex-col h-full group`}
             >
               {/* TOP: Perfectly Centered Milestone Node + Connecting Rail */}
               <div className="relative mb-6 hidden lg:flex flex-col items-center">

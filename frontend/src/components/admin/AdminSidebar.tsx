@@ -125,7 +125,7 @@ const AdminSidebarView: React.FC<{
                 onClick={onCloseMobile}
                 className={({ isActive }) =>
                   cn(
-                    'relative flex items-center justify-between h-9 px-3 rounded-[8px] text-[13px] font-normal transition-colors group',
+                    'relative flex items-center justify-between min-h-[44px] lg:min-h-0 lg:h-9 px-3 rounded-[8px] text-[13px] font-normal transition-colors group',
                     isActive
                       ? 'bg-[#C6E08D]/12 text-white font-medium before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r before:bg-lime'
                       : 'text-[#DDE6D6]/80 hover:bg-white/5 hover:text-white'
