@@ -193,7 +193,11 @@ export const FoodSafetyTabsSection: React.FC = () => {
     if (!container) return;
     const child = container.children[targetIndex] as HTMLElement | undefined;
     if (child) {
-      container.scrollTo({ left: child.offsetLeft, behavior: 'smooth' });
+      if (typeof container.scrollTo === 'function') {
+        container.scrollTo({ left: child.offsetLeft, behavior: 'smooth' });
+      } else {
+        container.scrollLeft = child.offsetLeft;
+      }
     }
   };
 
