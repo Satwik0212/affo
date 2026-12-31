@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import i18n, { getSavedStorefrontLanguage, syncDocumentLanguage } from '../../i18n';
 import { StoreHeader } from './StoreHeader';
 import { StoreFooter } from './StoreFooter';
@@ -8,8 +9,10 @@ import { HelpDrawer } from './HelpDrawer';
 import { DemoGuideModal } from '../common/DemoGuideModal';
 import { TopProgressBar } from '../common/TopProgressBar';
 import { PageTransition } from '../common/PageTransition';
+import { PageLoader } from '../ui/loader';
 
 export const StorefrontLayout: React.FC = () => {
+  const { t } = useTranslation();
   useEffect(() => {
     document.documentElement.classList.add('storefront-scale');
     const lang = getSavedStorefrontLanguage();
@@ -30,7 +33,9 @@ export const StorefrontLayout: React.FC = () => {
 
       <main className="flex-1 flex flex-col">
         <PageTransition>
-          <Outlet />
+          <Suspense fallback={<PageLoader label={t('common.pageLoading')} />}>
+            <Outlet />
+          </Suspense>
         </PageTransition>
       </main>
 

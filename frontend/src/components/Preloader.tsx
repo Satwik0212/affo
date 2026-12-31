@@ -7,8 +7,8 @@ const W = 1200;          // SVG viewBox width
 const H = 340;           // SVG viewBox height
 const AMP = 14;          // wave height
 const LEN = 480;         // wave length (one period)
-const MIN_MS = 2000;     // minimum display time
-const MAX_MS = 3500;     // maximum display time
+const MIN_MS = 900;      // minimum display time (snappy first-visit reveal)
+const MAX_MS = 1800;     // maximum display time
 
 const THEMES = {
   dark: { bg: "#0B3D1A", dim: "rgba(255,255,255,0.12)", fill: "#FAFAF3", accent: "#FF4D4D", label: "rgba(250,250,243,0.85)" },
@@ -52,7 +52,7 @@ export function Preloader({ onDone, theme = "dark" }: PreloaderProps) {
     }
     const timer = setTimeout(() => {
       setStage('assembled');
-    }, 550);
+    }, 350);
     return () => clearTimeout(timer);
   }, [reduce]);
 
@@ -103,7 +103,7 @@ export function Preloader({ onDone, theme = "dark" }: PreloaderProps) {
   // finish
   useEffect(() => {
     if (progress >= 99.5) {
-      const id = setTimeout(onDone, 400);
+      const id = setTimeout(onDone, 250);
       return () => clearTimeout(id);
     }
   }, [progress, onDone]);
@@ -161,7 +161,7 @@ export function Preloader({ onDone, theme = "dark" }: PreloaderProps) {
       aria-label={`Loading ${pct} percent`}
       initial={{ y: 0 }}
       exit={{ y: "-100%" }}
-      transition={{ duration: reduce ? 0.4 : 0.9, ease: [0.76, 0, 0.24, 1] }}
+      transition={{ duration: reduce ? 0.3 : 0.65, ease: [0.76, 0, 0.24, 1] }}
       style={{
         position: "fixed", inset: 0, zIndex: 9999, background: c.bg,
         display: "flex", alignItems: "center", justifyContent: "center",

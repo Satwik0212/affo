@@ -8,6 +8,7 @@ import { ColdStartBanner } from './components/common/ColdStartBanner';
 import { ScrollToTop } from './components/common/ScrollToTop';
 import { getConfigError } from './lib/api/config';
 import { ToastProvider } from './components/ui/Toast';
+import { PageLoader } from './components/ui/loader';
 import { AppStoreProvider } from './store/AppStoreContext';
 import Preloader from './components/Preloader';
 
@@ -46,12 +47,6 @@ const AdminAuditPage = lazy(() => import('./pages/admin/AdminAuditPage').then((m
 const AdminDeliveryPage = lazy(() => import('./pages/admin/AdminDeliveryPage').then((m) => ({ default: m.AdminDeliveryPage })));
 const AdminPaymentSettingsPage = lazy(() => import('./pages/admin/AdminPaymentSettingsPage').then((m) => ({ default: m.AdminPaymentSettingsPage })));
 
-const SuspenseLoader: React.FC = () => (
-  <div className="min-h-[50vh] flex items-center justify-center">
-    <div className="w-8 h-8 rounded-full border-2 border-forest border-t-transparent animate-spin" />
-  </div>
-);
-
 export const ConfigurationErrorView: React.FC<{ message: string }> = ({ message }) => (
   <main
     role="alert"
@@ -69,8 +64,18 @@ export const ConfigurationErrorView: React.FC<{ message: string }> = ({ message 
   </main>
 );
 
+const PRELOADER_SESSION_KEY = 'annapurna_preloader_seen';
+
+function shouldShowPreloader(): boolean {
+  try {
+    return window.sessionStorage.getItem(PRELOADER_SESSION_KEY) !== '1';
+  } catch {
+    return false;
+  }
+}
+
 export const App: React.FC = () => {
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(shouldShowPreloader);
   const configError = getConfigError();
 
   if (configError) {
@@ -83,6 +88,11 @@ export const App: React.FC = () => {
         {loading && (
           <Preloader
             onDone={() => {
+              try {
+                window.sessionStorage.setItem(PRELOADER_SESSION_KEY, '1');
+              } catch {
+                // Ignore storage errors (private mode / restricted context)
+              }
               setLoading(false);
             }}
           />
@@ -94,7 +104,7 @@ export const App: React.FC = () => {
           <ColdStartBanner />
           <ErrorBoundary>
             <ScrollToTop />
-            <Suspense fallback={<SuspenseLoader />}>
+            <Suspense fallback={<PageLoader fullScreen />}>
               <Routes>
               {/* Customer Storefront Routes */}
               <Route path="/" element={<StorefrontLayout />}>

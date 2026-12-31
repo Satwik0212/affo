@@ -203,7 +203,7 @@ export async function apiRequest<T>(
             throw new ApiClientError(res.status, {
               code: parsedErr.code,
               message:
-                'Backend service is waking up or temporarily unavailable. Please wait a moment and try again.',
+                'We’re getting things ready right now. Please try again in a few seconds.',
               request_id: parsedErr.requestId,
             });
           }
@@ -229,7 +229,7 @@ export async function apiRequest<T>(
           throw new ApiClientError(err.status, {
             code: err.code,
             message:
-              'Backend service is waking up or temporarily unavailable. Please wait a moment and try again.',
+              'We’re getting things ready right now. Please try again in a few seconds.',
             request_id: err.requestId,
           });
         }
