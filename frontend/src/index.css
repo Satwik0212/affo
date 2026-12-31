@@ -126,3 +126,64 @@
     opacity: 1;
   }
 }
+
+/* Themed jumping-box Loader (adapted from @ruixen.ui to Annapurna palette) */
+@keyframes annapurna-box-jump {
+  15% {
+    border-bottom-right-radius: 4px;
+  }
+  25% {
+    transform: translateY(20%) rotate(22.5deg);
+  }
+  50% {
+    transform: translateY(40%) scale(1, 0.9) rotate(45deg);
+    border-bottom-right-radius: 80%;
+  }
+  75% {
+    transform: translateY(20%) rotate(67.5deg);
+  }
+  100% {
+    transform: translateY(0) rotate(90deg);
+  }
+}
+
+@keyframes annapurna-shadow-jump {
+  0%,
+  100% {
+    transform: scale(1, 1);
+    opacity: 0.28;
+  }
+  50% {
+    transform: scale(1.22, 1);
+    opacity: 0.14;
+  }
+}
+
+@keyframes annapurna-progress-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-box-jump {
+  animation: annapurna-box-jump 0.55s linear infinite;
+}
+
+.animate-shadow-jump {
+  animation: annapurna-shadow-jump 0.55s linear infinite;
+}
+
+.animate-progress-indeterminate {
+  animation: annapurna-progress-indeterminate 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-box-jump,
+  .animate-shadow-jump,
+  .animate-progress-indeterminate {
+    animation: none !important;
+  }
+}

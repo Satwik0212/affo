@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import i18n, { syncDocumentLanguage } from '../../i18n';
 import { AdminSidebar } from './AdminSidebar';
@@ -11,6 +11,7 @@ import { DemoGuideModal } from '../common/DemoGuideModal';
 import { TopProgressBar } from '../common/TopProgressBar';
 import { PageTransition } from '../common/PageTransition';
 import { ErrorState } from '../ui/ErrorState';
+import { PageLoader } from '../ui/loader';
 import { X } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
@@ -74,9 +75,11 @@ export const AdminLayout: React.FC = () => {
   if (!demoMode) {
     if (apiAuthState === 'checking') {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F6F7F2]">
-          <div className="w-8 h-8 rounded-full border-2 border-forest border-t-transparent animate-spin" />
-        </div>
+        <PageLoader
+          fullScreen
+          label="Checking your session…"
+          className="bg-[#F6F7F2]"
+        />
       );
     }
     if (apiAuthState === 'unauthenticated') {
@@ -231,7 +234,16 @@ export const AdminLayout: React.FC = () => {
 
           <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
             <PageTransition>
-              <Outlet />
+              <Suspense
+                fallback={
+                  <PageLoader
+                    label="Loading page…"
+                    className="bg-transparent"
+                  />
+                }
+              >
+                <Outlet />
+              </Suspense>
             </PageTransition>
           </main>
 

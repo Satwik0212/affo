@@ -101,6 +101,8 @@
     "confirm": "Confirm",
     "retry": "Try Again",
     "loading": "Loading...",
+    "pageLoading": "Just a moment…",
+    "serverFetching": "Getting things ready… just a moment",
     "add": "ADD",
     "options": "Options",
     "viewOptions": "View options",
